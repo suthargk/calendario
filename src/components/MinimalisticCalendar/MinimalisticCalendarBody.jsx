@@ -1,22 +1,32 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 
-import dayjs from "dayjs";
-import { connect } from "react-redux";
+import dayjs from 'dayjs';
+import { connect } from 'react-redux';
 
-import { AccentColorContext } from "../../App";
-import NextChevron from "../../assets/icons/NextChevron";
-import PrevChevron from "../../assets/icons/PrevChevron";
-import { bgColor } from "../../color";
+import { AccentColorContext } from '../../App';
+import NextChevron from '../../assets/icons/NextChevron';
+import PrevChevron from '../../assets/icons/PrevChevron';
+import { bgColor } from '../../color';
 import {
   NEXT_MONTH,
   PREV_MONTH,
   USER_SELECTED_DATE,
-} from "../../store/actions";
-import { WEEKDAYVALUES } from "../../store/reducers/utils";
-import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
-import { getNextMonthDate, getPrevMonthDate } from "../../utils";
-import ToolTip from "../common/ToolTip";
-import { getPrevNextFiveDates } from "./utils";
+} from '../../store/actions';
+import { WEEKDAYVALUES } from '../../store/reducers/utils';
+import {
+  fetchEventsAPI,
+  fetchHolidayAPI,
+} from '../../store/services/utils';
+import {
+  getNextMonthDate,
+  getPrevMonthDate,
+} from '../../utils';
+import ToolTip from '../common/ToolTip';
+import { getPrevNextFiveDates } from './utils';
 
 const MinimalisticCalendarBody = ({
   currentDate,

@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
-import CalendarEvents from "./CalendarEvents";
-import CalendarHeader from "./CalendarHeader";
-import MinimalisticCalendar from "./MinimalisticCalendar";
-import Setting from "./Setting";
+import CalendarEvents from './CalendarEvents';
+import CalendarHeader from './CalendarHeader';
+import MinimalisticCalendar from './MinimalisticCalendar';
+import Setting from './Setting';
 
 const CalendarApp = ({
   isEventSectionLoading,
@@ -32,6 +32,7 @@ const CalendarApp = ({
         setIsHolidaySectionLoading={setIsHolidaySectionLoading}
       />
       <CalendarEvents
+        setIsEventSectionLoading={setIsEventSectionLoading}
         isEventSectionLoading={isEventSectionLoading}
         isHolidaySectionLoading={isHolidaySectionLoading}
       />

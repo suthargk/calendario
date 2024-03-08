@@ -1,13 +1,17 @@
-import React, { useContext } from "react";
+import React, { useContext } from 'react';
 
-import { motion } from "framer-motion";
+import { motion } from 'framer-motion';
 
-import { AccentColorContext } from "../../../App";
-import { bgColor, textColor } from "../../../color";
+import { AccentColorContext } from '../../../App';
+import {
+  bgColor,
+  textColor,
+} from '../../../color';
 
 const Tab = ({
   icon,
   label,
+  id,
   active,
   handleTab,
   tabActive,
@@ -19,7 +23,15 @@ const Tab = ({
 
   return (
     <button
-      onClick={() => handleTab(label)}
+      id={label}
+      onClick={(e) => {
+        e.target.scrollIntoView({
+          behavior: "smooth",
+          inline: id === 1 ? "end" : "start",
+        });
+
+        handleTab(label);
+      }}
       className={`relative flex p-[6px] items-center w-full justify-center focus:outline-2 focus:outline-blue-500 ${
         tabActive === label
           ? "text-gray-900 dark:text-slate-50"

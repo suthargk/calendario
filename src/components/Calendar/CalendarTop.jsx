@@ -1,10 +1,12 @@
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 
 import dayjs from "dayjs";
 import { connect } from "react-redux";
 
+import { AccentColorContext } from "../../App";
 import NextChevron from "../../assets/icons/NextChevron";
 import PrevChevron from "../../assets/icons/PrevChevron";
+import { textColor } from "../../color";
 import {
   NEXT_MONTH,
   PREV_MONTH,
@@ -23,6 +25,7 @@ const CalendarTop = ({
 }) => {
   const { month: currentMonth, year: currentYear } = currentFullDate;
   const format = dayjs(new Date(currentYear, currentMonth)).format("MMMM YYYY");
+  const { accentColor } = useContext(AccentColorContext);
 
   const fetchNextMonthRef = useRef(null);
   const fetchPrevMonthRef = useRef(null);
@@ -125,7 +128,7 @@ const CalendarTop = ({
         <button
           className={`py-1.5 px-3 text-base rounded-md ${
             todayFullDate === currentFullDateFormat
-              ? "bg-gray-100 text-blue-500"
+              ? `${textColor[accentColor].dark} bg-gray-100`
               : ""
           }`}
           onClick={handleToday}
@@ -133,10 +136,10 @@ const CalendarTop = ({
           Today
         </button>
         <button className="p-2" onClick={handlePrevMonth}>
-          <PrevChevron className="text-blue-500" />
+          <PrevChevron className={`${textColor[accentColor].dark}`} />
         </button>
         <button className="p-2" onClick={handleNextMonth}>
-          <NextChevron className="text-blue-500" />
+          <NextChevron className={`${textColor[accentColor].dark}`} />
         </button>
       </div>
     </div>

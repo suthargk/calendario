@@ -1,8 +1,8 @@
-import dayjs from "dayjs";
+import dayjs from 'dayjs';
 
-import CheckedIcon from "../assets/icons/CheckedIcon";
-import CloseIcon from "../assets/icons/CloseIcon";
-import QuestionMark from "../assets/icons/QuestionMark";
+import CheckedIcon from '../assets/icons/CheckedIcon';
+import CloseIcon from '../assets/icons/CloseIcon';
+import QuestionMark from '../assets/icons/QuestionMark';
 import {
   getDailyRruleEvents,
   getMonthDifference,
@@ -10,7 +10,7 @@ import {
   getWeeklyRruleEvents,
   getYearlyRruleEvents,
   weeksBetween,
-} from "../store/reducers/utils";
+} from '../store/reducers/utils';
 
 export const getRowDates = (
   rowIndex,
@@ -276,4 +276,20 @@ export const getMeetingStatus = (status) => {
 
 export const getISOReplaceMilliSeconds = (date) => {
   return date.toISOString().replace(".000", "").replace(/[-:]/g, "");
+};
+
+export const getSplitByTime = (date) => {
+  return date.start.dateTime.split("T")[1].split("+")[0];
+};
+
+export const getEventSortByTime = (eventList, isSortByAsc) => {
+  return eventList.sort((a, b) => {
+    return getSplitByTime(isSortByAsc ? a : b).localeCompare(
+      getSplitByTime(isSortByAsc ? b : a),
+      undefined,
+      {
+        numeric: true,
+      }
+    );
+  });
 };

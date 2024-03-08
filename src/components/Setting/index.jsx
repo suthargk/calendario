@@ -1,8 +1,23 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
-import Tab from "../CalendarEvents/CalendarTabSection/Tab";
-import Appearance from "./Appearance";
-import Integrations from "./Integrations";
+import Tab from '../CalendarEvents/CalendarTabSection/Tab';
+import Appearance from './Appearance';
+import Integrations from './Integrations';
+
+const TABS = [
+  {
+    id: 1,
+    label: "Appearance",
+  },
+  {
+    id: 2,
+    label: "Account Settings",
+  },
+  {
+    id: 3,
+    label: "Integrations",
+  },
+];
 
 const tabSection = {
   Appearance: <Appearance />,
@@ -20,27 +35,18 @@ const Setting = () => {
     <div className="w-full">
       <div className="-mx-[12.8px]">
         <div className="w-full px-4 pb-[0.8px] border-b border-gray-200 flex dark:border-slate-700 overflow-x-scroll">
-          <Tab
-            label="Appearance"
-            className="px-5"
-            handleTab={handleTab}
-            tabActive={tabActive}
-            layoutId="settings"
-          />
-          <Tab
-            label="Account Settings"
-            className="px-5"
-            handleTab={handleTab}
-            tabActive={tabActive}
-            layoutId="settings"
-          />
-          <Tab
-            label="Integrations"
-            className="px-5"
-            handleTab={handleTab}
-            tabActive={tabActive}
-            layoutId="settings"
-          />
+          {TABS.map((tab) => {
+            return (
+              <Tab
+                id={tab.id}
+                label={tab.label}
+                className="px-5"
+                handleTab={handleTab}
+                tabActive={tabActive}
+                layoutId="settings"
+              />
+            );
+          })}
         </div>
       </div>
 

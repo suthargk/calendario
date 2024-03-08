@@ -1,14 +1,24 @@
-import { createContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useEffect,
+  useState,
+} from 'react';
 
-import { gapi, loadAuth2 } from "gapi-script";
-import { connect } from "react-redux";
+import {
+  gapi,
+  loadAuth2,
+} from 'gapi-script';
+import { connect } from 'react-redux';
 
-import CalendarApp from "./components";
-import Login from "./components/Auth/Login";
-import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
-import Loader from "./components/common/Loader";
-import { SET_USER_AUTH } from "./store/actions";
-import { fetchEvents, fetchHolidays } from "./store/services";
+import CalendarApp from './components';
+import Login from './components/Auth/Login';
+import CalendarNetworkPopup from './components/common/CalendarNetworkPopup';
+import Loader from './components/common/Loader';
+import { SET_USER_AUTH } from './store/actions';
+import {
+  fetchEvents,
+  fetchHolidays,
+} from './store/services';
 
 export const AccentColorContext = createContext({});
 

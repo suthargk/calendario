@@ -1,5 +1,6 @@
-import React from "react";
-import SpinnerIcon from "../../assets/icons/SpinnerIcon";
+import React from 'react';
+
+import SpinnerIcon from '../../assets/icons/SpinnerIcon';
 
 const Loader = ({ className, ...rest }) => {
   return (
