@@ -1,11 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
-import SearchIcon from "../../../assets/icons/SearchIcon";
-import SortIcon from "../../../assets/icons/SortIcon";
-import CommandIcon from "../../../assets/icons/CommandIcon";
-import ToolTip from "../../common/ToolTip";
-import { motion } from "framer-motion";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-const CalendarSearchBar = ({ searchValue, handleChange }) => {
+import { motion } from 'framer-motion';
+
+import CommandIcon from '../../../assets/icons/CommandIcon';
+import SearchIcon from '../../../assets/icons/SearchIcon';
+import SortIcon from '../../../assets/icons/SortIcon';
+import ToolTip from '../../common/ToolTip';
+
+const CalendarSearchBar = ({
+  isSortByAsc,
+  handleSortEvent,
+  searchValue,
+  handleChange,
+}) => {
   const [onSortMouseOver, setOnSortMouseOver] = useState(false);
   const [inputSelect, setInputSelect] = useState(true);
   const inputRef = useRef(null);
@@ -71,10 +82,13 @@ const CalendarSearchBar = ({ searchValue, handleChange }) => {
         onMouseLeave={() => setOnSortMouseOver(false)}
         onFocus={() => setOnSortMouseOver(true)}
         onBlur={() => setOnSortMouseOver(false)}
+        onClick={handleSortEvent}
       >
-        <SortIcon className="text-gray-400 " />
+        <SortIcon
+          className={`text-gray-400 ${isSortByAsc ? "rotate-0" : "rotate-180"}`}
+        />
         {onSortMouseOver && (
-          <ToolTip width="w-8" text="Sort by date" parentDivClass="-right-3" />
+          <ToolTip width="w-8" text="Sort by time" parentDivClass="-right-3" />
         )}
       </button>
     </label>

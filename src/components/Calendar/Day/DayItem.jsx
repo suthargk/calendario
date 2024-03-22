@@ -1,4 +1,9 @@
+import { useContext } from "react";
+
 import dayjs from "dayjs";
+
+import { AccentColorContext } from "../../../App";
+import { bgColor } from "../../../color";
 
 const DayItem = ({
   rowDate,
@@ -9,7 +14,7 @@ const DayItem = ({
   day,
 }) => {
   const todayFullDateFormat = dayjs().format("YYYY-MM-DD");
-
+  const { accentColor } = useContext(AccentColorContext);
   const selectFullDateFormat = dayjs(
     new Date(select.year, select.month, select.date)
   ).format("YYYY-MM-DD");
@@ -20,27 +25,13 @@ const DayItem = ({
 
   return (
     <td
-      style={
-        rowDate.isCurrentMonthDate && selectFullDateFormat === rowFullDateFormat
-          ? {
-              backgroundColor: `${
-                selectFullDateFormat === todayFullDateFormat
-                  ? "rgb(59 130 246)"
-                  : "rgba(118,118,128, .12)"
-              }`,
-              color: `${
-                selectFullDateFormat === todayFullDateFormat
-                  ? "white"
-                  : "currentColor"
-              }`,
-            }
-          : {}
-      }
       className={` text-center p-2 rounded cursor-pointer ${
-        rowDate.isCurrentMonthDate && rowFullDateFormat === todayFullDateFormat
-          ? "bg-white text-blue-500"
+        rowDate.isCurrentMonthDate && selectFullDateFormat === rowFullDateFormat
+          ? selectFullDateFormat === todayFullDateFormat
+            ? `${bgColor[accentColor].light} text-white`
+            : "bg-gray-100"
           : ""
-      }
+      } 
       ${
         rowDate.isPrevMonthDate || rowDate.isNextMonthDate ? "opacity-20" : ""
       }`}

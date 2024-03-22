@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from "react";
-import EmptyCalendarListSection from "./EmptyCalendarListSection";
-import CalendarEventCard from "./CalendarEventCard";
-import CalendarHolidayCard from "./CalendarHolidayCard";
-import { connect } from "react-redux";
-import Loader from "../../common/Loader";
-import { motion } from "framer-motion";
+import React, { useState } from 'react';
+
+import { motion } from 'framer-motion';
+import { connect } from 'react-redux';
+
+import Loader from '../../common/Loader';
+import CalendarEventCard from './CalendarEventCard';
+import CalendarHolidayCard from './CalendarHolidayCard';
+import EmptyCalendarListSection from './EmptyCalendarListSection';
 
 const CalendarListSection = ({
   tabActive,
@@ -12,6 +14,7 @@ const CalendarListSection = ({
   isHolidaySectionLoading,
   isEventSectionLoading,
   selectedDateEventList,
+  setIsEventSectionLoading,
 }) => {
   const [isEventOpenId, setIsEventOpenId] = useState(null);
 
@@ -21,13 +24,14 @@ const CalendarListSection = ({
         if (!selectedDateEventList.length) return <EmptyCalendarListSection />;
         return (
           <>
-            {selectedDateEventList.map((event, index) => {
+            {selectedDateEventList.map((event) => {
               return (
                 <CalendarEventCard
                   key={event.id}
                   event={event}
                   handleEventOpen={handleEventOpen}
                   isEventOpenId={isEventOpenId}
+                  setIsEventSectionLoading={setIsEventSectionLoading}
                 />
               );
             })}

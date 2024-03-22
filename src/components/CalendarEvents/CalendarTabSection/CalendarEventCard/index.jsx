@@ -1,18 +1,20 @@
-import dayjs from "dayjs";
-import React from "react";
+import React from 'react';
+
+import dayjs from 'dayjs';
+import { motion } from 'framer-motion';
+
+import DownChevronIcon from '../../../../assets/icons/DownChevronIcon';
 import {
-  HeadingTextColor,
   bgColor,
   bgLinearGradientColor,
   borderColor,
+  HeadingTextColor,
   textColor,
-} from "../../../../store/reducers/utils";
-import Attendees from "./Attendees";
-import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
-import EventCardDetail from "./EventCardDetail";
-import { motion } from "framer-motion";
+} from '../../../../color';
+import Attendees from './Attendees';
+import EventCardDetail from './EventCardDetail';
 
-const CalendarEventCard = ({ event, handleEventOpen, isEventOpenId }) => {
+const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, isEventOpenId }) => {
   const {
     summary,
     hangoutLink = "",
@@ -100,6 +102,8 @@ const CalendarEventCard = ({ event, handleEventOpen, isEventOpenId }) => {
           location={location}
           attachments={attachments}
           meetingStatus={status}
+          setIsEventSectionLoading={setIsEventSectionLoading}
+
         />
       )}
       {isEventOpenId === event.id && (

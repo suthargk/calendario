@@ -1,33 +1,41 @@
-import React, { useRef, useState } from "react";
-import TimeClockIcon from "../../../../../assets/icons/TimeClockIcon";
-import AttendeeIcon from "../../../../../assets/icons/AttendeeIcon";
-import BellIcon from "../../../../../assets/icons/BellIcon";
-import OrganizerIcon from "../../../../../assets/icons/OrganizerIcon";
-import MeetingLinkIcon from "../../../../../assets/icons/MeetingLinkIcon";
-import CopyIcon from "../../../../../assets/icons/CopyIcon";
-import MoreIcon from "../../../../../assets/icons/MoreIcon";
-import DangerIcon from "../../../../../assets/icons/DangerIcon";
-import SpinnerIcon from "../../../../../assets/icons/SpinnerIcon";
-import Attendees from "../Attendees";
-import EventCardDetailItem from "./EventCardDetailItem";
-import { createPortal } from "react-dom";
-import AlertOverlay from "../../../../common/AlertOverlay";
+import React, {
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+
+import dayjs from 'dayjs';
+import {
+  AnimatePresence,
+  motion,
+} from 'framer-motion';
+import { connect } from 'react-redux';
+
+import AttendeeIcon from '../../../../../assets/icons/AttendeeIcon';
+import BellIcon from '../../../../../assets/icons/BellIcon';
+import CopyIcon from '../../../../../assets/icons/CopyIcon';
+import DangerIcon from '../../../../../assets/icons/DangerIcon';
+import MeetingLinkIcon from '../../../../../assets/icons/MeetingLinkIcon';
+import MoreIcon from '../../../../../assets/icons/MoreIcon';
+import OrganizerIcon from '../../../../../assets/icons/OrganizerIcon';
+import SpinnerIcon from '../../../../../assets/icons/SpinnerIcon';
+import TimeClockIcon from '../../../../../assets/icons/TimeClockIcon';
+import { getUserSelectedDate } from '../../../../../store/selectors';
 import {
   deleteEvent,
   deleteFollowingEvents,
-  fetchEvents,
-} from "../../../../../store/services";
-import EventDetailOverlay from "../../../../common/EventDetailOverlay";
-import { AnimatePresence, motion } from "framer-motion";
-import Reminder from "../../../../common/Reminder";
-import RadioButton from "../../../../common/RadioButton";
-import dayjs from "dayjs";
-import { connect } from "react-redux";
-import { getUserSelectedDate } from "../../../../../store/selectors";
+} from '../../../../../store/services';
+import { fetchEventsAPI } from '../../../../../store/services/utils';
 import {
   getISOReplaceMilliSeconds,
   getNormalizeRecurrenceStatusListInString,
-} from "../../../../../utils";
+} from '../../../../../utils';
+import AlertOverlay from '../../../../common/AlertOverlay';
+import EventDetailOverlay from '../../../../common/EventDetailOverlay';
+import RadioButton from '../../../../common/RadioButton';
+import Reminder from '../../../../common/Reminder';
+import Attendees from '../Attendees';
+import EventCardDetailItem from './EventCardDetailItem';
 
 const AlertBody = ({
   handleChange,
@@ -81,6 +89,9 @@ const EventCardDetail = ({
   attachments,
   meetingStatus,
   userSelectedFullDate,
+  setIsEventSectionLoading,
+  currentYear,
+  currentMonth,
 }) => {
   const totalAttendeesResponse = attendees.filter(
     (attendee) => attendee.responseStatus === "accepted"
@@ -119,6 +130,9 @@ const EventCardDetail = ({
         setIsLoading: setIsButtonLoading,
         eventId: event.id,
         recurrenceCondition: [normalizeRecurrenceStatusInString],
+      }).then(() => {
+        setIsAlertOverlayOpen(false);
+        fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
       });
     } else {
       const userSelectedDateFormat =
@@ -130,7 +144,8 @@ const EventCardDetail = ({
         userSelectedDateFormat,
         deleteType: event.recurrence ? radioButtonValue : "",
       }).then(() => {
-        fetchEvents();
+        setIsAlertOverlayOpen(false);
+        fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
       });
     }
   };
@@ -362,83 +377,64 @@ const EventCardDetail = ({
         document.querySelector(".app")
       )}
 
-      {createPortal(
-        <AnimatePresence>
-          {isAlertOverlayOpen && (
-            <motion.div
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
-              onClick={(e) => {
-                e.stopPropagation();
+      <AlertOverlay
+        setIsAlertOverlayOpen={setIsAlertOverlayOpen}
+        isAlertOverlayOpen={isAlertOverlayOpen}
+        title={{
+          title: `Delete recurring event`,
+          className: `${
+            event.recurrence ? "font-normal self-start pl-4 mb-2" : ""
+          } `,
+        }}
+        description={
+          !event.recurrence
+            ? `Are you certain you want to delete event? This action is irreversible.`
+            : ""
+        }
+        body={
+          event.recurrence ? (
+            <AlertBody
+              event={event}
+              handleChange={handleChange}
+              radioButtonValue={radioButtonValue}
+              userSelectedFullDate={userSelectedFullDate}
+            />
+          ) : null
+        }
+        icon={<DangerIcon width={22} height={22} className="text-red-500" />}
+        footerAction={
+          <div className="flex space-x-2 p-3">
+            <button
+              onClick={() => {
                 setIsAlertOverlayOpen(false);
+                setIsButtonLoading(false);
+                setIsMoreOptionOpen(false);
+                setRadioButtonValue("this_event");
               }}
-              className="absolute top-0 left-0 right-0 bottom-0 z-40 flex justify-center items-center"
+              className="w-full dark:border-slate-700 dark:hover:border-slate-600 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600 text-sm border border-gray-100 p-1 text-gray-700 rounded-md duration-300 hover:bg-gray-100"
             >
-              <AlertOverlay
-                title={{
-                  title: `Delete recurring event`,
-                  className: `${
-                    event.recurrence ? "font-normal self-start pl-4 mb-2" : ""
-                  } `,
-                }}
-                description={
-                  !event.recurrence
-                    ? `Are you certain you want to delete event? This action is irreversible.`
-                    : ""
-                }
-                body={
-                  event.recurrence ? (
-                    <AlertBody
-                      event={event}
-                      handleChange={handleChange}
-                      radioButtonValue={radioButtonValue}
-                      userSelectedFullDate={userSelectedFullDate}
-                    />
-                  ) : null
-                }
-                icon={
-                  <DangerIcon width={22} height={22} className="text-red-500" />
-                }
-                footerAction={
-                  <div className="flex space-x-2 p-3">
-                    <button
-                      onClick={() => {
-                        setIsAlertOverlayOpen(false);
-                        setIsButtonLoading(false);
-                        setIsMoreOptionOpen(false);
-                      }}
-                      className="w-full dark:border-slate-700 dark:hover:border-slate-600 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600 text-sm border border-gray-100 p-1 text-gray-700 rounded-md duration-300 hover:bg-gray-100"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleDeleteEvent(event)}
-                      className="relative flex justify-center items-center space-x-1 w-full text-sm border border-red-500 bg-red-500 dark:border-red-600 dark:bg-red-600 dark:hover:bg-red-500 dark:hover:border-red-500 00 p-1 text-white rounded-md duration-300 hover:bg-red-400 hover:border-red-400"
-                    >
-                      {isButtonLoading && (
-                        <SpinnerIcon
-                          width={14}
-                          height={14}
-                          className="fill-red-500"
-                        />
-                      )}
-                      <span>Delete Event</span>
-                    </button>
-                  </div>
-                }
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.querySelector(".app")
-      )}
+              Cancel
+            </button>
+            <button
+              onClick={() => handleDeleteEvent(event)}
+              className="relative flex justify-center items-center space-x-1 w-full text-sm border border-red-500 bg-red-500 dark:border-red-600 dark:bg-red-600 dark:hover:bg-red-500 dark:hover:border-red-500 00 p-1 text-white rounded-md duration-300 hover:bg-red-400 hover:border-red-400"
+            >
+              {isButtonLoading && (
+                <SpinnerIcon width={14} height={14} className="fill-red-500" />
+              )}
+              <span>Delete Event</span>
+            </button>
+          </div>
+        }
+      />
     </div>
   );
 };
 
 const mapStateToProps = (state) => {
   return {
+    currentYear: state.calendar.year,
+    currentMonth: state.calendar.month,
     userSelectedFullDate: getUserSelectedDate(state),
   };
 };

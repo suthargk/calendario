@@ -1,11 +1,19 @@
-import { useMemo, useState } from "react";
-import CalendarTabSection from "./CalendarTabSection";
-import CalendarListSection from "./CalendarTabSection/CalendarListSection";
-import CalendarSearchBar from "./CalendarSearchBar";
-import { getSelectedDateEvents } from "../../utils";
-import dayjs from "dayjs";
-import { connect } from "react-redux";
-import { SEARCH_VALUE } from "../../store/actions";
+import {
+  useMemo,
+  useState,
+} from 'react';
+
+import dayjs from 'dayjs';
+import { connect } from 'react-redux';
+
+import { SEARCH_VALUE } from '../../store/actions';
+import {
+  getEventSortByTime,
+  getSelectedDateEvents,
+} from '../../utils';
+import CalendarSearchBar from './CalendarSearchBar';
+import CalendarTabSection from './CalendarTabSection';
+import CalendarListSection from './CalendarTabSection/CalendarListSection';
 
 const CalendarEvents = ({
   isEventSectionLoading,
@@ -15,8 +23,14 @@ const CalendarEvents = ({
   cancelledEventList,
   searchValue,
   dispatch,
+  setIsEventSectionLoading,
 }) => {
   const [tabActive, setTabActive] = useState("Meetings");
+  const [isSortByAsc, setIsSortByAsc] = useState(true);
+
+  const handleSortEvent = () => {
+    setIsSortByAsc(!isSortByAsc);
+  };
 
   const handleTab = (tabName) => {
     setTabActive(tabName);
@@ -44,14 +58,16 @@ const CalendarEvents = ({
       item.summary.toLowerCase().includes(searchValue.toLowerCase())
     );
 
-    return searchList;
-  }, [confirmedEventList, currentFullDateFormat, searchValue]);
+    return getEventSortByTime(searchList, isSortByAsc);
+  }, [confirmedEventList, currentFullDateFormat, searchValue, isSortByAsc]);
 
   return (
     <div className="space-y-3">
       <CalendarSearchBar
         searchValue={searchValue}
         handleChange={handleChange}
+        handleSortEvent={handleSortEvent}
+        isSortByAsc={isSortByAsc}
       />
       <CalendarTabSection tabActive={tabActive} handleTab={handleTab} />
       <CalendarListSection
@@ -59,6 +75,7 @@ const CalendarEvents = ({
         isEventSectionLoading={isEventSectionLoading}
         isHolidaySectionLoading={isHolidaySectionLoading}
         selectedDateEventList={selectedDateEventList}
+        setIsEventSectionLoading={setIsEventSectionLoading}
       />
     </div>
   );

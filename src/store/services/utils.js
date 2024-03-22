@@ -1,5 +1,9 @@
-import dayjs from "dayjs";
-import { fetchEvents, fetchHolidays } from ".";
+import dayjs from 'dayjs';
+
+import {
+  fetchEvents,
+  fetchHolidays,
+} from './';
 
 export const fetchEventsAPI = (
   year,

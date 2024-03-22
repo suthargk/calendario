@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
-import Switch from "../../common/Switch";
+import Switch from '../../common/Switch';
 
 const ScrollWithTime = () => {
   const [toggle, setToggle] = useState(false);
@@ -14,7 +14,7 @@ const ScrollWithTime = () => {
       <div>
         <h2 className="text-sm dark:text-slate-50">Scroll event list</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
-          Auto scroll event list with current time
+          Auto scroll event with current time
         </p>
       </div>
 

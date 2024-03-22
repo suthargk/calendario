@@ -1,4 +1,8 @@
-import dayjs from "dayjs";
+import dayjs from 'dayjs';
+
+import CheckedIcon from '../assets/icons/CheckedIcon';
+import CloseIcon from '../assets/icons/CloseIcon';
+import QuestionMark from '../assets/icons/QuestionMark';
 import {
   getDailyRruleEvents,
   getMonthDifference,
@@ -6,11 +10,7 @@ import {
   getWeeklyRruleEvents,
   getYearlyRruleEvents,
   weeksBetween,
-} from "../store/reducers/utils";
-
-import CheckedIcon from "../assets/icons/CheckedIcon";
-import CloseIcon from "../assets/icons/CloseIcon";
-import QuestionMark from "../assets/icons/QuestionMark";
+} from '../store/reducers/utils';
 
 export const getRowDates = (
   rowIndex,
@@ -250,21 +250,21 @@ export const getMeetingStatus = (status) => {
   switch (status) {
     case "confirmed":
       return (
-        <span className="inline-block  rounded-full text-[10px] px-2 self-start text-green-800 bg-green-100">
+        <span className="inline-block rounded-full text-[10px] px-2 self-start text-green-800 bg-green-100">
           Confirmed
         </span>
       );
 
     case "cancelled":
       return (
-        <span className="inline-block  rounded-full text-[10px] px-2 self-start text-red-800 bg-red-100">
+        <span className="inline-block rounded-full text-[10px] px-2 self-start text-red-800 bg-red-100">
           Cancelled
         </span>
       );
 
     case "tentative":
       return (
-        <span className="inline-block  rounded-full text-[10px] px-2 self-start text-orange-800 bg-orange-100">
+        <span className="inline-block rounded-full text-[10px] px-2 self-start text-orange-800 bg-orange-100">
           Cancelled
         </span>
       );
@@ -276,4 +276,20 @@ export const getMeetingStatus = (status) => {
 
 export const getISOReplaceMilliSeconds = (date) => {
   return date.toISOString().replace(".000", "").replace(/[-:]/g, "");
+};
+
+export const getSplitByTime = (date) => {
+  return date.start.dateTime.split("T")[1].split("+")[0];
+};
+
+export const getEventSortByTime = (eventList, isSortByAsc) => {
+  return eventList.sort((a, b) => {
+    return getSplitByTime(isSortByAsc ? a : b).localeCompare(
+      getSplitByTime(isSortByAsc ? b : a),
+      undefined,
+      {
+        numeric: true,
+      }
+    );
+  });
 };
