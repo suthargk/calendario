@@ -1,8 +1,13 @@
-import axios from "axios";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import { ADD_EVENTS, ADD_HOLIDAYS } from "../actions";
-import store from "../reducers";
+import axios from 'axios';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+import {
+  ADD_EVENTS,
+  ADD_HOLIDAYS,
+} from '../actions';
+import store from '../reducers';
+import { getRequestHeaders } from './axios';
 
 dayjs.extend(utc);
 
@@ -11,11 +16,10 @@ export const fetchEvents = ({
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
 }) => {
-  const access_token = store.getState().user.access_token;
   setIsEventSectionLoading(true);
   return axios
     .get("https://www.googleapis.com/calendar/v3/calendars/primary/events/", {
-      headers: { Authorization: `Bearer ${access_token}` },
+      headers: getRequestHeaders(),
       params: { timeMin, timeMax },
     })
     .then((res) =>
@@ -34,14 +38,12 @@ export const fetchHolidays = ({
   timeMax = dayjs().endOf("month").utc().format(),
   setIsHolidaySectionLoading = () => {},
 }) => {
-  const access_token = store.getState().user.access_token;
-
   setIsHolidaySectionLoading(true);
   return axios
     .get(
       "https://www.googleapis.com/calendar/v3/calendars/en.indian%23holiday@group.v.calendar.google.com/events/",
       {
-        headers: { Authorization: `Bearer ${access_token}` },
+        headers: getRequestHeaders(),
         params: { timeMin, timeMax },
       }
     )
@@ -62,7 +64,6 @@ export const deleteEvent = ({
   userSelectedDateFormat,
   deleteType,
 }) => {
-  const access_token = store.getState().user.access_token;
   setIsLoading(true);
   return axios
     .delete(
@@ -70,7 +71,7 @@ export const deleteEvent = ({
         deleteType === "this_event" ? "_" + userSelectedDateFormat : ""
       }`,
       {
-        headers: { Authorization: `Bearer ${access_token}` },
+        headers: getRequestHeaders(),
       }
     )
     .catch((err) => {
@@ -84,7 +85,6 @@ export const deleteFollowingEvents = ({
   recurrenceCondition,
   eventId,
 }) => {
-  const access_token = store.getState().user.access_token;
   setIsLoading(true);
   return axios.patch(
     ` https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
@@ -92,7 +92,7 @@ export const deleteFollowingEvents = ({
       recurrence: recurrenceCondition,
     },
     {
-      headers: { Authorization: `Bearer ${access_token}` },
+      headers: getRequestHeaders(),
     }
   );
 };

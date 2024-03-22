@@ -1,13 +1,19 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
-import Switch from "../../common/Switch";
+import Switch from '../../common/Switch';
 
-const Integration = ({ icon, id, title, description, className, disabled }) => {
-  const [toggle, setToggle] = useState(false);
+const Integration = ({
+  handleSwitch = () => {},
+  icon,
+  id,
+  title,
+  description,
+  className,
+  disabled,
+  initialValue
+}) => {
+  const [toggle, setToggle] = useState(initialValue);
 
-  const handleChange = () => {
-    setToggle(!toggle);
-  };
   return (
     <div
       className={`border border-gray-200 p-2 rounded-md flex justify-between items-center dark:border-slate-700 ${className}`}
@@ -28,7 +34,10 @@ const Integration = ({ icon, id, title, description, className, disabled }) => {
           disabled={disabled}
           checked={toggle}
           id={id}
-          onChange={handleChange}
+          onChange={() => {
+            setToggle(!toggle);
+            handleSwitch();
+          }}
         />
       </div>
     </div>

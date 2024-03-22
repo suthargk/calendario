@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
 const Attachments = ({ attachments }) => {
   const [fileAttachment, setFileAttachments] = useState(() => {
@@ -25,7 +25,7 @@ const Attachments = ({ attachments }) => {
       <ul className="flex flex-wrap gap-1 mt-2">
         {fileAttachment.listAttachments.map((attachment) => {
           return (
-            <li key={attachment.id}>
+            <li key={attachment.fileId}>
               <a
                 target="__blank"
                 href={attachment.fileUrl}

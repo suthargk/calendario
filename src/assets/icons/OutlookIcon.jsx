@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 
 const OutlookIcon = ({ ...rest }) => {
   return (
@@ -11,8 +11,8 @@ const OutlookIcon = ({ ...rest }) => {
         y1="24.557"
         y2="36.024"
       >
-        <stop offset="0" stop-color="#31abec" />
-        <stop offset="1" stop-color="#1582d5" />
+        <stop offset="0" stopColor="#31abec" />
+        <stop offset="1" stopColor="#1582d5" />
       </linearGradient>
       <linearGradient
         id="b"
@@ -22,8 +22,8 @@ const OutlookIcon = ({ ...rest }) => {
         y1="6.992"
         y2="9.074"
       >
-        <stop offset=".042" stop-color="#076db4" />
-        <stop offset=".85" stop-color="#0461af" />
+        <stop offset=".042" stopColor="#076db4" />
+        <stop offset=".85" stopColor="#0461af" />
       </linearGradient>
       <linearGradient
         id="c"
@@ -33,8 +33,8 @@ const OutlookIcon = ({ ...rest }) => {
         y1="33.218"
         y2="41.1"
       >
-        <stop offset="0" stop-color="#33acee" />
-        <stop offset="1" stop-color="#1b8edf" />
+        <stop offset="0" stopColor="#33acee" />
+        <stop offset="1" stopColor="#1b8edf" />
       </linearGradient>
       <linearGradient
         id="d"
@@ -44,8 +44,8 @@ const OutlookIcon = ({ ...rest }) => {
         y1="14.53"
         y2="33.41"
       >
-        <stop offset="0" stop-color="#1784d8" />
-        <stop offset="1" stop-color="#0864c5" />
+        <stop offset="0" stopColor="#1784d8" />
+        <stop offset="1" stopColor="#0864c5" />
       </linearGradient>
       <path
         d="m43.255 23.547-6.81-3.967v11.594h7.555v-6.331c0-.534-.284-1.027-.745-1.296z"

@@ -1,5 +1,7 @@
-import React from "react";
-import Attendee from "../../CalendarEvents/CalendarTabSection/CalendarEventCard/Attendees/Attendee";
+import React from 'react';
+
+import Attendee
+  from '../../CalendarEvents/CalendarTabSection/CalendarEventCard/Attendees/Attendee';
 
 const Participants = ({ attendees, totalAttendeesResponse }) => {
   return (
@@ -13,6 +15,7 @@ const Participants = ({ attendees, totalAttendeesResponse }) => {
       <div className="-mx-4 flex gap-2 overflow-auto">
         {attendees.map((participant, index) => (
           <div
+            key={participant.email}
             className={`border rounded-full flex gap-3 p-0.5 pr-1 items-center dark:border-slate-700 ${
               index === 0 ? "ml-4" : ""
             } ${attendees.length - 1 === index ? "mr-4" : ""}`}

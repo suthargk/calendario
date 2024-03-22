@@ -26,8 +26,8 @@ function App({ isUserSignedIn, dispatch }) {
   const [isAppLoading, setIsAppLoading] = useState(true);
   const [isEventSectionLoading, setIsEventSectionLoading] = useState(true);
   const [isHolidaySectionLoading, setIsHolidaySectionLoading] = useState(true);
-  const [accentColor, setAccentColor] = useState(() =>
-    localStorage.getItem("accent_color")
+  const [accentColor, setAccentColor] = useState(
+    () => localStorage.getItem("accent_color") || "blue"
   );
 
   const getAuth = async () => {
@@ -44,8 +44,11 @@ function App({ isUserSignedIn, dispatch }) {
       },
     });
 
-    fetchEvents({ setIsEventSectionLoading });
-    fetchHolidays({ setIsHolidaySectionLoading });
+    if (auth2.isSignedIn.le) {
+      fetchEvents({ setIsEventSectionLoading });
+      fetchHolidays({ setIsHolidaySectionLoading });
+    }
+
     setIsAppLoading(false);
   };
 
@@ -72,6 +75,7 @@ function App({ isUserSignedIn, dispatch }) {
             isHolidaySectionLoading={isHolidaySectionLoading}
             setIsHolidaySectionLoading={setIsHolidaySectionLoading}
             setIsEventSectionLoading={setIsEventSectionLoading}
+            setIsAppLoading={setIsAppLoading}
           />
         </AccentColorContext.Provider>
       )}
