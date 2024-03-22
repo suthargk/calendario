@@ -3,10 +3,7 @@ import React, { useContext } from 'react';
 import { motion } from 'framer-motion';
 
 import { AccentColorContext } from '../../../App';
-import {
-  bgColor,
-  textColor,
-} from '../../../color';
+import { textColor } from '../../../color';
 
 const Tab = ({
   icon,
@@ -25,36 +22,35 @@ const Tab = ({
     <button
       id={label}
       onClick={(e) => {
-        e.target.scrollIntoView({
-          behavior: "smooth",
-          inline: id === 1 ? "end" : "start",
-        });
-
         handleTab(label);
       }}
-      className={`relative flex p-[6px] items-center w-full justify-center focus:outline-2 focus:outline-blue-500 ${
+      style={{
+        WebkitTapHighlightColor: "transparent",
+      }}
+      className={`relative flex items-center w-full justify-center focus:outline-2 focus:outline-blue-500 ${
         tabActive === label
           ? "text-gray-900 dark:text-slate-50"
-          : "text-gray-400 dark:text-slate-400"
+          : "text-gray-500 dark:text-slate-400"
       } ${className}`}
     >
-      {icon && (
-        <div
-          className={`${
-            tabActive === label ? textColor[accentColor].dark : ""
-          } mr-1.5`}
-        >
-          {icon}
-        </div>
-      )}
-      <span className="w-max text-[15px]">{label}</span>
       {tabActive === label && (
         <motion.div
           layoutId={layoutId}
-          style={{ height: 2.5, bottom: -1.5 }}
-          className={`absolute ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode} w-full ${underLineColor}`}
-        ></motion.div>
+          className={`absolute h-full w-full inset-0 bg-white dark:bg-slate-900 shadow rounded-md`}
+        />
       )}
+      <span className="z-10 w-max text-sm flex items-center">
+        {icon && (
+          <div
+            className={`${
+              tabActive === label ? textColor[accentColor].dark : ""
+            } mr-1.5`}
+          >
+            {icon}
+          </div>
+        )}
+        {label}
+      </span>
     </button>
   );
 };

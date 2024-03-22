@@ -1,12 +1,34 @@
-import React from "react";
+import React from 'react';
 
-import { motion } from "framer-motion";
+import { motion } from 'framer-motion';
+import { connect } from 'react-redux';
 
-import GoogleIcon from "../../../assets/icons/GoogleIcon";
-import OutlookIcon from "../../../assets/icons/OutlookIcon";
-import Integration from "./Integration";
+import GoogleIcon from '../../../assets/icons/GoogleIcon';
+import OutlookIcon from '../../../assets/icons/OutlookIcon';
+import { SET_USER_AUTH } from '../../../store/actions';
+import Integration from './Integration';
 
-const Integrations = ({ tabActive }) => {
+const Integrations = ({
+  dispatch,
+  isUserSignedIn,
+  tabActive,
+  setIsAppLoading,
+}) => {
+  const handleGoogleLogout = () => {
+    setIsAppLoading(true);
+    const auth2 = gapi.auth2.getAuthInstance();
+
+    auth2.signOut().then(() => {
+      auth2.isSignedIn.le;
+      dispatch({
+        type: SET_USER_AUTH,
+        payload: {
+          isSignedIn: auth2.isSignedIn.le,
+        },
+      });
+      setIsAppLoading(false);
+    });
+  };
   return (
     <motion.div
       key={tabActive}
@@ -25,12 +47,15 @@ const Integrations = ({ tabActive }) => {
 
       <div className="space-y-2">
         <Integration
+          initialValue={isUserSignedIn}
           icon={<GoogleIcon width={24} height={24} />}
           title="Google"
           id="google"
+          handleSwitch={handleGoogleLogout}
           description="Sync calendar data between App and Google"
         />
         <Integration
+          initialValue={false}
           className="opacity-60 cursor-not-allowed"
           icon={<OutlookIcon width={24} height={24} />}
           title="Outlook"
@@ -43,4 +68,13 @@ const Integrations = ({ tabActive }) => {
   );
 };
 
-export default Integrations;
+const mapStateToProps = (state) => {
+  return {
+    isUserSignedIn: state.user.isSignedIn,
+  };
+};
+
+const mapStateToDispatch = (dispatch) => {
+  return { dispatch };
+};
+export default connect(mapStateToProps, mapStateToDispatch)(Integrations);

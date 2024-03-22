@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { createPortal } from "react-dom";
-import DownChevronIcon from "../../assets/icons/DownChevronIcon";
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import DownChevronIcon from '../../assets/icons/DownChevronIcon';
 
 const DropDown = ({ options }) => {
   const [isDropDownOpen, setIsDropDownOpen] = useState(false);
@@ -30,6 +31,7 @@ const DropDown = ({ options }) => {
           {options.map((option) => {
             return (
               <div
+                key={option.title}
                 onClick={() => {
                   setSelectedValue(option);
                   setIsDropDownOpen(false);

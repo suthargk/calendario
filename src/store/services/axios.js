@@ -1,0 +1,6 @@
+import store from '../reducers';
+
+export const getRequestHeaders = () => {
+  const access_token = store.getState().user.access_token;
+  return { Authorization: `Bearer ${access_token}` };
+};

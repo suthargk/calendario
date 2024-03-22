@@ -1,7 +1,10 @@
-import React, { useContext } from "react";
+import React, { useContext } from 'react';
 
-import { AccentColorContext } from "../../App";
-import { bgColor, borderColor } from "../../color";
+import { AccentColorContext } from '../../App';
+import {
+  bgColor,
+  borderColor,
+} from '../../color';
 
 const Switch = ({ id, checked, onChange, disabled }) => {
   const { accentColor } = useContext(AccentColorContext);
@@ -12,7 +15,7 @@ const Switch = ({ id, checked, onChange, disabled }) => {
     >
       <input
         id={id}
-        onChange={() => onChange(!checked)}
+        onChange={onChange}
         className="hidden"
         type="checkbox"
         name={id}
