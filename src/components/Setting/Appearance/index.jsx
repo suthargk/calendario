@@ -20,7 +20,7 @@ const Appearance = ({ tabActive }) => {
       <Themes />
       <AccentColor />
       {/* <Animation /> */}
-      <ScrollWithTime />
+      {/* <ScrollWithTime /> */}
       <Languages />
       <div>
         <button></button>
