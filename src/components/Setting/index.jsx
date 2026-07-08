@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 
-import CloseSolidIcon from '../../assets/icons/CloseSolidIcon';
-import { useTranslation } from '../../i18n';
-import Tab from '../CalendarEvents/CalendarTabSection/Tab';
-import Appearance from './Appearance';
-import Integrations from './Integrations';
+import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
+import { useTranslation } from "../../i18n";
+import Tab from "../CalendarEvents/CalendarTabSection/Tab";
+import Appearance from "./Appearance";
+import Integrations from "./Integrations";
 
 const TABS = [
   {
@@ -37,7 +37,7 @@ const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
   };
 
   return (
-    <div className="w-full ">
+    <div className="w-full h-full">
       <div className="relative">
         <h2 className="flex flex-col mb-3">
           <span className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
@@ -71,7 +71,9 @@ const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
         </div>
       </div>
 
-      <div>{tabSection[tabActive]}</div>
+      <div className="h-[92%] overflow-y-auto pb-10">
+        {tabSection[tabActive]}
+      </div>
     </div>
   );
 };

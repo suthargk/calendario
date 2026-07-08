@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import SettingIcon from "../../assets/icons/SettingIcon";
 import FullCalendarIcon from "../../assets/icons/FullCalendarIcon";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
@@ -11,6 +11,14 @@ import { createPortal } from "react-dom";
 import ToolTip from "../common/ToolTip";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import { useTranslation } from "../../i18n";
+import {
+  SHOW_CURRENT_TIME_CHANGE_EVENT,
+  SHOW_CURRENT_TIME_STORAGE_KEY,
+} from "../Setting/Appearance/ShowCurrentTime";
+import {
+  TIME_FORMAT_CHANGE_EVENT,
+  TIME_FORMAT_STORAGE_KEY,
+} from "../Setting/Appearance/TimeFormat";
 
 const CalendarHeader = ({
   currentFullDate,
@@ -26,6 +34,74 @@ const CalendarHeader = ({
   const [isFullCalendar, setIsFullCalendar] = useState(false);
   const [onFullCalendarMoveOver, setOnFullCalendarMoveOver] = useState(false);
   const [onSettingMouseOver, setOnSettingMouseOver] = useState(false);
+
+  const getInitialShowTime = () => {
+    const stored = localStorage.getItem(SHOW_CURRENT_TIME_STORAGE_KEY);
+    if (stored === null) return true;
+    return stored === "true";
+  };
+
+  const [showCurrentTime, setShowCurrentTime] = useState(getInitialShowTime);
+  const getInitialTimeFormat = () => {
+    const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
+    return stored === "24" || stored === "12" || stored === "system"
+      ? stored
+      : "system";
+  };
+
+  const [timeFormat, setTimeFormat] = useState(getInitialTimeFormat);
+  const [now, setNow] = useState(() => dayjs());
+
+  const getSystemHourMode = () => {
+    const options = new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }).resolvedOptions();
+
+    if (options.hourCycle) {
+      return options.hourCycle === "h11" || options.hourCycle === "h12"
+        ? "12"
+        : "24";
+    }
+
+    const hasDayPeriod = new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    })
+      .formatToParts(new Date())
+      .some((p) => p.type === "dayPeriod");
+
+    return hasDayPeriod ? "12" : "24";
+  };
+
+  const timeLabel = useMemo(() => {
+    const resolved = timeFormat === "system" ? getSystemHourMode() : timeFormat;
+    return now.format(resolved === "24" ? "HH:mm" : "hh:mm A");
+  }, [now, timeFormat]);
+
+  useEffect(() => {
+    const handler = (e) => setShowCurrentTime(Boolean(e.detail));
+    window.addEventListener(SHOW_CURRENT_TIME_CHANGE_EVENT, handler);
+    return () =>
+      window.removeEventListener(SHOW_CURRENT_TIME_CHANGE_EVENT, handler);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e) =>
+      setTimeFormat(
+        e.detail === "24" || e.detail === "12" || e.detail === "system"
+          ? e.detail
+          : "system",
+      );
+    window.addEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
+    return () => window.removeEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
+  }, []);
+
+  useEffect(() => {
+    if (!showCurrentTime) return;
+    const id = setInterval(() => setNow(dayjs()), 1000);
+    return () => clearInterval(id);
+  }, [showCurrentTime]);
 
   const handleToday = () => {
     setReset(Math.random());
@@ -54,6 +130,11 @@ const CalendarHeader = ({
         >
           {t("today")}
         </button>
+        {showCurrentTime && (
+          <span className="text-[12px] lining-nums font-normal rounded-lg flex items-center border border-transparent text-gray-600 dark:text-slate-300 select-none">
+            {timeLabel}
+          </span>
+        )}
         <button
           className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus:outline-2 focus:outline-blue-500 ${
             isFullCalendar
@@ -80,7 +161,7 @@ const CalendarHeader = ({
                   setIsFullCalendar(false);
                 }}
               ></div>,
-              document.querySelector(".app")
+              document.querySelector(".app"),
             )}
 
           <AnimatePresence>
