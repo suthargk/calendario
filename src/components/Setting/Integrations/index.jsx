@@ -5,6 +5,7 @@ import { connect } from 'react-redux';
 
 import GoogleIcon from '../../../assets/icons/GoogleIcon';
 import OutlookIcon from '../../../assets/icons/OutlookIcon';
+import { useTranslation } from '../../../i18n';
 import { SET_USER_AUTH } from '../../../store/actions';
 import { signOut } from '../../../store/services/googleAuth';
 import Integration from './Integration';
@@ -15,6 +16,7 @@ const Integrations = ({
   tabActive,
   setIsAppLoading,
 }) => {
+  const { t } = useTranslation();
   const handleGoogleLogout = async () => {
     setIsAppLoading(true);
     
@@ -44,9 +46,9 @@ const Integrations = ({
       className="p-2 pt-4 space-y-3"
     >
       <div>
-        <h2 className="text-sm dark:text-slate-50">Integrations</h2>
+        <h2 className="text-sm dark:text-slate-50">{t("integrations")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
-          The various integrations available to your calendar
+          {t("integrationsDescription")}
         </p>
       </div>
 
@@ -57,7 +59,7 @@ const Integrations = ({
           title="Google"
           id="google"
           handleSwitch={handleGoogleLogout}
-          description="Sync calendar data between App and Google"
+          description={t("googleSyncDescription")}
         />
         <Integration
           initialValue={false}
@@ -65,7 +67,7 @@ const Integrations = ({
           icon={<OutlookIcon width={24} height={24} />}
           title="Outlook"
           id="outlook"
-          description="Sync calendar data between App and Outlook"
+          description={t("outlookSyncDescription")}
           disabled
         />
       </div>

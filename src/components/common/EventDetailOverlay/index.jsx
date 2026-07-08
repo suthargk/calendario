@@ -7,6 +7,7 @@ import JoinByPhone from "./JoinByPhone";
 import Location from "./Location";
 import Attachments from "./Attachments";
 import PageHeader from "./EventDetailOverlayHeader";
+import { useTranslation } from "../../../i18n";
 
 const EventDetailOverlay = ({
   event,
@@ -25,6 +26,7 @@ const EventDetailOverlay = ({
   meetingStatus,
   totalAttendeesResponse,
 }) => {
+  const { t } = useTranslation();
   const joinByPhone = conferenceData?.entryPoints?.find(
     (entry) => entry.entryPointType === "phone"
   );
@@ -64,7 +66,7 @@ const EventDetailOverlay = ({
             onClick={(e) => e.stopPropagation()}
             target="_blank"
           >
-            Join Meeting
+            {t("joinMeeting")}
           </a>
         ) : null}
       </div>

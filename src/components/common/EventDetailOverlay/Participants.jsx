@@ -2,14 +2,17 @@ import React from 'react';
 
 import Attendee
   from '../../CalendarEvents/CalendarTabSection/CalendarEventCard/Attendees/Attendee';
+import { useTranslation } from '../../../i18n';
 
 const Participants = ({ attendees, totalAttendeesResponse }) => {
+  const { t } = useTranslation();
+
   return (
     <div className=" space-y-2">
       <h2 className="font-medium text-xs">
-        <span>Attendees </span>
+        <span>{t("attendees")} </span>
         <span className="text-gray-500 dark:text-slate-400">
-          ({totalAttendeesResponse} confirmed)
+          ({totalAttendeesResponse} {t("confirmed")})
         </span>
       </h2>
       <div className="-mx-4 flex gap-2 overflow-auto">

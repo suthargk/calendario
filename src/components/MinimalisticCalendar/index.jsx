@@ -4,12 +4,14 @@ import PrevChevron from "../../assets/icons/PrevChevron";
 import NextChevron from "../../assets/icons/NextChevron";
 import MinimalisticCalendarBody from "./MinimalisticCalendarBody";
 import ToolTip from "../common/ToolTip";
+import { useTranslation } from "../../i18n";
 
 const MinimalisticCalendarTop = ({
   format,
   handlePrevMonth,
   handleNextMonth,
 }) => {
+  const { t } = useTranslation();
   const [onPrevMonthMouseOver, setOnPrevMonthMouseOver] = useState(false);
   const [onNextMonthMouseOver, setOnNextMonthMouseOver] = useState(false);
 
@@ -37,7 +39,7 @@ const MinimalisticCalendarTop = ({
       >
         <PrevChevron width={11} height={11} />
         {onPrevMonthMouseOver && (
-          <ToolTip direction="left" text="Previous month" />
+          <ToolTip direction="left" text={t("previousMonth")} />
         )}
       </button>
       <div style={{ fontSize: "15px" }} className="select-none">
@@ -53,7 +55,7 @@ const MinimalisticCalendarTop = ({
       >
         <NextChevron width={11} height={11} />
         {onNextMonthMouseOver && (
-          <ToolTip direction="right" text="Next month" />
+          <ToolTip direction="right" text={t("nextMonth")} />
         )}
       </button>
     </div>

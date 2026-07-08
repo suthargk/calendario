@@ -1,7 +1,10 @@
 import React from "react";
 import EmptyCalendarIcon from "../../../assets/icons/EmptyCalendarIcon";
+import { useTranslation } from "../../../i18n";
 
 const EmptyCalendarListSection = () => {
+  const { t } = useTranslation();
+
   return (
     <div
       style={{ borderWidth: 1, height: "20.03rem" }}
@@ -9,9 +12,9 @@ const EmptyCalendarListSection = () => {
     >
       <EmptyCalendarIcon width={50} height={50} />
       <div className="space-y-1 text-center">
-        <h2 className="text-lg font-medium">No meetings for this day</h2>
+        <h2 className="text-lg font-medium">{t("noMeetings")}</h2>
         <p className="text-gray-600 font-light">
-          Click on the button below to see the upcoming meetings.
+          {t("noMeetingsDescription")}
         </p>
       </div>
     </div>

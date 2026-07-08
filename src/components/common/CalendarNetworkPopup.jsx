@@ -6,8 +6,10 @@ import CheckedRoundedIcon from "../../assets/icons/CheckedRoundedIcon";
 import CloseIcon from "../../assets/icons/CloseIcon";
 import WarningIcon from "../../assets/icons/WarningIcon";
 import useOfflineStatus from "../../hooks/useOfflineStatus";
+import { useTranslation } from "../../i18n";
 
 const CalendarNetworkPopup = () => {
+  const { t } = useTranslation();
   const [isAppOffline, isOfflineStatusPopupOpen, setIsOfflineStatusPopupOpen] =
     useOfflineStatus(false);
   return (
@@ -35,12 +37,12 @@ const CalendarNetworkPopup = () => {
           )}
           <div>
             <h6 className="text-xs  mb-0.5 text-black">
-              {isAppOffline ? "No internet" : "Online"}
+              {isAppOffline ? t("noInternet") : t("online")}
             </h6>
             <p className="text-[10px] text-gray-500">
               {isAppOffline
-                ? "Check your internet connection"
-                : "You're online now"}
+                ? t("checkInternet")
+                : t("onlineNow")}
             </p>
           </div>
           <CloseIcon

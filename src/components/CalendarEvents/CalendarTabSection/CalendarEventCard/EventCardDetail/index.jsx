@@ -20,6 +20,7 @@ import MoreIcon from '../../../../../assets/icons/MoreIcon';
 import OrganizerIcon from '../../../../../assets/icons/OrganizerIcon';
 import SpinnerIcon from '../../../../../assets/icons/SpinnerIcon';
 import TimeClockIcon from '../../../../../assets/icons/TimeClockIcon';
+import { useTranslation } from '../../../../../i18n';
 import { getUserSelectedDate } from '../../../../../store/selectors';
 import {
   deleteEvent,
@@ -43,11 +44,13 @@ const AlertBody = ({
   userSelectedFullDate,
   event,
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-1.5 self-start pl-4 mb-1">
       <RadioButton
         value={"this_event" === radioButtonValue}
-        label="This event"
+        label={t("thisEvent")}
         id="this_event"
         className="text-sm"
         onChange={() => handleChange("this_event")}
@@ -55,7 +58,7 @@ const AlertBody = ({
       {userSelectedFullDate !== event.start.dateTime.split("T")[0] ? (
         <RadioButton
           value={"this_and_following_events" === radioButtonValue}
-          label="This and following events"
+          label={t("thisAndFollowingEvents")}
           id="this_and_following_events"
           className="text-sm"
           onChange={() => handleChange("this_and_following_events")}
@@ -64,7 +67,7 @@ const AlertBody = ({
 
       <RadioButton
         value={"all_events" === radioButtonValue}
-        label="All events"
+        label={t("allEvents")}
         id="all_events"
         className="text-sm"
         onChange={() => handleChange("all_events")}
@@ -93,6 +96,7 @@ const EventCardDetail = ({
   currentYear,
   currentMonth,
 }) => {
+  const { t } = useTranslation();
   const totalAttendeesResponse = attendees.filter(
     (attendee) => attendee.responseStatus === "accepted"
   ).length;
@@ -199,7 +203,7 @@ const EventCardDetail = ({
               }}
               className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
             >
-              Show Event Detail
+              {t("showEventDetail")}
             </button>
             <button
               onClick={(e) => {
@@ -209,7 +213,7 @@ const EventCardDetail = ({
               }}
               className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
             >
-              Delete Event
+              {t("deleteEvent")}
             </button>
           </motion.div>
         )}
@@ -251,9 +255,9 @@ const EventCardDetail = ({
           >
             <p className="text-sm space-y-1 dark:text-slate-50">
               <span>
-                {attendees.length} attendee{" "}
+                {attendees.length} {t("attendee")}{" "}
                 <span className="text-gray-600 opacity-85 dark:text-slate-400">
-                  ({totalAttendeesResponse} confirmed)
+                  ({totalAttendeesResponse} {t("confirmed")})
                 </span>
               </span>{" "}
               <Attendees
@@ -328,7 +332,7 @@ const EventCardDetail = ({
           onClick={(e) => e.stopPropagation()}
           target="_blank"
         >
-          Join Meeting
+          {t("joinMeeting")}
         </a>
       ) : null}
 
@@ -381,14 +385,14 @@ const EventCardDetail = ({
         setIsAlertOverlayOpen={setIsAlertOverlayOpen}
         isAlertOverlayOpen={isAlertOverlayOpen}
         title={{
-          title: `Delete recurring event`,
+          title: t("deleteRecurringEvent"),
           className: `${
             event.recurrence ? "font-normal self-start pl-4 mb-2" : ""
           } `,
         }}
         description={
           !event.recurrence
-            ? `Are you certain you want to delete event? This action is irreversible.`
+            ? t("deleteEventDescription")
             : ""
         }
         body={
@@ -413,7 +417,7 @@ const EventCardDetail = ({
               }}
               className="w-full dark:border-slate-700 dark:hover:border-slate-600 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600 text-sm border border-gray-100 p-1 text-gray-700 rounded-md duration-300 hover:bg-gray-100"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               onClick={() => handleDeleteEvent(event)}
@@ -422,7 +426,7 @@ const EventCardDetail = ({
               {isButtonLoading && (
                 <SpinnerIcon width={14} height={14} className="fill-red-500" />
               )}
-              <span>Delete Event</span>
+              <span>{t("deleteEvent")}</span>
             </button>
           </div>
         }

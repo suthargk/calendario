@@ -2,6 +2,7 @@ import React, { useState } from "react";
 
 import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
+import { useTranslation } from "../../i18n";
 import { SET_USER_AUTH } from "../../store/actions";
 import { fetchEvents, fetchHolidays } from "../../store/services";
 import { authenticateUser } from "../../store/services/googleAuth";
@@ -11,6 +12,7 @@ const Login = ({
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
 }) => {
+  const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -49,7 +51,7 @@ const Login = ({
         </h1>
       </div>
       <p className="font-light text-sm text-gray-600 text-center p-2 dark:text-slate-100">
-        Sign in to access your calendar right from this browser extension!
+        {t("loginDescription")}
       </p>
 
       {error && (
@@ -66,7 +68,7 @@ const Login = ({
         >
           <GoogleIcon width={20} height={20} />
           <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
-            {isLoading ? "Signing in..." : "Sign in with Google"}
+            {isLoading ? t("signingIn") : t("signInWithGoogle")}
           </p>
         </button>
       </div>

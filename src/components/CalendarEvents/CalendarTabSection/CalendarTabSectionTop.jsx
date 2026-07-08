@@ -2,9 +2,12 @@ import React from 'react';
 
 import HolidayIcon from '../../../assets/icons/HolidayIcon';
 import MeetingIcon from '../../../assets/icons/MeetingIcon';
+import { useTranslation } from '../../../i18n';
 import Tab from './Tab';
 
 const CalendarTabSectionTop = ({ tabActive, handleTab }) => {
+  const { t } = useTranslation();
+
   return (
     <div
       style={{
@@ -14,13 +17,15 @@ const CalendarTabSectionTop = ({ tabActive, handleTab }) => {
       <div className="w-[90%] p-[3px] h-8 mx-auto rounded-lg shadow-inner flex bg-gray-50 dark:bg-slate-700">
         <Tab
           icon={<MeetingIcon width={18} height={18} />}
-          label="Meetings"
+          label={t("meetings")}
+          value="Meetings"
           tabActive={tabActive}
           handleTab={handleTab}
         />
         <Tab
           icon={<HolidayIcon width={18} height={18} />}
-          label="Holidays"
+          label={t("holidays")}
+          value="Holidays"
           tabActive={tabActive}
           handleTab={handleTab}
         />

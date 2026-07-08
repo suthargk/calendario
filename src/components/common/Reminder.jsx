@@ -1,7 +1,10 @@
 import React from "react";
+import { useTranslation } from "../../i18n";
 import EventCardDetailItem from "../CalendarEvents/CalendarTabSection/CalendarEventCard/EventCardDetail/EventCardDetailItem";
 
 const Reminder = ({ reminders, icon }) => {
+  const { t } = useTranslation();
+
   return (
     <div>
       {(reminders.useDefault === false && reminders.overrides) ||
@@ -12,7 +15,7 @@ const Reminder = ({ reminders, icon }) => {
               ? reminders?.overrides?.[0].minutes + " min"
               : "30 min"}{" "}
             <span className="text-gray-600 opacity-85 dark:text-slate-400">
-              before
+              {t("before")}
             </span>
           </p>
         </EventCardDetailItem>

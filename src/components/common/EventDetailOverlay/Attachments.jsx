@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../../../i18n';
 
 const Attachments = ({ attachments }) => {
+  const { t } = useTranslation();
   const [fileAttachment, setFileAttachments] = useState(() => {
     return attachments.length > 5
       ? { listAttachments: attachments.slice(0, 5), showMoreButton: true }
@@ -16,7 +18,7 @@ const Attachments = ({ attachments }) => {
   return (
     <div>
       <h2 className="font-medium text-xs">
-        <span>Attachments </span>
+        <span>{t("attachments")} </span>
         <span className="font-semibold text-gray-500 dark:text-slate-400">
           ({attachments.length})
         </span>
@@ -47,7 +49,7 @@ const Attachments = ({ attachments }) => {
           onClick={handleSeeMore}
           className="text-blue-500 text-xs mt-2 underline dark:text-slate-100"
         >
-          See more
+          {t("seeMore")}
         </button>
       ) : null}
     </div>

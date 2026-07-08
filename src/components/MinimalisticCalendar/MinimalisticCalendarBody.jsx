@@ -11,12 +11,12 @@ import { AccentColorContext } from '../../App';
 import NextChevron from '../../assets/icons/NextChevron';
 import PrevChevron from '../../assets/icons/PrevChevron';
 import { bgColor } from '../../color';
+import { useTranslation } from '../../i18n';
 import {
   NEXT_MONTH,
   PREV_MONTH,
   USER_SELECTED_DATE,
 } from '../../store/actions';
-import { WEEKDAYVALUES } from '../../store/reducers/utils';
 import {
   fetchEventsAPI,
   fetchHolidayAPI,
@@ -39,6 +39,7 @@ const MinimalisticCalendarBody = ({
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
 }) => {
+  const { language, t } = useTranslation();
   const [onPrevDateMouseOver, setOnPrevDateMouseOver] = useState(false);
   const [onNextDateMouseOver, setOnNextDateMouseOver] = useState(false);
   const { accentColor } = useContext(AccentColorContext);
@@ -134,7 +135,7 @@ const MinimalisticCalendarBody = ({
         >
           <PrevChevron width={11} height={11} />
           {onPrevDateMouseOver && (
-            <ToolTip direction="left" text="Previous date" />
+            <ToolTip direction="left" text={t("previousDate")} />
           )}
         </button>
       </div>
@@ -159,7 +160,9 @@ const MinimalisticCalendarBody = ({
                       : "text-gray-400 dark:text-slate-400"
                   } leading-none`}
                 >
-                  {WEEKDAYVALUES[dateObj.day]}
+                  {new Intl.DateTimeFormat(language, {
+                    weekday: "short",
+                  }).format(new Date(2023, 0, dateObj.day + 1))}
                 </div>
                 <div className="text-lg leading-none">
                   {String(dateObj.date).padStart(2, "0")}
@@ -186,7 +189,7 @@ const MinimalisticCalendarBody = ({
         >
           <NextChevron width={11} height={11} />
           {onNextDateMouseOver && (
-            <ToolTip direction="right" text="Next date" />
+            <ToolTip direction="right" text={t("nextDate")} />
           )}
         </button>
       </div>

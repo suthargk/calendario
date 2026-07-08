@@ -10,6 +10,7 @@ import Calendar from "../Calendar";
 import { createPortal } from "react-dom";
 import ToolTip from "../common/ToolTip";
 import LogoIcon from "../../assets/logo/LogoIcon";
+import { useTranslation } from "../../i18n";
 
 const CalendarHeader = ({
   currentFullDate,
@@ -20,6 +21,7 @@ const CalendarHeader = ({
   setIsHolidaySectionLoading,
   handleSettingPage,
 }) => {
+  const { t } = useTranslation();
   const { month: currentMonth, year: currentYear } = currentFullDate;
   const [isFullCalendar, setIsFullCalendar] = useState(false);
   const [onFullCalendarMoveOver, setOnFullCalendarMoveOver] = useState(false);
@@ -50,7 +52,7 @@ const CalendarHeader = ({
           style={{ fontSize: "13px" }}
           className="focus:outline-2 dark:border-slate-700 focus:outline-blue-500 border border-gray-150 font-medium px-2 rounded-lg flex justify-center items-center"
         >
-          Today
+          {t("today")}
         </button>
         <button
           className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus:outline-2 focus:outline-blue-500 ${
@@ -67,7 +69,7 @@ const CalendarHeader = ({
           onBlur={() => setOnFullCalendarMoveOver(false)}
         >
           <FullCalendarIcon width={24} height={24} />
-          {onFullCalendarMoveOver && <ToolTip text="Full calendar" />}
+          {onFullCalendarMoveOver && <ToolTip text={t("fullCalendar")} />}
 
           {isFullCalendar &&
             createPortal(
@@ -128,7 +130,9 @@ const CalendarHeader = ({
           className="relative p-0.5 duration-300 dark:hover:text-gray-50 dark:hover:bg-gray-700 hover:bg-gray-100 rounded-md hover:text-gray-600 focus:outline-2 focus:outline-blue-500"
         >
           <SettingIcon width={23} height={23} />
-          {onSettingMouseOver && <ToolTip direction="right" text="Settings" />}
+          {onSettingMouseOver && (
+            <ToolTip direction="right" text={t("settings")} />
+          )}
         </button>
       </div>
     </div>

@@ -11,10 +11,12 @@ import {
   HeadingTextColor,
   textColor,
 } from '../../../../color';
+import { useTranslation } from '../../../../i18n';
 import Attendees from './Attendees';
 import EventCardDetail from './EventCardDetail';
 
 const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, isEventOpenId }) => {
+  const { t } = useTranslation();
   const {
     summary,
     hangoutLink = "",
@@ -57,7 +59,7 @@ const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, is
             title={summary}
             className={`text-sm dark:text-slate-50 ${HeadingTextColor[color]} whitespace-nowrap overflow-hidden text-ellipsis`}
           >
-            {summary || "(No title)"}
+            {summary || t("noTitle")}
           </h2>
           {isEventOpenId === event.id ? (
             <p

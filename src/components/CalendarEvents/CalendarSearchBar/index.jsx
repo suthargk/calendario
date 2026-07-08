@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import CommandIcon from '../../../assets/icons/CommandIcon';
 import SearchIcon from '../../../assets/icons/SearchIcon';
 import SortIcon from '../../../assets/icons/SortIcon';
+import { useTranslation } from '../../../i18n';
 import ToolTip from '../../common/ToolTip';
 
 const CalendarSearchBar = ({
@@ -17,6 +18,7 @@ const CalendarSearchBar = ({
   searchValue,
   handleChange,
 }) => {
+  const { t } = useTranslation();
   const [onSortMouseOver, setOnSortMouseOver] = useState(false);
   const [inputSelect, setInputSelect] = useState(true);
   const inputRef = useRef(null);
@@ -54,7 +56,7 @@ const CalendarSearchBar = ({
           onBlur={() => setInputSelect(true)}
           style={{ borderWidth: 1, paddingBottom: "5px", paddingTop: "5px" }}
           className="pl-9 pr-10 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm focus:outline-2 focus:outline-blue-500 dark:bg-slate-800"
-          placeholder="Search"
+          placeholder={t("search")}
         />
         {
           <motion.span
@@ -88,7 +90,7 @@ const CalendarSearchBar = ({
           className={`text-gray-400 ${isSortByAsc ? "rotate-0" : "rotate-180"}`}
         />
         {onSortMouseOver && (
-          <ToolTip width="w-8" text="Sort by time" parentDivClass="-right-3" />
+          <ToolTip width="w-8" text={t("sortByTime")} parentDivClass="-right-3" />
         )}
       </button>
     </label>

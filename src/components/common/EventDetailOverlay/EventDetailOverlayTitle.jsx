@@ -1,7 +1,10 @@
 import React from "react";
+import { useTranslation } from "../../../i18n";
 import { getMeetingStatus } from "../../../utils";
 
 const EventDetailOverlayTitle = ({ summary, organizer, meetingStatus }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="flex gap-2">
       {/* <div className="w-1/6">
@@ -13,10 +16,10 @@ const EventDetailOverlayTitle = ({ summary, organizer, meetingStatus }) => {
         </div>
       </div> */}
       <h1 className="font-medium w-full">
-        <span>{summary ? summary : "(No title)"}</span>
+        <span>{summary ? summary : t("noTitle")}</span>
         <div className="w-full text-gray-500 dark:text-slate-400 text-xs font-normal gap-1.5 flex items-center  flex-wrap">
           <span>
-            by {organizer.displayName ? organizer.displayName : organizer.email}{" "}
+            {t("by")} {organizer.displayName ? organizer.displayName : organizer.email}{" "}
           </span>
 
           {getMeetingStatus(meetingStatus)}

@@ -1,10 +1,13 @@
 import React from "react";
 import NextChevron from "../../../assets/icons/NextChevron";
+import { useTranslation } from "../../../i18n";
 
 const EventDetailOverlayTimeDuration = ({ startTimeFormat, endTimeFormat }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-1">
-      <h2 className="font-medium text-xs">Duration</h2>
+      <h2 className="font-medium text-xs">{t("duration")}</h2>
 
       <div className="flex items-center gap-4 border-b border-gray-200 pb-4 dark:border-slate-700">
         <h3 className="">

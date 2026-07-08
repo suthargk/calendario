@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { useTranslation } from '../../../i18n';
 import Switch from '../../common/Switch';
 
 export const SCROLL_WITH_TIME_STORAGE_KEY = "scroll_with_time";
@@ -10,6 +11,7 @@ const getInitialValue = () => {
 };
 
 const ScrollWithTime = () => {
+  const { t } = useTranslation();
   const [toggle, setToggle] = useState(getInitialValue);
 
   const handleChange = () => {
@@ -27,9 +29,9 @@ const ScrollWithTime = () => {
   return (
     <div className="space-y-3 pt-2 flex justify-between items-center">
       <div>
-        <h2 className="text-sm dark:text-slate-50">Scroll event list</h2>
+        <h2 className="text-sm dark:text-slate-50">{t("scrollEventList")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
-          Auto scroll event with current time
+          {t("scrollEventListDescription")}
         </p>
       </div>
 

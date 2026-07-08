@@ -1,25 +1,36 @@
 import React from "react";
+
+import {
+  LANGUAGE_CHANGE_EVENT,
+  LANGUAGE_STORAGE_KEY,
+  languageOptions,
+  useTranslation,
+} from "../../../i18n";
 import DropDown from "../../common/DropDown";
 
 const Languages = () => {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-3 pt-2">
       <div>
-        <h2 className="text-sm dark:text-slate-50">Language</h2>
+        <h2 className="text-sm dark:text-slate-50">{t("language")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
-          Select the language of the calendar
+          {t("languageDescription")}
         </p>
       </div>
 
       <div>
         <DropDown
-          options={[
-            { id: 1, title: "English", default: true },
-            { id: 2, title: "Portuguese", default: false },
-            { id: 3, title: "German", default: false },
-            { id: 4, title: "Turkish", default: false },
-            { id: 5, title: "Italian", default: false },
-          ]}
+          options={languageOptions}
+          storageKey={LANGUAGE_STORAGE_KEY}
+          onChange={(option) => {
+            window.dispatchEvent(
+              new CustomEvent(LANGUAGE_CHANGE_EVENT, {
+                detail: option.value,
+              })
+            );
+          }}
         />
       </div>
     </div>

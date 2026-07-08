@@ -5,6 +5,7 @@ import DarkMode from "../../../assets/icons/DarkMode";
 import LightDarkMode from "../../../assets/icons/LightDarkMode";
 import LightMode from "../../../assets/icons/LightMode";
 import { borderColor, textColor } from "../../../color";
+import { useTranslation } from "../../../i18n";
 import Theme from "./Theme";
 
 const getChildren = ({ icon, label, value }) => {
@@ -34,6 +35,7 @@ const getChildren = ({ icon, label, value }) => {
 };
 
 const Themes = () => {
+  const { t } = useTranslation();
   const [radioButtonValue, setRadioButtonValue] = useState(() => {
     return localStorage.getItem("theme") || "system";
   });
@@ -57,9 +59,9 @@ const Themes = () => {
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="text-sm dark:text-slate-50">Interface theme</h2>
+        <h2 className="text-sm dark:text-slate-50">{t("interfaceTheme")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
-          Customise your calendar theme
+          {t("interfaceThemeDescription")}
         </p>
       </div>
       <div className="flex gap-1 h-full">
@@ -74,7 +76,7 @@ const Themes = () => {
           {getChildren({
             value: "system" === radioButtonValue,
             icon: <LightDarkMode />,
-            label: "system",
+            label: t("system"),
           })}
         </Theme>
         <Theme
@@ -88,7 +90,7 @@ const Themes = () => {
           {getChildren({
             value: "light" === radioButtonValue,
             icon: <LightMode />,
-            label: "light",
+            label: t("light"),
           })}
         </Theme>
         <Theme
@@ -102,7 +104,7 @@ const Themes = () => {
           {getChildren({
             value: "dark" === radioButtonValue,
             icon: <DarkMode />,
-            label: "dark",
+            label: t("dark"),
           })}
         </Theme>
       </div>

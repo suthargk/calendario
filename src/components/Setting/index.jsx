@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import CloseSolidIcon from '../../assets/icons/CloseSolidIcon';
+import { useTranslation } from '../../i18n';
 import Tab from '../CalendarEvents/CalendarTabSection/Tab';
 import Appearance from './Appearance';
 import Integrations from './Integrations';
@@ -9,6 +10,7 @@ const TABS = [
   {
     id: 1,
     label: "Appearance",
+    labelKey: "appearance",
   },
   // {
   //   id: 2,
@@ -17,10 +19,12 @@ const TABS = [
   {
     id: 3,
     label: "Integrations",
+    labelKey: "integrations",
   },
 ];
 
 const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
+  const { t } = useTranslation();
   const [tabActive, setTabActive] = useState("Appearance");
 
   const tabSection = {
@@ -37,10 +41,10 @@ const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
       <div className="relative">
         <h2 className="flex flex-col mb-3">
           <span className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
-            Settings
+            {t("settings")}
           </span>
           <span className="text-xs text-gray-500 dark:text-slate-400">
-            Tailor your calendar experience with ease.
+            {t("settingsSubtitle")}
           </span>
         </h2>
         <div
@@ -55,7 +59,8 @@ const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
               <Tab
                 key={tab.id}
                 id={tab.id}
-                label={tab.label}
+                label={t(tab.labelKey)}
+                value={tab.label}
                 className="px-5"
                 handleTab={handleTab}
                 tabActive={tabActive}

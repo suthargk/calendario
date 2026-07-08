@@ -7,6 +7,7 @@ import { AccentColorContext } from "../../App";
 import NextChevron from "../../assets/icons/NextChevron";
 import PrevChevron from "../../assets/icons/PrevChevron";
 import { textColor } from "../../color";
+import { useTranslation } from "../../i18n";
 import {
   NEXT_MONTH,
   PREV_MONTH,
@@ -23,8 +24,12 @@ const CalendarTop = ({
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
 }) => {
+  const { language, t } = useTranslation();
   const { month: currentMonth, year: currentYear } = currentFullDate;
-  const format = dayjs(new Date(currentYear, currentMonth)).format("MMMM YYYY");
+  const format = new Intl.DateTimeFormat(language, {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(currentYear, currentMonth));
   const { accentColor } = useContext(AccentColorContext);
 
   const fetchNextMonthRef = useRef(null);
@@ -133,7 +138,7 @@ const CalendarTop = ({
           }`}
           onClick={handleToday}
         >
-          Today
+          {t("today")}
         </button>
         <button className="p-2" onClick={handlePrevMonth}>
           <PrevChevron className={`${textColor[accentColor].dark}`} />

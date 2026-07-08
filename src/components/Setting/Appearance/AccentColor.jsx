@@ -2,6 +2,7 @@ import React, { useContext, useState } from "react";
 
 import { AccentColorContext } from "../../../App";
 import { bgColor, ringColor } from "../../../color";
+import { useTranslation } from "../../../i18n";
 import Theme from "./Theme";
 
 const getChildren = ({ value, label, accentColor }) => {
@@ -21,6 +22,7 @@ const getChildren = ({ value, label, accentColor }) => {
 };
 
 const AccentColor = () => {
+  const { t } = useTranslation();
   const { accentColor, setAccentColor } = useContext(AccentColorContext);
   const [radioButtonValue, setRadioButtonValue] = useState(accentColor);
 
@@ -33,9 +35,9 @@ const AccentColor = () => {
   return (
     <div className="pt-2 space-y-3">
       <div>
-        <h2 className="text-sm dark:text-slate-50">Accent color</h2>
+        <h2 className="text-sm dark:text-slate-50">{t("accentColor")}</h2>
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          Select your calendar accent color
+          {t("accentColorDescription")}
         </p>
       </div>
 
