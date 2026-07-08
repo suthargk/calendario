@@ -1,5 +1,3 @@
-import { gapi } from "gapi-script";
-
 import { SET_USER_AUTH } from "../actions";
 
 const INITIAL_USER_DATA = {
@@ -8,14 +6,16 @@ const INITIAL_USER_DATA = {
 };
 
 const applyUserAuth = (state, action) => {
-  const { isSignedIn } = action.payload;
+  const { isSignedIn, access_token } = action.payload;
 
   return {
     ...state,
-    access_token: gapi.auth2
-      .getAuthInstance()
-      .currentUser.get()
-      .getAuthResponse().access_token,
+    access_token: Object.prototype.hasOwnProperty.call(
+      action.payload,
+      "access_token"
+    )
+      ? access_token
+      : state.access_token,
     isSignedIn,
   };
 };

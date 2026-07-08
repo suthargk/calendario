@@ -6,6 +6,7 @@ import { connect } from 'react-redux';
 import GoogleIcon from '../../../assets/icons/GoogleIcon';
 import OutlookIcon from '../../../assets/icons/OutlookIcon';
 import { SET_USER_AUTH } from '../../../store/actions';
+import { signOut } from '../../../store/services/googleAuth';
 import Integration from './Integration';
 
 const Integrations = ({
@@ -14,20 +15,24 @@ const Integrations = ({
   tabActive,
   setIsAppLoading,
 }) => {
-  const handleGoogleLogout = () => {
+  const handleGoogleLogout = async () => {
     setIsAppLoading(true);
-    const auth2 = gapi.auth2.getAuthInstance();
-
-    auth2.signOut().then(() => {
-      auth2.isSignedIn.le;
+    
+    try {
+      await signOut();
+      
       dispatch({
         type: SET_USER_AUTH,
         payload: {
-          isSignedIn: auth2.isSignedIn.le,
+          isSignedIn: false,
+          access_token: null,
         },
       });
+    } catch (error) {
+      console.error('Error signing out:', error);
+    } finally {
       setIsAppLoading(false);
-    });
+    }
   };
   return (
     <motion.div

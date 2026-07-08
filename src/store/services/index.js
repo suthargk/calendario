@@ -5,57 +5,122 @@ import utc from 'dayjs/plugin/utc';
 import {
   ADD_EVENTS,
   ADD_HOLIDAYS,
+  SET_USER_AUTH,
 } from '../actions';
 import store from '../reducers';
 import { getRequestHeaders } from './axios';
+import { clearStoredAuth, refreshAccessToken } from './googleAuth';
 
 dayjs.extend(utc);
 
-export const fetchEvents = ({
+const isUnauthorizedError = (error) => error.response && error.response.status === 401;
+
+const signOutAfterAuthFailure = async () => {
+  await clearStoredAuth();
+  store.dispatch({
+    type: SET_USER_AUTH,
+    payload: {
+      isSignedIn: false,
+      access_token: null,
+    },
+  });
+};
+
+const refreshAuthAndRetry = async (request) => {
+  const accessToken = await refreshAccessToken();
+
+  store.dispatch({
+    type: SET_USER_AUTH,
+    payload: {
+      isSignedIn: true,
+      access_token: accessToken,
+    },
+  });
+
+  return request();
+};
+
+export const fetchEvents = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
 }) => {
   setIsEventSectionLoading(true);
-  return axios
-    .get("https://www.googleapis.com/calendar/v3/calendars/primary/events/", {
+  const request = () =>
+    axios.get("https://www.googleapis.com/calendar/v3/calendars/primary/events/", {
       headers: getRequestHeaders(),
       params: { timeMin, timeMax },
-    })
-    .then((res) =>
-      store.dispatch({
-        type: ADD_EVENTS,
-        payload: res.data,
-      })
-    )
-    .finally(() => {
-      setIsEventSectionLoading(false);
     });
+
+  try {
+    const res = await request();
+    store.dispatch({
+      type: ADD_EVENTS,
+      payload: res.data,
+    });
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        const res = await refreshAuthAndRetry(request);
+        store.dispatch({
+          type: ADD_EVENTS,
+          payload: res.data,
+        });
+        return;
+      } catch (refreshError) {
+        console.log("Unable to refresh Google token, clearing authentication");
+        await signOutAfterAuthFailure();
+        throw refreshError;
+      }
+    }
+
+    throw error;
+  } finally {
+    setIsEventSectionLoading(false);
+  }
 };
 
-export const fetchHolidays = ({
+export const fetchHolidays = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsHolidaySectionLoading = () => {},
 }) => {
   setIsHolidaySectionLoading(true);
-  return axios
-    .get(
+  const request = () =>
+    axios.get(
       "https://www.googleapis.com/calendar/v3/calendars/en.indian%23holiday@group.v.calendar.google.com/events/",
       {
         headers: getRequestHeaders(),
         params: { timeMin, timeMax },
       }
-    )
-    .then((res) =>
-      store.dispatch({
-        type: ADD_HOLIDAYS,
-        payload: res.data,
-      })
-    )
-    .finally(() => {
-      setIsHolidaySectionLoading(false);
+    );
+
+  try {
+    const res = await request();
+    store.dispatch({
+      type: ADD_HOLIDAYS,
+      payload: res.data,
     });
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        const res = await refreshAuthAndRetry(request);
+        store.dispatch({
+          type: ADD_HOLIDAYS,
+          payload: res.data,
+        });
+        return;
+      } catch (refreshError) {
+        console.log("Unable to refresh Google token, clearing authentication");
+        await signOutAfterAuthFailure();
+        return;
+      }
+    }
+
+    console.log(error);
+  } finally {
+    setIsHolidaySectionLoading(false);
+  }
 };
 
 export const deleteEvent = ({

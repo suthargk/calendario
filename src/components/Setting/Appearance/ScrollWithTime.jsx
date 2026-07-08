@@ -2,11 +2,26 @@ import React, { useState } from 'react';
 
 import Switch from '../../common/Switch';
 
+export const SCROLL_WITH_TIME_STORAGE_KEY = "scroll_with_time";
+export const SCROLL_WITH_TIME_CHANGE_EVENT = "scroll-with-time-change";
+
+const getInitialValue = () => {
+  return localStorage.getItem(SCROLL_WITH_TIME_STORAGE_KEY) === "true";
+};
+
 const ScrollWithTime = () => {
-  const [toggle, setToggle] = useState(false);
+  const [toggle, setToggle] = useState(getInitialValue);
 
   const handleChange = () => {
-    setToggle(!toggle);
+    const nextValue = !toggle;
+
+    setToggle(nextValue);
+    localStorage.setItem(SCROLL_WITH_TIME_STORAGE_KEY, String(nextValue));
+    window.dispatchEvent(
+      new CustomEvent(SCROLL_WITH_TIME_CHANGE_EVENT, {
+        detail: nextValue,
+      })
+    );
   };
 
   return (

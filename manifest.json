@@ -4,17 +4,26 @@
   "version": "0.0.1",
   "description": "Team Calendario description",
   "icons": {
-    "16": "./src/assets/extension_icons/calendar.png",
-    "48": "./src/assets/extension_icons/calendar.png",
-    "128": "./src/assets/extension_icons/calendar.png"
+    "16": "assets/extension_icons/calendar.png",
+    "48": "assets/extension_icons/calendar.png",
+    "128": "assets/extension_icons/calendar.png"
   },
   "action": {
     "default_icon": {
-      "16": "./src/assets/extension_icons/calendar.png",
-      "48": "./src/assets/extension_icons/calendar.png",
-      "128": "./src/assets/extension_icons/calendar.png"
+      "16": "assets/extension_icons/calendar.png",
+      "48": "assets/extension_icons/calendar.png",
+      "128": "assets/extension_icons/calendar.png"
     },
     "default_title": "Team Calendario",
     "default_popup": "./dist/index.html"
+  },
+  "permissions": ["identity", "storage"],
+  "host_permissions": [
+    "https://accounts.google.com/*",
+    "https://www.googleapis.com/*"
+  ],
+  "oauth2": {
+    "client_id": "221343553901-2mlufv5440ov1voj8g5uohbuclsved3e.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/calendar"]
   }
 }

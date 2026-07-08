@@ -1,24 +1,14 @@
-import {
-  createContext,
-  useEffect,
-  useState,
-} from 'react';
+import { createContext, useEffect, useState } from "react";
 
-import {
-  gapi,
-  loadAuth2,
-} from 'gapi-script';
-import { connect } from 'react-redux';
+import { connect } from "react-redux";
 
-import CalendarApp from './components';
-import Login from './components/Auth/Login';
-import CalendarNetworkPopup from './components/common/CalendarNetworkPopup';
-import Loader from './components/common/Loader';
-import { SET_USER_AUTH } from './store/actions';
-import {
-  fetchEvents,
-  fetchHolidays,
-} from './store/services';
+import CalendarApp from "./components";
+import Login from "./components/Auth/Login";
+import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
+import Loader from "./components/common/Loader";
+import { SET_USER_AUTH } from "./store/actions";
+import { fetchEvents, fetchHolidays } from "./store/services";
+import { checkAuthStatus } from "./store/services/googleAuth";
 
 export const AccentColorContext = createContext({});
 
@@ -31,25 +21,33 @@ function App({ isUserSignedIn, dispatch }) {
   );
 
   const getAuth = async () => {
-    let auth2 = await loadAuth2(
-      gapi,
-      import.meta.env.VITE_GOOGLE_CLIENT_ID,
-      "https://www.googleapis.com/auth/calendar"
-    );
+    try {
+      const { isSignedIn, accessToken } = await checkAuthStatus();
 
-    dispatch({
-      type: SET_USER_AUTH,
-      payload: {
-        isSignedIn: auth2.isSignedIn.le,
-      },
-    });
+      dispatch({
+        type: SET_USER_AUTH,
+        payload: {
+          isSignedIn,
+          access_token: accessToken,
+        },
+      });
 
-    if (auth2.isSignedIn.le) {
-      fetchEvents({ setIsEventSectionLoading });
-      fetchHolidays({ setIsHolidaySectionLoading });
+      if (isSignedIn && accessToken) {
+        fetchEvents({ setIsEventSectionLoading });
+        fetchHolidays({ setIsHolidaySectionLoading });
+      }
+    } catch (error) {
+      console.error("Error checking auth status:", error);
+      dispatch({
+        type: SET_USER_AUTH,
+        payload: {
+          isSignedIn: false,
+          access_token: null,
+        },
+      });
+    } finally {
+      setIsAppLoading(false);
     }
-
-    setIsAppLoading(false);
   };
 
   useEffect(() => {

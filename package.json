@@ -1,11 +1,14 @@
 {
   "name": "calendar",
   "private": true,
-  "version": "0.0.3",
+  "version": "0.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:extension": "vite build --watch --mode development",
     "build": "vite build",
+    "build:extension": "vite build && node scripts/build-extension.js",
+    "watch:extension": "npm run build:extension && vite build --watch",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview"
   },
@@ -13,7 +16,6 @@
     "axios": "^1.4.0",
     "dayjs": "^1.11.9",
     "framer-motion": "^10.16.4",
-    "gapi-script": "^1.2.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-query": "^3.39.3",

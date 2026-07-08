@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -11,9 +12,17 @@ import {
   getEventSortByTime,
   getSelectedDateEvents,
 } from '../../utils';
+import {
+  SCROLL_WITH_TIME_CHANGE_EVENT,
+  SCROLL_WITH_TIME_STORAGE_KEY,
+} from '../Setting/Appearance/ScrollWithTime';
 import CalendarSearchBar from './CalendarSearchBar';
 import CalendarTabSection from './CalendarTabSection';
 import CalendarListSection from './CalendarTabSection/CalendarListSection';
+
+const getScrollWithTimeValue = () => {
+  return localStorage.getItem(SCROLL_WITH_TIME_STORAGE_KEY) === "true";
+};
 
 const CalendarEvents = ({
   isEventSectionLoading,
@@ -27,6 +36,27 @@ const CalendarEvents = ({
 }) => {
   const [tabActive, setTabActive] = useState("Meetings");
   const [isSortByAsc, setIsSortByAsc] = useState(true);
+  const [shouldScrollWithTime, setShouldScrollWithTime] = useState(
+    getScrollWithTimeValue
+  );
+
+  useEffect(() => {
+    const handleScrollWithTimeChange = (event) => {
+      setShouldScrollWithTime(Boolean(event.detail));
+    };
+
+    window.addEventListener(
+      SCROLL_WITH_TIME_CHANGE_EVENT,
+      handleScrollWithTimeChange
+    );
+
+    return () => {
+      window.removeEventListener(
+        SCROLL_WITH_TIME_CHANGE_EVENT,
+        handleScrollWithTimeChange
+      );
+    };
+  }, []);
 
   const handleSortEvent = () => {
     setIsSortByAsc(!isSortByAsc);
@@ -75,6 +105,8 @@ const CalendarEvents = ({
         isEventSectionLoading={isEventSectionLoading}
         isHolidaySectionLoading={isHolidaySectionLoading}
         selectedDateEventList={selectedDateEventList}
+        currentFullDate={currentFullDate}
+        shouldScrollWithTime={shouldScrollWithTime}
         setIsEventSectionLoading={setIsEventSectionLoading}
       />
     </div>

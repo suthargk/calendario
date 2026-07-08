@@ -1,15 +1,45 @@
-import React from "react";
+import React, { useState } from "react";
 
 import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import { SET_USER_AUTH } from "../../store/actions";
 import { fetchEvents, fetchHolidays } from "../../store/services";
+import { authenticateUser } from "../../store/services/googleAuth";
 
 const Login = ({
   dispatch,
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
 }) => {
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleSignIn = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const accessToken = await authenticateUser();
+
+      dispatch({
+        type: SET_USER_AUTH,
+        payload: {
+          isSignedIn: true,
+          access_token: accessToken,
+        },
+      });
+
+      // Fetch events and holidays after successful authentication
+      fetchEvents({ setIsEventSectionLoading });
+      fetchHolidays({ setIsHolidaySectionLoading });
+    } catch (err) {
+      console.error('Authentication error:', err);
+      setError(err.message || 'Failed to sign in. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="flex justify-center items-center flex-col h-full w-full ">
       <div className="flex items-center gap-2 text-gray-600 -ml-8 dark:text-slate-50">
@@ -19,32 +49,24 @@ const Login = ({
         </h1>
       </div>
       <p className="font-light text-sm text-gray-600 text-center p-2 dark:text-slate-100">
-        Sign in to access your links right from this browser extension!
+        Sign in to access your calendar right from this browser extension!
       </p>
+
+      {error && (
+        <div className="mt-2 text-sm text-red-600 dark:text-red-400 text-center px-4">
+          {error}
+        </div>
+      )}
 
       <div className="mt-4">
         <button
-          onClick={() => {
-            gapi.auth2
-              .getAuthInstance()
-              .signIn()
-              .then((response) => {
-                dispatch({
-                  type: SET_USER_AUTH,
-                  payload: {
-                    isSignedIn: response.isSignedIn(),
-                  },
-                });
-
-                fetchEvents({ setIsEventSectionLoading });
-                fetchHolidays({ setIsHolidaySectionLoading });
-              });
-          }}
-          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100"
+          onClick={handleSignIn}
+          disabled={isLoading}
+          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <GoogleIcon width={20} height={20} />
           <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
-            Sign in with Google
+            {isLoading ? "Signing in..." : "Sign in with Google"}
           </p>
         </button>
       </div>

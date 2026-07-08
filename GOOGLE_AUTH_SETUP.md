@@ -1,0 +1,119 @@
+# Google Authentication Setup for Chrome Extension
+
+This guide will help you set up Google OAuth2 authentication for your Chrome extension.
+
+## Prerequisites
+
+- A Google Cloud Platform account
+- Chrome extension development environment
+
+## Step-by-Step Setup
+
+### 1. Create OAuth 2.0 Credentials in Google Cloud Console
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select an existing one
+3. Enable the **Google Calendar API**:
+   - Navigate to "APIs & Services" > "Library"
+   - Search for "Google Calendar API"
+   - Click "Enable"
+
+### 2. Create OAuth 2.0 Client ID
+
+1. Go to "APIs & Services" > "Credentials"
+2. Click "Create Credentials" > "OAuth client ID"
+3. If prompted, configure the OAuth consent screen:
+   - Choose "External" (unless you have a Google Workspace)
+   - Fill in the required information
+   - Add scopes: `https://www.googleapis.com/auth/calendar`
+   - Save and continue
+4. For the OAuth client:
+   - Application type: **Chrome App**
+   - Name: "Team Calendario" (or your preferred name)
+   - Click "Create"
+5. **Copy the Client ID** (you'll need this in the next steps)
+
+### 3. Configure the Extension
+
+#### Update manifest.json
+
+Replace `YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com` in `manifest.json` with your actual Client ID:
+
+```json
+"oauth2": {
+  "client_id": "YOUR_ACTUAL_CLIENT_ID.apps.googleusercontent.com",
+  "scopes": [
+    "https://www.googleapis.com/auth/calendar"
+  ]
+}
+```
+
+#### Set Environment Variable
+
+Create a `.env` file in the root of your project (if it doesn't exist):
+
+```env
+VITE_GOOGLE_CLIENT_ID=YOUR_ACTUAL_CLIENT_ID.apps.googleusercontent.com
+```
+
+**Important:** Replace `YOUR_ACTUAL_CLIENT_ID` with the Client ID you copied from Google Cloud Console.
+
+### 4. Get Your Extension's Redirect URI
+
+1. Load your extension in Chrome:
+   - Go to `chrome://extensions/`
+   - Enable "Developer mode"
+   - Click "Load unpacked" and select your extension directory
+2. Note your Extension ID (displayed on the extensions page)
+3. Your redirect URI will be: `chrome-extension://YOUR_EXTENSION_ID/`
+
+### 5. Add Redirect URI to Google Cloud Console
+
+1. Go back to Google Cloud Console > Credentials
+2. Click on your OAuth 2.0 Client ID
+3. Under "Authorized redirect URIs", click "Add URI"
+4. Add: `chrome-extension://YOUR_EXTENSION_ID/`
+   - Replace `YOUR_EXTENSION_ID` with your actual extension ID
+5. Click "Save"
+
+### 6. Test the Authentication
+
+1. Build your extension: `npm run build` or `yarn build`
+2. Load the extension in Chrome
+3. Click the extension icon
+4. Click "Sign in with Google"
+5. You should be redirected to Google's sign-in page
+6. After signing in, you should be redirected back to the extension
+
+## Troubleshooting
+
+### "OAuth error: access_denied"
+- Make sure you've added the correct redirect URI in Google Cloud Console
+- Verify the Client ID matches in both `manifest.json` and `.env`
+
+### "Google Client ID not configured"
+- Make sure you've created a `.env` file with `VITE_GOOGLE_CLIENT_ID`
+- Restart your development server after adding the environment variable
+
+### "Authentication cancelled or failed"
+- Check the browser console for detailed error messages
+- Verify the OAuth consent screen is properly configured
+- Make sure the Google Calendar API is enabled
+
+### Extension ID Changes
+- If you reload the extension, the Extension ID might change
+- Update the redirect URI in Google Cloud Console if the ID changes
+
+## Security Notes
+
+- Never commit your `.env` file to version control
+- The Client ID is safe to expose (it's public in the manifest)
+- Access tokens are stored in localStorage (consider using chrome.storage for better security)
+- Tokens are automatically validated on app startup
+
+## Additional Resources
+
+- [Chrome Identity API Documentation](https://developer.chrome.com/docs/extensions/reference/identity/)
+- [Google OAuth 2.0 for Chrome Apps](https://developers.google.com/identity/protocols/oauth2/native-app)
+- [Google Calendar API Documentation](https://developers.google.com/calendar/api)
+
