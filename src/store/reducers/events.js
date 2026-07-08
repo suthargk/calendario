@@ -1,4 +1,4 @@
-import { ADD_EVENTS, ADD_HOLIDAYS } from "../actions";
+import { ADD_EVENTS, ADD_HOLIDAYS, UPDATE_EVENT } from "../actions";
 import { getColorOnEventCard } from "./utils";
 const INITIAL_EVENTS = {
   confirmedEventList: [],
@@ -11,6 +11,61 @@ const applyAddHolidays = (state, action) => {
 
   const holidayEventsWithColor = getColorOnEventCard(data);
   return { ...state, publicHolidays: holidayEventsWithColor };
+};
+
+const mergeEventVisuals = (existingEvent, updatedEvent) => {
+  if (!existingEvent) return updatedEvent;
+
+  const existingAttendeesByEmail = new Map(
+    (existingEvent.attendees || [])
+      .filter((a) => a?.email)
+      .map((a) => [a.email, a])
+  );
+
+  const mergedAttendees = (updatedEvent.attendees || []).map((attendee) => {
+    const existingAttendee = attendee?.email
+      ? existingAttendeesByEmail.get(attendee.email)
+      : null;
+    return existingAttendee?.color
+      ? { ...attendee, color: existingAttendee.color }
+      : attendee;
+  });
+
+  return {
+    ...existingEvent,
+    ...updatedEvent,
+    color: existingEvent.color,
+    attendees: mergedAttendees,
+  };
+};
+
+const applyUpdateEvent = (state, action) => {
+  const updatedEvent = action.payload;
+  const confirmed = state.confirmedEventList;
+  const cancelled = state.cancelledEventList;
+
+  const existingEvent =
+    confirmed.find((e) => e.id === updatedEvent.id) ||
+    cancelled.find((e) => e.id === updatedEvent.id);
+
+  const mergedEvent = mergeEventVisuals(existingEvent, updatedEvent);
+
+  const withoutEvent = (list) => list.filter((e) => e.id !== updatedEvent.id);
+
+  if (mergedEvent.status === "cancelled") {
+    return {
+      ...state,
+      confirmedEventList: withoutEvent(confirmed),
+      cancelledEventList: [mergedEvent, ...withoutEvent(cancelled)],
+    };
+  }
+
+  // Default to confirmed list for any non-cancelled status.
+  return {
+    ...state,
+    confirmedEventList: [mergedEvent, ...withoutEvent(confirmed)],
+    cancelledEventList: withoutEvent(cancelled),
+  };
 };
 
 const eventsReducer = (state = INITIAL_EVENTS, action) => {
@@ -32,6 +87,10 @@ const eventsReducer = (state = INITIAL_EVENTS, action) => {
 
     case ADD_HOLIDAYS: {
       return applyAddHolidays(state, action);
+    }
+
+    case UPDATE_EVENT: {
+      return applyUpdateEvent(state, action);
     }
 
     default:

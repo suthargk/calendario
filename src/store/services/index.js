@@ -161,3 +161,43 @@ export const deleteFollowingEvents = ({
     }
   );
 };
+
+export const respondToEvent = async ({
+  eventId,
+  attendees = [],
+  responseStatus, // "accepted" | "declined" | "tentative" | "needsAction"
+  sendUpdates = "all", // Google Calendar API: "all" | "externalOnly" | "none"
+}) => {
+  const request = () =>
+    axios.patch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
+      {
+        attendees: attendees.map((attendee) => {
+          if (attendee?.self) {
+            return { ...attendee, responseStatus };
+          }
+          return attendee;
+        }),
+      },
+      {
+        headers: getRequestHeaders(),
+        params: { sendUpdates },
+      }
+    );
+
+  try {
+    return await request();
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        return await refreshAuthAndRetry(request);
+      } catch (refreshError) {
+        console.log("Unable to refresh Google token, clearing authentication");
+        await signOutAfterAuthFailure();
+        throw refreshError;
+      }
+    }
+
+    throw error;
+  }
+};

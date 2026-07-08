@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 import dayjs from 'dayjs';
 import { motion } from 'framer-motion';
+import { connect } from "react-redux";
 
 import DownChevronIcon from '../../../../assets/icons/DownChevronIcon';
 import {
@@ -12,11 +13,23 @@ import {
   textColor,
 } from '../../../../color';
 import { useTranslation } from '../../../../i18n';
+import { respondToEvent } from "../../../../store/services";
+import { UPDATE_EVENT } from "../../../../store/actions";
 import Attendees from './Attendees';
 import EventCardDetail from './EventCardDetail';
 
-const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, isEventOpenId }) => {
+const CalendarEventCard = ({
+  setIsEventSectionLoading,
+  event,
+  handleEventOpen,
+  isEventOpenId,
+  currentYear,
+  currentMonth,
+  dispatch,
+}) => {
   const { t } = useTranslation();
+  const [isRsvpLoading, setIsRsvpLoading] = useState(false);
+  const [optimisticResponse, setOptimisticResponse] = useState(null);
   const {
     summary,
     hangoutLink = "",
@@ -47,6 +60,53 @@ const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, is
 
   const eventDescription =
     description.length > 30 ? description.slice(0, 30) + "..." : description;
+
+  const serverResponseStatus = attendees.find((attendee) => attendee.self)
+    ?.responseStatus;
+  const userResponseStatus = optimisticResponse ?? serverResponseStatus;
+
+  useEffect(() => {
+    if (optimisticResponse && serverResponseStatus === optimisticResponse) {
+      setOptimisticResponse(null);
+    }
+  }, [optimisticResponse, serverResponseStatus]);
+
+  const getRsvpButtonClassName = (responseStatus) => {
+    const isSelected = userResponseStatus === responseStatus;
+    const baseClassName =
+      "border px-3 py-0.5 rounded-2xl text-sm transition-colors";
+
+    if (!isSelected) {
+      return `${baseClassName} ${borderColor[color].dark} dark:text-slate-500 dark:border-slate-500`;
+    }
+
+    if (responseStatus === "accepted") {
+      return `${baseClassName} ${bgColor[color].dark} text-white border-transparent dark:bg-slate-500`;
+    }
+
+    return `${baseClassName} bg-red-500 text-white border-transparent dark:bg-red-600`;
+  };
+
+  const handleRsvp = async (e, responseStatus) => {
+    e.stopPropagation();
+    if (isRsvpLoading) return;
+
+    setIsRsvpLoading(true);
+    setOptimisticResponse(responseStatus);
+    try {
+      const res = await respondToEvent({
+        eventId: event.id,
+        attendees,
+        responseStatus,
+      });
+      dispatch({ type: UPDATE_EVENT, payload: res.data });
+    } catch (err) {
+      console.log(err);
+      setOptimisticResponse(null);
+    } finally {
+      setIsRsvpLoading(false);
+    }
+  };
 
   return (
     <motion.button
@@ -117,12 +177,16 @@ const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, is
           </span>
           <div className={`flex gap-2  ${textColor[color].dark}`}>
             <button
-              className={`border ${borderColor[color].dark} px-3 py-0.5 rounded-2xl text-sm dark:text-slate-500 dark:border-slate-500`}
+              className={getRsvpButtonClassName("declined")}
+              onClick={(e) => handleRsvp(e, "declined")}
+              disabled={isRsvpLoading}
             >
               No
             </button>
             <button
-              className={`border ${borderColor[color].dark} px-3  py-0.5 rounded-2xl text-sm dark:text-slate-500 dark:border-slate-500`}
+              className={getRsvpButtonClassName("accepted")}
+              onClick={(e) => handleRsvp(e, "accepted")}
+              disabled={isRsvpLoading}
             >
               Yes
             </button>
@@ -133,4 +197,11 @@ const CalendarEventCard = ({setIsEventSectionLoading, event, handleEventOpen, is
   );
 };
 
-export default CalendarEventCard;
+const mapStateToProps = (state) => {
+  return {
+    currentYear: state.calendar.year,
+    currentMonth: state.calendar.month,
+  };
+};
+
+export default connect(mapStateToProps, null)(CalendarEventCard);
