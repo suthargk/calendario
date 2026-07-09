@@ -6,15 +6,17 @@ import DownChevronIcon from '../../assets/icons/DownChevronIcon';
 const DropDown = ({ options, storageKey, onChange }) => {
   const [isDropDownOpen, setIsDropDownOpen] = useState(false);
   const [menuPlacement, setMenuPlacement] = useState("down"); // "down" | "up"
-  const [selectedValue, setSelectedValue] = useState(() => {
-    const storedValue = storageKey ? localStorage.getItem(storageKey) : null;
+  const [selectedValue, setSelectedValue] = useState(() =>
+    storageKey ? localStorage.getItem(storageKey) : null,
+  );
 
+  const selectedOption = useMemo(() => {
     return (
-      options.find((option) => option.value === storedValue) ||
+      options.find((option) => option.value === selectedValue) ||
       options.find((option) => option.default === true) ||
       options[0]
     );
-  });
+  }, [options, selectedValue]);
 
   const rootRef = useRef(null);
   const menuRef = useRef(null);
@@ -27,7 +29,7 @@ const DropDown = ({ options, storageKey, onChange }) => {
   }, [options.length]);
 
   const handleSelect = (option) => {
-    setSelectedValue(option);
+    setSelectedValue(option.value);
     setIsDropDownOpen(false);
 
     if (storageKey) {
@@ -78,7 +80,7 @@ const DropDown = ({ options, storageKey, onChange }) => {
         className="text-gray-600 dark:text-slate-100 flex items-center cursor-pointer justify-between gap-2 border border-slate-300 dark:border-slate-700 p-1 pl-2 text-sm w-full rounded-md"
         onClick={() => setIsDropDownOpen(!isDropDownOpen)}
       >
-        <span className="truncate">{selectedValue.title}</span>
+        <span className="truncate">{selectedOption?.title}</span>
         <DownChevronIcon width={18} height={18} />
       </div>
       {isDropDownOpen && (

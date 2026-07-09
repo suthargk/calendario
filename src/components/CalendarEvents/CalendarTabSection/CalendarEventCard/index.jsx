@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
-import dayjs from 'dayjs';
 import { motion } from 'framer-motion';
 import { connect } from "react-redux";
 
 import DownChevronIcon from '../../../../assets/icons/DownChevronIcon';
+import useTimeFormat from '../../../../hooks/useTimeFormat';
+import { formatEventDateTime } from '../../../../utils/timeFormat';
 import {
   bgColor,
   bgLinearGradientColor,
@@ -45,18 +46,17 @@ const CalendarEventCard = ({
     attachments,
     status,
   } = event;
-  const startTime = `${dayjs(start.dateTime).format("MMM DD, YYYY_hh:mm A")}`;
-  const endTime = `${dayjs(end.dateTime).format("MMM DD, YYYY_hh:mm A")}`;
+  const timeFormat = useTimeFormat();
 
-  const startTimeFormat = {
-    fullDate: startTime.split("_")[0],
-    time: startTime.split("_")[1],
-  };
+  const startTimeFormat = useMemo(
+    () => formatEventDateTime(start.dateTime, timeFormat, start.timeZone),
+    [start.dateTime, start.timeZone, timeFormat],
+  );
 
-  const endTimeFormat = {
-    fullDate: endTime.split("_")[0],
-    time: endTime.split("_")[1],
-  };
+  const endTimeFormat = useMemo(
+    () => formatEventDateTime(end.dateTime, timeFormat, end.timeZone),
+    [end.dateTime, end.timeZone, timeFormat],
+  );
 
   const eventDescription =
     description.length > 30 ? description.slice(0, 30) + "..." : description;
@@ -130,7 +130,10 @@ const CalendarEventCard = ({
             <p
               className={`text-xs opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
             >
-              {startTimeFormat.time} - {endTimeFormat.time} (UTC)
+              {startTimeFormat.time} - {endTimeFormat.time}
+              {startTimeFormat.timeZoneLabel
+                ? ` (${startTimeFormat.timeZoneLabel})`
+                : ""}
             </p>
           )}
         </div>
@@ -173,7 +176,7 @@ const CalendarEventCard = ({
           <span
             className={`text-[13px] ${textColor[color].darkest} dark:text-slate-500`}
           >
-            Are you going to attend?
+            {t("rsvpPrompt")}
           </span>
           <div className={`flex gap-2  ${textColor[color].dark}`}>
             <button
@@ -181,14 +184,14 @@ const CalendarEventCard = ({
               onClick={(e) => handleRsvp(e, "declined")}
               disabled={isRsvpLoading}
             >
-              No
+              {t("rsvpNo")}
             </button>
             <button
               className={getRsvpButtonClassName("accepted")}
               onClick={(e) => handleRsvp(e, "accepted")}
               disabled={isRsvpLoading}
             >
-              Yes
+              {t("rsvpYes")}
             </button>
           </div>
         </div>

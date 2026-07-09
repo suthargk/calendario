@@ -236,10 +236,13 @@ const EventCardDetail = ({
           }
         >
           <p className="text-sm dark:text-slate-50">
-            {startTimeFormat.time} - {endTimeFormat.time}{" "}
-            <span className="text-gray-600 opacity-85 dark:text-slate-400">
-              (UTC)
-            </span>
+            {startTimeFormat.time} - {endTimeFormat.time}
+            {startTimeFormat.timeZoneLabel ? (
+              <span className="text-gray-600 opacity-85 dark:text-slate-400">
+                {" "}
+                ({startTimeFormat.timeZoneLabel})
+              </span>
+            ) : null}
           </p>
         </EventCardDetailItem>
 

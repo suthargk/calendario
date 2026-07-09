@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Team Calendario",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Team Calendario description",
   "icons": {
     "16": "assets/extension_icons/calendar.png",

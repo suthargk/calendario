@@ -13,11 +13,13 @@ const EventDetailOverlayTimeDuration = ({ startTimeFormat, endTimeFormat }) => {
         <h3 className="">
           <div className="">
             <span className="text-2xl font-medium mr-1">
-              {startTimeFormat.time.split(" ")[0]}
+              {startTimeFormat.hourMinute ?? startTimeFormat.time.split(" ")[0]}
             </span>
-            <span className="text-xs text-gray-700 font-medium dark:text-slate-400">
-              {startTimeFormat.time.slice(-2)}
-            </span>
+            {startTimeFormat.period ? (
+              <span className="text-xs text-gray-700 font-medium dark:text-slate-400">
+                {startTimeFormat.period}
+              </span>
+            ) : null}
           </div>
           <div className="text-gray-700 text-xs font-medium dark:text-slate-400">
             {startTimeFormat.fullDate}
@@ -27,12 +29,13 @@ const EventDetailOverlayTimeDuration = ({ startTimeFormat, endTimeFormat }) => {
         <h3 className="">
           <div className="">
             <span className="text-2xl font-medium mr-1">
-              {" "}
-              {endTimeFormat.time.split(" ")[0]}
+              {endTimeFormat.hourMinute ?? endTimeFormat.time.split(" ")[0]}
             </span>
-            <span className="text-xs text-gray-700 font-medium dark:text-slate-400">
-              {endTimeFormat.time.slice(-2)}
-            </span>
+            {endTimeFormat.period ? (
+              <span className="text-xs text-gray-700 font-medium dark:text-slate-400">
+                {endTimeFormat.period}
+              </span>
+            ) : null}
           </div>
           <div className="text-gray-700 text-xs font-medium dark:text-slate-400">
             {endTimeFormat.fullDate}
