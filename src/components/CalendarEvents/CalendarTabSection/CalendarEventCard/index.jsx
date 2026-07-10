@@ -130,10 +130,14 @@ const CalendarEventCard = ({
     try {
       const res = await respondToEvent({
         eventId: event.id,
+        calendarId: event.calendarId,
         attendees,
         responseStatus,
       });
-      dispatch({ type: UPDATE_EVENT, payload: res.data });
+      dispatch({
+        type: UPDATE_EVENT,
+        payload: { ...res.data, calendarId: event.calendarId },
+      });
     } catch (err) {
       console.log(err);
       setOptimisticResponse(null);

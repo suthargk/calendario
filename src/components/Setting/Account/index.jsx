@@ -1,0 +1,115 @@
+import React, { useEffect, useState } from "react";
+
+import { connect } from "react-redux";
+
+import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
+import NextChevron from "../../../assets/icons/NextChevron";
+import RefreshIcon from "../../../assets/icons/RefreshIcon";
+import GoogleIcon from "../../../assets/logo/GoogleIcon";
+import { useTranslation } from "../../../i18n";
+import { fetchEvents, fetchHolidays } from "../../../store/services";
+import { formatRelativeTime, getInitials } from "../accountUtils";
+
+const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
+  const { t } = useTranslation();
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => setTick((tick) => tick + 1), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSyncNow = async () => {
+    setIsSyncing(true);
+    try {
+      await Promise.all([
+        fetchEvents({ setIsEventSectionLoading: () => {} }),
+        fetchHolidays({ setIsHolidaySectionLoading: () => {} }),
+      ]);
+    } catch (error) {
+      console.log("Error syncing calendar:", error);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  if (!profile) return null;
+
+  return (
+    <div key={tabActive} className="space-y-3">
+      <div>
+        <h2 className="text-sm dark:text-slate-50">{t("account")}</h2>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenDetail}
+        className="w-full border border-gray-200 p-2 rounded-md flex items-center justify-between duration-300 hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800"
+      >
+        <div className="flex items-center space-x-2.5 min-w-0">
+          <div className="relative shrink-0">
+            {profile.picture ? (
+              <img
+                src={profile.picture}
+                alt={profile.name}
+                className="w-10 h-10 rounded-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-xs font-medium text-gray-600 dark:text-slate-300">
+                {getInitials(profile.name)}
+              </div>
+            )}
+            <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-slate-900 rounded-full p-[2px] shadow">
+              <GoogleIcon width={12} height={12} />
+            </div>
+          </div>
+          <div className="flex flex-col text-xs min-w-0 text-left">
+            <span className="font-medium dark:text-slate-50 truncate">
+              {profile.name}
+            </span>
+            <span className="text-[10px] text-gray-500 dark:text-slate-400 truncate">
+              {profile.email}
+            </span>
+            <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+              <CheckedRoundedIcon className="w-2.5 h-2.5" />
+              {t("connectedWithGoogle")}
+            </span>
+          </div>
+        </div>
+        <NextChevron className="w-2.5 h-2.5 text-gray-300 shrink-0 dark:text-slate-600" />
+      </button>
+
+      <div className="border border-gray-200 p-2 rounded-md flex items-center justify-between dark:border-slate-700">
+        <div className="flex items-center space-x-2 min-w-0">
+          <RefreshIcon
+            className={`w-4 h-4 text-gray-400 dark:text-slate-500 shrink-0 ${
+              isSyncing ? "animate-spin" : ""
+            }`}
+          />
+          <span className="text-[11px] text-gray-600 dark:text-slate-400 truncate">
+            {t("lastSynced")} {formatRelativeTime(lastSyncedAt, t)}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleSyncNow}
+          disabled={isSyncing}
+          className="shrink-0 text-[11px] font-medium text-blue-600 border border-blue-200 px-2.5 py-1 rounded-md duration-300 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-blue-500/30 dark:text-blue-400 dark:hover:bg-blue-500/10"
+        >
+          {isSyncing ? t("syncing") : t("syncNow")}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const mapStateToProps = (state) => {
+  return {
+    profile: state.user.profile,
+    lastSyncedAt: state.user.lastSyncedAt,
+  };
+};
+
+export default connect(mapStateToProps)(Account);

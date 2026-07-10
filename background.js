@@ -23,10 +23,22 @@
  */
 
 const ACCESS_TOKEN_KEY = "google_access_token";
+const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
 const BADGE_BG_COLOR = "#f97316"; // Tailwind orange-500
 const BADGE_TEXT_COLOR = "#ffffff";
+
+const getStorageValue = (key, fallback) =>
+  new Promise((resolve) => {
+    chrome.storage.local.get([key], (result) => {
+      resolve(
+        Object.prototype.hasOwnProperty.call(result, key)
+          ? result[key]
+          : fallback,
+      );
+    });
+  });
 
 const getStoredToken = () =>
   new Promise((resolve) => {
@@ -64,7 +76,7 @@ const getAuthToken = ({ interactive = false } = {}) =>
     });
   });
 
-const fetchTodayEvents = async (accessToken) => {
+const fetchTodayEventsForCalendar = async (accessToken, calendarId) => {
   const now = new Date();
   const timeMin = new Date(now);
   timeMin.setHours(0, 0, 0, 0);
@@ -79,7 +91,7 @@ const fetchTodayEvents = async (accessToken) => {
   });
 
   const response = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
 
@@ -90,7 +102,20 @@ const fetchTodayEvents = async (accessToken) => {
   }
 
   const data = await response.json();
-  return data.items || [];
+  return (data.items || []).map((item) => ({ ...item, calendarId }));
+};
+
+const fetchTodayEvents = async (accessToken) => {
+  const storedIds = await getStorageValue(ENABLED_CALENDAR_IDS_KEY, null);
+  const calendarIds = storedIds && storedIds.length ? storedIds : ["primary"];
+
+  const results = await Promise.all(
+    calendarIds.map((calendarId) =>
+      fetchTodayEventsForCalendar(accessToken, calendarId),
+    ),
+  );
+
+  return results.flat();
 };
 
 // Mirrors the retry-on-401 behaviour used by the popup's fetchEvents so the

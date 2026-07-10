@@ -27,6 +27,10 @@
   ],
   "oauth2": {
     "client_id": "221343553901-2mlufv5440ov1voj8g5uohbuclsved3e.apps.googleusercontent.com",
-    "scopes": ["https://www.googleapis.com/auth/calendar"]
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/userinfo.profile"
+    ]
   }
 }

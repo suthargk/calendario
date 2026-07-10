@@ -138,6 +138,7 @@ const EventCardDetail = ({
       deleteFollowingEvents({
         setIsLoading: setIsButtonLoading,
         eventId: event.id,
+        calendarId: event.calendarId,
         recurrenceCondition: [normalizeRecurrenceStatusInString],
       }).then(() => {
         setIsAlertOverlayOpen(false);
@@ -150,6 +151,7 @@ const EventCardDetail = ({
       deleteEvent({
         setIsLoading: setIsButtonLoading,
         eventId: event.id,
+        calendarId: event.calendarId,
         userSelectedDateFormat,
         deleteType: event.recurrence ? radioButtonValue : "",
       }).then(() => {

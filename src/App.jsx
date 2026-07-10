@@ -8,7 +8,7 @@ import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
 import { useTranslation } from "./i18n";
 import { SET_USER_AUTH } from "./store/actions";
-import { fetchEvents, fetchHolidays } from "./store/services";
+import { fetchEvents, fetchHolidays, fetchUserProfile } from "./store/services";
 import { checkAuthStatus } from "./store/services/googleAuth";
 
 export const AccentColorContext = createContext({});
@@ -37,6 +37,7 @@ function App({ isUserSignedIn, dispatch }) {
       if (isSignedIn && accessToken) {
         fetchEvents({ setIsEventSectionLoading });
         fetchHolidays({ setIsHolidaySectionLoading });
+        fetchUserProfile(accessToken);
       }
     } catch (error) {
       console.error("Error checking auth status:", error);

@@ -4,7 +4,7 @@ import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import { useTranslation } from "../../i18n";
 import { SET_USER_AUTH } from "../../store/actions";
-import { fetchEvents, fetchHolidays } from "../../store/services";
+import { fetchEvents, fetchHolidays, fetchUserProfile } from "../../store/services";
 import { authenticateUser } from "../../store/services/googleAuth";
 
 const Login = ({
@@ -33,6 +33,7 @@ const Login = ({
 
       fetchEvents({ setIsEventSectionLoading });
       fetchHolidays({ setIsHolidaySectionLoading });
+      fetchUserProfile(accessToken);
     } catch (err) {
       console.error('Authentication error:', err);
       setError(err.message || 'Failed to sign in. Please try again.');

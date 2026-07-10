@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 import { useTranslation } from "../../i18n";
 import Tab from "../CalendarEvents/CalendarTabSection/Tab";
+import AccountDetail from "./AccountDetail";
 import Appearance from "./Appearance";
 import Integrations from "./Integrations";
 
@@ -26,15 +27,31 @@ const TABS = [
 const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
   const { t } = useTranslation();
   const [tabActive, setTabActive] = useState("Appearance");
+  const [isAccountDetailOpen, setIsAccountDetailOpen] = useState(false);
 
   const tabSection = {
     Appearance: <Appearance />,
-    Integrations: <Integrations setIsAppLoading={setIsAppLoading} />,
+    Integrations: (
+      <Integrations
+        setIsAppLoading={setIsAppLoading}
+        onOpenAccountDetail={() => setIsAccountDetailOpen(true)}
+      />
+    ),
   };
 
   const handleTab = (tabName) => {
     setTabActive(tabName);
   };
+
+  if (isAccountDetailOpen) {
+    return (
+      <AccountDetail
+        onBack={() => setIsAccountDetailOpen(false)}
+        onClose={() => setIsSettingPageOpen(false)}
+        setIsAppLoading={setIsAppLoading}
+      />
+    );
+  }
 
   return (
     <div className="w-full h-full">

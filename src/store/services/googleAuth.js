@@ -79,7 +79,10 @@ export const getUserInfo = async (accessToken) => {
     );
 
     if (!response.ok) {
-      throw new Error("Failed to fetch user info");
+      const body = await response.text().catch(() => "");
+      throw new Error(
+        `Failed to fetch user info (${response.status}): ${body}`
+      );
     }
 
     return await response.json();
@@ -167,7 +170,11 @@ export const authenticateUser = async () => {
       const clientId = getClientId();
 
       const redirectURI = getRedirectURL();
-      const scopes = ["https://www.googleapis.com/auth/calendar"];
+      const scopes = [
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "https://www.googleapis.com/auth/userinfo.profile",
+      ];
       const authURL = buildAuthURL(clientId, redirectURI, scopes);
 
       // Debug logging - remove in production

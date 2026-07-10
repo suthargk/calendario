@@ -39,18 +39,21 @@ const mergeEventVisuals = (existingEvent, updatedEvent) => {
   };
 };
 
+const isSameEvent = (a, b) =>
+  a.id === b.id && (a.calendarId || "primary") === (b.calendarId || "primary");
+
 const applyUpdateEvent = (state, action) => {
   const updatedEvent = action.payload;
   const confirmed = state.confirmedEventList;
   const cancelled = state.cancelledEventList;
 
   const existingEvent =
-    confirmed.find((e) => e.id === updatedEvent.id) ||
-    cancelled.find((e) => e.id === updatedEvent.id);
+    confirmed.find((e) => isSameEvent(e, updatedEvent)) ||
+    cancelled.find((e) => isSameEvent(e, updatedEvent));
 
   const mergedEvent = mergeEventVisuals(existingEvent, updatedEvent);
 
-  const withoutEvent = (list) => list.filter((e) => e.id !== updatedEvent.id);
+  const withoutEvent = (list) => list.filter((e) => !isSameEvent(e, updatedEvent));
 
   if (mergedEvent.status === "cancelled") {
     return {

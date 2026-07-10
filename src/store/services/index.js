@@ -5,12 +5,17 @@ import utc from 'dayjs/plugin/utc';
 import {
   ADD_EVENTS,
   ADD_HOLIDAYS,
+  SET_CALENDAR_LIST,
+  SET_ENABLED_CALENDAR_IDS,
+  SET_LAST_SYNCED,
   SET_USER_AUTH,
+  SET_USER_PROFILE,
 } from '../actions';
 import store from '../reducers';
 import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
-import { clearStoredAuth, refreshAccessToken } from './googleAuth';
+import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
+import { ENABLED_CALENDAR_IDS_KEY, getStorageValue, setStorageValue } from './storage';
 
 dayjs.extend(utc);
 
@@ -41,40 +46,116 @@ const refreshAuthAndRetry = async (request) => {
   return request();
 };
 
+export const getEnabledCalendarIds = () => {
+  const { enabledIds } = store.getState().calendars;
+  return enabledIds.length ? enabledIds : ["primary"];
+};
+
 export const fetchEvents = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
 }) => {
   setIsEventSectionLoading(true);
+
+  const calendarIds = getEnabledCalendarIds();
+
+  // Multiple calendars may 401 at once (e.g. an expired token); make sure we
+  // only refresh the token once instead of racing several refreshes.
+  let refreshPromise = null;
+  const refreshOnce = () => {
+    if (!refreshPromise) {
+      refreshPromise = refreshAccessToken().then((accessToken) => {
+        store.dispatch({
+          type: SET_USER_AUTH,
+          payload: { isSignedIn: true, access_token: accessToken },
+        });
+        return accessToken;
+      });
+    }
+    return refreshPromise;
+  };
+
+  const fetchForCalendar = async (calendarId) => {
+    const request = () =>
+      axios.get(
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
+        {
+          headers: getRequestHeaders(),
+          params: {
+            timeMin,
+            timeMax,
+            singleEvents: true,
+            orderBy: "startTime",
+          },
+        }
+      );
+
+    try {
+      const res = await request();
+      return (res.data.items || []).map((item) => ({ ...item, calendarId }));
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        await refreshOnce();
+        const res = await request();
+        return (res.data.items || []).map((item) => ({ ...item, calendarId }));
+      }
+      throw error;
+    }
+  };
+
+  try {
+    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    const mergedItems = results.flat();
+
+    store.dispatch({
+      type: ADD_EVENTS,
+      payload: { items: mergedItems },
+    });
+    store.dispatch({ type: SET_LAST_SYNCED, payload: Date.now() });
+    notifyBackgroundOfEvents(mergedItems);
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      console.log("Unable to refresh Google token, clearing authentication");
+      await signOutAfterAuthFailure();
+    }
+    throw error;
+  } finally {
+    setIsEventSectionLoading(false);
+  }
+};
+
+export const fetchCalendarList = async () => {
   const request = () =>
-    axios.get("https://www.googleapis.com/calendar/v3/calendars/primary/events/", {
+    axios.get("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
       headers: getRequestHeaders(),
-      params: {
-        timeMin,
-        timeMax,
-        singleEvents: true,
-        orderBy: "startTime",
-      },
     });
 
   try {
     const res = await request();
-    store.dispatch({
-      type: ADD_EVENTS,
-      payload: res.data,
-    });
-    notifyBackgroundOfEvents(res.data.items);
+    const calendars = res.data.items || [];
+    store.dispatch({ type: SET_CALENDAR_LIST, payload: calendars });
+
+    const storedEnabledIds = await getStorageValue(ENABLED_CALENDAR_IDS_KEY, null);
+    const validStoredIds = (storedEnabledIds || []).filter((id) =>
+      calendars.some((calendar) => calendar.id === id)
+    );
+
+    const enabledIds = validStoredIds.length
+      ? validStoredIds
+      : calendars.filter((c) => c.primary).map((c) => c.id);
+
+    store.dispatch({ type: SET_ENABLED_CALENDAR_IDS, payload: enabledIds });
+    await setStorageValue(ENABLED_CALENDAR_IDS_KEY, enabledIds);
+
+    return calendars;
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
         const res = await refreshAuthAndRetry(request);
-        store.dispatch({
-          type: ADD_EVENTS,
-          payload: res.data,
-        });
-        notifyBackgroundOfEvents(res.data.items);
-        return;
+        const calendars = res.data.items || [];
+        store.dispatch({ type: SET_CALENDAR_LIST, payload: calendars });
+        return calendars;
       } catch (refreshError) {
         console.log("Unable to refresh Google token, clearing authentication");
         await signOutAfterAuthFailure();
@@ -82,9 +163,37 @@ export const fetchEvents = async ({
       }
     }
 
+    console.log("Unable to fetch calendar list:", error);
     throw error;
-  } finally {
-    setIsEventSectionLoading(false);
+  }
+};
+
+export const setCalendarEnabled = async (calendarId, enabled) => {
+  const current = getEnabledCalendarIds();
+  const next = enabled
+    ? Array.from(new Set([...current, calendarId]))
+    : current.filter((id) => id !== calendarId);
+
+  // Always keep at least one calendar syncing.
+  if (!next.length) return;
+
+  store.dispatch({ type: SET_ENABLED_CALENDAR_IDS, payload: next });
+  await setStorageValue(ENABLED_CALENDAR_IDS_KEY, next);
+};
+
+export const fetchUserProfile = async (accessToken) => {
+  try {
+    const info = await getUserInfo(accessToken);
+    store.dispatch({
+      type: SET_USER_PROFILE,
+      payload: {
+        name: info.name,
+        email: info.email,
+        picture: info.picture,
+      },
+    });
+  } catch (error) {
+    console.log("Unable to fetch Google user profile:", error);
   }
 };
 
@@ -134,13 +243,14 @@ export const fetchHolidays = async ({
 export const deleteEvent = ({
   setIsLoading,
   eventId,
+  calendarId = "primary",
   userSelectedDateFormat,
   deleteType,
 }) => {
   setIsLoading(true);
   return axios
     .delete(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}${
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}${
         deleteType === "this_event" ? "_" + userSelectedDateFormat : ""
       }`,
       {
@@ -157,10 +267,11 @@ export const deleteFollowingEvents = ({
   setIsLoading,
   recurrenceCondition,
   eventId,
+  calendarId = "primary",
 }) => {
   setIsLoading(true);
   return axios.patch(
-    ` https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
+    ` https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
     {
       recurrence: recurrenceCondition,
     },
@@ -172,13 +283,14 @@ export const deleteFollowingEvents = ({
 
 export const respondToEvent = async ({
   eventId,
+  calendarId = "primary",
   attendees = [],
   responseStatus, // "accepted" | "declined" | "tentative" | "needsAction"
   sendUpdates = "all", // Google Calendar API: "all" | "externalOnly" | "none"
 }) => {
   const request = () =>
     axios.patch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
         attendees: attendees.map((attendee) => {
           if (attendee?.self) {
