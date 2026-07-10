@@ -76,4 +76,6 @@ export default {
   rsvpNo: "لا",
   allTimesLocal: "تُعرض جميع الأوقات بتوقيتك المحلي",
   viewFullCalendar: "عرض التقويم الكامل",
+  settingThingsUp: "جارٍ التهيئة...",
+  checkingSignInStatus: "التحقق من حالة تسجيل دخولك",
 };

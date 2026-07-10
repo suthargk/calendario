@@ -76,4 +76,6 @@ export default {
   rsvpNo: "না",
   allTimesLocal: "সমস্ত সময় আপনার স্থানীয় সময়ে দেখানো হয়",
   viewFullCalendar: "সম্পূর্ণ ক্যালেন্ডার দেখুন",
+  settingThingsUp: "সেটআপ করা হচ্ছে...",
+  checkingSignInStatus: "আপনার সাইন-ইন স্থিতি পরীক্ষা করা হচ্ছে",
 };

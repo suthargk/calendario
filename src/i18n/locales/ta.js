@@ -76,4 +76,6 @@ export default {
   rsvpNo: "இல்லை",
   allTimesLocal: "அனைத்து நேரங்களும் உங்கள் உள்ளூர் நேரத்தில் காட்டப்படுகின்றன",
   viewFullCalendar: "முழு நாட்காட்டியைக் காண்க",
+  settingThingsUp: "அமைக்கப்படுகிறது...",
+  checkingSignInStatus: "உங்கள் உள்நுழைவு நிலையை சரிபார்க்கிறது",
 };

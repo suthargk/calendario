@@ -1,18 +1,16 @@
-import React, {
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useRef, useState } from "react";
 
-import dayjs from 'dayjs';
-import { motion } from 'framer-motion';
-import { connect } from 'react-redux';
+import dayjs from "dayjs";
+import { motion } from "framer-motion";
+import { connect } from "react-redux";
 
-import useExpandMultipleEvents from '../../../hooks/useExpandMultipleEvents';
-import Loader from '../../common/Loader';
-import CalendarEventCard from './CalendarEventCard';
-import CalendarHolidayCard from './CalendarHolidayCard';
-import EmptyCalendarListSection from './EmptyCalendarListSection';
+import useExpandMultipleEvents from "../../../hooks/useExpandMultipleEvents";
+import CalendarEventCard from "./CalendarEventCard";
+import CalendarHolidayCard from "./CalendarHolidayCard";
+import EmptyCalendarListSection from "./EmptyCalendarListSection";
+import SkeletonEventCard from "./SkeletonEventCard";
+
+const SKELETON_CARD_COUNT = 5;
 
 const CalendarListSection = ({
   tabActive,
@@ -41,7 +39,11 @@ const CalendarListSection = ({
     if (!selectedDateEventList.length) return null;
 
     const selectedDate = dayjs(
-      new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date)
+      new Date(
+        currentFullDate.year,
+        currentFullDate.month,
+        currentFullDate.date,
+      ),
     );
 
     if (!selectedDate.isSame(now, "day")) return null;
@@ -61,7 +63,11 @@ const CalendarListSection = ({
     if (!selectedDateEventList.length) return null;
 
     const selectedDate = dayjs(
-      new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date)
+      new Date(
+        currentFullDate.year,
+        currentFullDate.month,
+        currentFullDate.date,
+      ),
     );
 
     if (!selectedDate.isSame(dayjs(), "day")) return null;
@@ -71,7 +77,9 @@ const CalendarListSection = ({
       .filter((event) => event.start?.dateTime || event.start?.date)
       .map((event) => {
         const startsAt = dayjs(event.start.dateTime || event.start.date);
-        const endsAt = dayjs(event.end?.dateTime || event.end?.date || startsAt);
+        const endsAt = dayjs(
+          event.end?.dateTime || event.end?.date || startsAt,
+        );
 
         return {
           event,
@@ -94,7 +102,9 @@ const CalendarListSection = ({
       return startsAt.isAfter(now);
     });
 
-    return upcomingEvent?.event.id || timedEvents[timedEvents.length - 1].event.id;
+    return (
+      upcomingEvent?.event.id || timedEvents[timedEvents.length - 1].event.id
+    );
   };
 
   useEffect(() => {
@@ -199,7 +209,13 @@ const CalendarListSection = ({
   };
 
   if (isEventSectionLoading || isHolidaySectionLoading)
-    return <Loader className="flex-1 min-h-0" />;
+    return (
+      <div className="space-y-1 overflow-hidden flex-1 min-h-0">
+        {Array.from({ length: SKELETON_CARD_COUNT }).map((_, index) => (
+          <SkeletonEventCard key={index} />
+        ))}
+      </div>
+    );
 
   return (
     <motion.div

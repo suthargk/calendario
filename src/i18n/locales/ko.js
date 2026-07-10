@@ -76,4 +76,6 @@ export default {
   rsvpNo: "아니요",
   allTimesLocal: "모든 시간은 현지 시간으로 표시됩니다",
   viewFullCalendar: "전체 캘린더 보기",
+  settingThingsUp: "설정 중...",
+  checkingSignInStatus: "로그인 상태를 확인하는 중입니다",
 };

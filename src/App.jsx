@@ -4,8 +4,9 @@ import { connect } from "react-redux";
 
 import CalendarApp from "./components";
 import Login from "./components/Auth/Login";
+import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
-import Loader from "./components/common/Loader";
+import { useTranslation } from "./i18n";
 import { SET_USER_AUTH } from "./store/actions";
 import { fetchEvents, fetchHolidays } from "./store/services";
 import { checkAuthStatus } from "./store/services/googleAuth";
@@ -13,11 +14,12 @@ import { checkAuthStatus } from "./store/services/googleAuth";
 export const AccentColorContext = createContext({});
 
 function App({ isUserSignedIn, dispatch }) {
+  const { t } = useTranslation();
   const [isAppLoading, setIsAppLoading] = useState(true);
   const [isEventSectionLoading, setIsEventSectionLoading] = useState(true);
   const [isHolidaySectionLoading, setIsHolidaySectionLoading] = useState(true);
   const [accentColor, setAccentColor] = useState(
-    () => localStorage.getItem("accent_color") || "blue"
+    () => localStorage.getItem("accent_color") || "blue",
   );
 
   const getAuth = async () => {
@@ -60,7 +62,10 @@ function App({ isUserSignedIn, dispatch }) {
 
       <div className="flex-1 min-h-0 flex flex-col">
         {isAppLoading ? (
-          <Loader />
+          <AppLoader
+            title={t("settingThingsUp")}
+            description={t("checkingSignInStatus")}
+          />
         ) : !isUserSignedIn ? (
           <Login
             dispatch={dispatch}

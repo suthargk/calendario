@@ -76,4 +76,6 @@ export default {
   rsvpNo: "Hayır",
   allTimesLocal: "Tüm saatler yerel saatinizde gösterilir",
   viewFullCalendar: "Tam takvimi görüntüle",
+  settingThingsUp: "Hazırlanıyor...",
+  checkingSignInStatus: "Oturum açma durumunuz kontrol ediliyor",
 };
