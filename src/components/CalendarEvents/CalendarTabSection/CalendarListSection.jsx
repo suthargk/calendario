@@ -24,8 +24,36 @@ const CalendarListSection = ({
   setIsEventSectionLoading,
 }) => {
   const [isEventOpenId, setIsEventOpenId] = useState(null);
+  const [now, setNow] = useState(() => dayjs());
   const listRef = useRef(null);
   const eventRefs = useRef({});
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(dayjs()), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Only the single soonest not-yet-started event on today's list gets the
+  // "starts in" tag, so it doesn't clutter every future event on the day.
+  const getNextUpcomingEventId = () => {
+    if (!selectedDateEventList.length) return null;
+
+    const selectedDate = dayjs(
+      new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date)
+    );
+
+    if (!selectedDate.isSame(now, "day")) return null;
+
+    const upcomingEvent = selectedDateEventList
+      .filter((event) => event.start?.dateTime)
+      .map((event) => ({ event, startsAt: dayjs(event.start.dateTime) }))
+      .filter(({ startsAt }) => startsAt.isValid() && startsAt.isAfter(now))
+      .sort((a, b) => a.startsAt.valueOf() - b.startsAt.valueOf())[0];
+
+    return upcomingEvent?.event.id || null;
+  };
+
+  const nextUpcomingEventId = getNextUpcomingEventId();
 
   const getCurrentTimeEventId = () => {
     if (!selectedDateEventList.length) return null;
@@ -130,6 +158,7 @@ const CalendarListSection = ({
                     event={event}
                     handleEventOpen={handleEventOpen}
                     isEventOpenId={isEventOpenId}
+                    isNextUpcoming={event.id === nextUpcomingEventId}
                     setIsEventSectionLoading={setIsEventSectionLoading}
                   />
                 </div>
@@ -156,7 +185,7 @@ const CalendarListSection = ({
   };
 
   if (isEventSectionLoading || isHolidaySectionLoading)
-    return <Loader style={{ height: "20.03rem" }} />;
+    return <Loader className="flex-1 min-h-0" />;
 
   return (
     <motion.div
@@ -166,8 +195,7 @@ const CalendarListSection = ({
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: -10, opacity: 0 }}
       transition={{ duration: 0.2 }}
-      style={{ height: "20.03rem" }}
-      className="space-y-2 overflow-auto"
+      className="space-y-2 overflow-auto flex-1 min-h-0"
     >
       {getEventCards()}
     </motion.div>

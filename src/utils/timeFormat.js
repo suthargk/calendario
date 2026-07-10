@@ -67,6 +67,11 @@ export const getRemainingMinutes = (endsAt, now = new Date()) => {
   return Math.max(0, Math.round((endsAt.getTime() - now.getTime()) / 60000));
 };
 
+export const isEventFinished = (endsAt, now = new Date()) => {
+  if (!isValidDate(endsAt)) return false;
+  return now >= endsAt;
+};
+
 export const formatDurationShort = (totalMinutes) => {
   if (totalMinutes <= 0) return "0m";
   const hours = Math.floor(totalMinutes / 60);

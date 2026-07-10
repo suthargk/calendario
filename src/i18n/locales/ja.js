@@ -45,7 +45,9 @@ export default {
   cancel: "キャンセル",
   now: "現在",
   endsIn: "終了まで",
+  startsIn: "開始まで",
   joinMeeting: "会議に参加",
+  join: "参加",
   attendee: "参加者",
   confirmed: "確認済み",
   before: "前",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "参加しますか？",
   rsvpYes: "はい",
   rsvpNo: "いいえ",
+  allTimesLocal: "すべての時間はローカル時間で表示されます",
+  viewFullCalendar: "完全なカレンダーを表示",
 };

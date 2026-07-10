@@ -45,7 +45,9 @@ export default {
   cancel: "రద్దు",
   now: "ఇప్పుడు",
   endsIn: "ముగియడానికి",
+  startsIn: "ప్రారంభం కావడానికి",
   joinMeeting: "మీటింగ్‌లో చేరండి",
+  join: "చేరండి",
   attendee: "పాల్గొనేవారు",
   confirmed: "నిర్ధారించబడింది",
   before: "ముందు",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "మీరు హాజరవుతారా?",
   rsvpYes: "అవును",
   rsvpNo: "కాదు",
+  allTimesLocal: "అన్ని సమయాలు మీ స్థానిక సమయంలో చూపబడతాయి",
+  viewFullCalendar: "పూర్తి క్యాలెండర్‌ను చూడండి",
 };

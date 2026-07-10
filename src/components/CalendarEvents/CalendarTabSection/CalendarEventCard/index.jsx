@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
+import VideoCameraIcon from "../../../../assets/icons/VideoCameraIcon";
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import {
   formatDurationShort,
@@ -11,6 +12,7 @@ import {
   getEventProgressPercent,
   getEventTimeBounds,
   getRemainingMinutes,
+  isEventFinished,
   isEventOngoing,
 } from "../../../../utils/timeFormat";
 import { truncateText } from "../../../../utils";
@@ -34,6 +36,7 @@ const CalendarEventCard = ({
   event,
   handleEventOpen,
   isEventOpenId,
+  isNextUpcoming,
   currentYear,
   currentMonth,
   dispatch,
@@ -82,6 +85,10 @@ const CalendarEventCard = ({
 
   const isOngoing = isEventOngoing(startsAt, endsAt, now);
 
+  // Fade past events out once they're over, but not while the card is
+  // expanded — the user is actively looking at its details at that point.
+  const isFinished = isEventFinished(endsAt, now) && isEventOpenId !== event.id;
+
   const progressPercent = useMemo(
     () => getEventProgressPercent(startsAt, endsAt, now),
     [startsAt, endsAt, now],
@@ -92,6 +99,12 @@ const CalendarEventCard = ({
     const remainingMinutes = getRemainingMinutes(endsAt, now);
     return `${t("endsIn")} ${formatDurationShort(remainingMinutes)}`;
   }, [isOngoing, endsAt, now, t]);
+
+  const startsInLabel = useMemo(() => {
+    if (!isNextUpcoming || isOngoing || !startsAt) return "";
+    const minutesUntilStart = getRemainingMinutes(startsAt, now);
+    return `${t("startsIn")} ${formatDurationShort(minutesUntilStart)}`;
+  }, [isNextUpcoming, isOngoing, startsAt, now, t]);
 
   const leftBorderColorClass = getEventLeftBorderColorClass(color, isOngoing);
 
@@ -132,7 +145,9 @@ const CalendarEventCard = ({
   return (
     <motion.button
       onClick={() => handleEventOpen(event.id)}
-      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-900 dark:border-slate-700`}
+      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-900 dark:border-slate-700 transition-opacity duration-300 ${
+        isFinished ? "opacity-50" : ""
+      }`}
     >
       {isOngoing && (
         <div className="space-y-1">
@@ -160,12 +175,19 @@ const CalendarEventCard = ({
       )}
       <div className="flex justify-between items-start gap-1">
         <div className="space-y-0.5 overflow-hidden">
-          <h2
-            title={summary}
-            className={`text-sm dark:text-slate-50 ${HeadingTextColor[color]} whitespace-nowrap overflow-hidden text-ellipsis`}
-          >
-            {summary || t("noTitle")}
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2
+              title={summary}
+              className={`text-sm dark:text-slate-50 ${HeadingTextColor[color]} whitespace-nowrap overflow-hidden text-ellipsis min-w-0`}
+            >
+              {summary || t("noTitle")}
+            </h2>
+            {startsInLabel && (
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500 text-white leading-none">
+                {startsInLabel}
+              </span>
+            )}
+          </div>
           <p
             className={`text-xs opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
           >
@@ -190,7 +212,21 @@ const CalendarEventCard = ({
         </div>
       </div>
       {attendees && !(isEventOpenId === event.id) && (
-        <Attendees attendees={attendees} className="shadow" />
+        <div className="flex items-center gap-2 justify-between">
+          <Attendees attendees={attendees} className="shadow" />
+          {hangoutLink && isEventOpenId !== event.id && (
+            <a
+              href={hangoutLink}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full bg-black text-white hover:bg-zinc-900 dark:bg-slate-600 dark:hover:bg-slate-500 transition-colors duration-200"
+            >
+              <VideoCameraIcon width={14} height={14} />
+              {t("join")}
+            </a>
+          )}
+        </div>
       )}
       {isEventOpenId === event.id && (
         <EventCardDetail

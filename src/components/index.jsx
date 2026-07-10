@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import AppFooter from './common/AppFooter';
 import CalendarEvents from './CalendarEvents';
 import CalendarHeader from './CalendarHeader';
 import MinimalisticCalendar from './MinimalisticCalendar';
@@ -20,7 +21,7 @@ const CalendarApp = ({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="h-full flex flex-col space-y-3">
       <CalendarHeader
         reset={reset}
         setReset={setReset}
@@ -37,6 +38,7 @@ const CalendarApp = ({
         isEventSectionLoading={isEventSectionLoading}
         isHolidaySectionLoading={isHolidaySectionLoading}
       />
+      <AppFooter />
     </div>
   );
 };

@@ -45,7 +45,9 @@ export default {
   cancel: "إلغاء",
   now: "الآن",
   endsIn: "ينتهي في",
+  startsIn: "يبدأ في",
   joinMeeting: "الانضمام إلى الاجتماع",
+  join: "الانضمام",
   attendee: "مشارك",
   confirmed: "مؤكد",
   before: "قبل",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "هل ستحضر؟",
   rsvpYes: "نعم",
   rsvpNo: "لا",
+  allTimesLocal: "تُعرض جميع الأوقات بتوقيتك المحلي",
+  viewFullCalendar: "عرض التقويم الكامل",
 };

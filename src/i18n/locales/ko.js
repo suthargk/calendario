@@ -45,7 +45,9 @@ export default {
   cancel: "취소",
   now: "지금",
   endsIn: "종료까지",
+  startsIn: "시작까지",
   joinMeeting: "회의 참여",
+  join: "참여",
   attendee: "참석자",
   confirmed: "확인됨",
   before: "전",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "참석하시겠습니까?",
   rsvpYes: "예",
   rsvpNo: "아니요",
+  allTimesLocal: "모든 시간은 현지 시간으로 표시됩니다",
+  viewFullCalendar: "전체 캘린더 보기",
 };

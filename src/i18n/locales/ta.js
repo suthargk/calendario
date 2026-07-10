@@ -45,7 +45,9 @@ export default {
   cancel: "ரத்து",
   now: "இப்போது",
   endsIn: "முடிவதற்கு",
+  startsIn: "தொடங்க",
   joinMeeting: "கூட்டத்தில் சேரவும்",
+  join: "சேரவும்",
   attendee: "பங்கேற்பாளர்",
   confirmed: "உறுதிப்படுத்தப்பட்டது",
   before: "முன்",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "நீங்கள் கலந்து கொள்வீர்களா?",
   rsvpYes: "ஆம்",
   rsvpNo: "இல்லை",
+  allTimesLocal: "அனைத்து நேரங்களும் உங்கள் உள்ளூர் நேரத்தில் காட்டப்படுகின்றன",
+  viewFullCalendar: "முழு நாட்காட்டியைக் காண்க",
 };

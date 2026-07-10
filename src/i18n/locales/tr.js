@@ -45,7 +45,9 @@ export default {
   cancel: "İptal",
   now: "Şimdi",
   endsIn: "Bitişine",
+  startsIn: "Başlamasına",
   joinMeeting: "Toplantıya katıl",
+  join: "Katıl",
   attendee: "katılımcı",
   confirmed: "onaylandı",
   before: "önce",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "Katılacak mısınız?",
   rsvpYes: "Evet",
   rsvpNo: "Hayır",
+  allTimesLocal: "Tüm saatler yerel saatinizde gösterilir",
+  viewFullCalendar: "Tam takvimi görüntüle",
 };

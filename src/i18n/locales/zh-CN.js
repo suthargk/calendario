@@ -45,7 +45,9 @@ export default {
   cancel: "取消",
   now: "现在",
   endsIn: "还剩",
+  startsIn: "还有",
   joinMeeting: "加入会议",
+  join: "加入",
   attendee: "参与者",
   confirmed: "已确认",
   before: "之前",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "您要参加吗？",
   rsvpYes: "是",
   rsvpNo: "否",
+  allTimesLocal: "所有时间均以您的本地时间显示",
+  viewFullCalendar: "查看完整日历",
 };

@@ -45,7 +45,9 @@ export default {
   cancel: "বাতিল",
   now: "এখন",
   endsIn: "শেষ হতে",
+  startsIn: "শুরু হতে",
   joinMeeting: "মিটিংয়ে যোগ দিন",
+  join: "যোগ দিন",
   attendee: "অংশগ্রহণকারী",
   confirmed: "নিশ্চিত",
   before: "আগে",
@@ -70,4 +72,6 @@ export default {
   rsvpPrompt: "আপনি কি যোগ দেবেন?",
   rsvpYes: "হ্যাঁ",
   rsvpNo: "না",
+  allTimesLocal: "সমস্ত সময় আপনার স্থানীয় সময়ে দেখানো হয়",
+  viewFullCalendar: "সম্পূর্ণ ক্যালেন্ডার দেখুন",
 };

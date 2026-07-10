@@ -55,28 +55,30 @@ function App({ isUserSignedIn, dispatch }) {
   }, []);
 
   return (
-    <div className="app bg-white relative rounded-2xl shadow overflow-hidden h-[600px] p-[13px] w-[350px] dark:bg-slate-900 dark:text-slate-50 ">
+    <div className="app bg-white relative rounded-2xl shadow overflow-hidden h-[600px] p-[13px] w-[350px] dark:bg-slate-900 dark:text-slate-50 flex flex-col">
       <CalendarNetworkPopup />
 
-      {isAppLoading ? (
-        <Loader />
-      ) : !isUserSignedIn ? (
-        <Login
-          dispatch={dispatch}
-          setIsHolidaySectionLoading={setIsHolidaySectionLoading}
-          setIsEventSectionLoading={setIsEventSectionLoading}
-        />
-      ) : (
-        <AccentColorContext.Provider value={{ accentColor, setAccentColor }}>
-          <CalendarApp
-            isEventSectionLoading={isEventSectionLoading}
-            isHolidaySectionLoading={isHolidaySectionLoading}
+      <div className="flex-1 min-h-0 flex flex-col">
+        {isAppLoading ? (
+          <Loader />
+        ) : !isUserSignedIn ? (
+          <Login
+            dispatch={dispatch}
             setIsHolidaySectionLoading={setIsHolidaySectionLoading}
             setIsEventSectionLoading={setIsEventSectionLoading}
-            setIsAppLoading={setIsAppLoading}
           />
-        </AccentColorContext.Provider>
-      )}
+        ) : (
+          <AccentColorContext.Provider value={{ accentColor, setAccentColor }}>
+            <CalendarApp
+              isEventSectionLoading={isEventSectionLoading}
+              isHolidaySectionLoading={isHolidaySectionLoading}
+              setIsHolidaySectionLoading={setIsHolidaySectionLoading}
+              setIsEventSectionLoading={setIsEventSectionLoading}
+              setIsAppLoading={setIsAppLoading}
+            />
+          </AccentColorContext.Provider>
+        )}
+      </div>
     </div>
   );
 }

@@ -92,7 +92,7 @@ const CalendarEvents = ({
   }, [confirmedEventList, currentFullDateFormat, searchValue, isSortByAsc]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 flex flex-col flex-1 min-h-0">
       <CalendarSearchBar
         searchValue={searchValue}
         handleChange={handleChange}
