@@ -128,12 +128,12 @@ const CalendarTop = ({
 
   return (
     <div className="flex justify-between items-center p-2">
-      <div className="text-lg font-semibold">{format}</div>
+      <div className="text-lg font-semibold dark:text-slate-50">{format}</div>
       <div className="flex justify-between items-center">
         <button
           className={`py-1.5 px-3 text-base rounded-md ${
             todayFullDate === currentFullDateFormat
-              ? `${textColor[accentColor].dark} bg-gray-100`
+              ? `${textColor[accentColor].dark} bg-gray-100 dark:bg-slate-700`
               : ""
           }`}
           onClick={handleToday}

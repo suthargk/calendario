@@ -10,11 +10,12 @@ After loading your extension in Chrome:
 
 1. Open Chrome DevTools (F12) in your extension popup
 2. Go to the Console tab
-3. Click "Sign in with Google" 
+3. Click "Sign in with Google"
 4. Look for the console log that shows: `Redirect URI: chrome-extension://...`
 5. **Copy this exact redirect URI** (it will look like: `chrome-extension://abcdefghijklmnopqrstuvwxyz123456/`)
 
 **OR** you can get it programmatically:
+
 - Open Chrome DevTools Console
 - Run: `chrome.identity.getRedirectURL()`
 - Copy the result
@@ -51,7 +52,7 @@ If the above doesn't work, create a new OAuth client:
 1. In Google Cloud Console → Credentials
 2. Click **"Create Credentials"** → **"OAuth client ID"**
 3. Choose **Application type: "Web application"**
-4. Name it: "Team Calendario Extension"
+4. Name it: "Calendario Extension"
 5. Under **"Authorized redirect URIs"**, add:
    - `chrome-extension://YOUR_EXTENSION_ID/`
 6. Click **"Create"**
@@ -95,9 +96,9 @@ If the above doesn't work, create a new OAuth client:
 ## Debug Information
 
 When you click "Sign in with Google", check the browser console for:
+
 - `Client ID: ...`
 - `Redirect URI: chrome-extension://...`
 - `Auth URL: ...`
 
 These values must match what's configured in Google Cloud Console.
-

@@ -18,7 +18,10 @@ const CalendarWeekdays = () => {
     <tr>
       {weekdays.map((weekday, index) => {
         return (
-          <th key={index} className="p-2 text-center">
+          <th
+            key={index}
+            className="p-2 text-center text-gray-500 dark:text-slate-400"
+          >
             {weekday}
           </th>
         );

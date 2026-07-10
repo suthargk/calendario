@@ -29,7 +29,7 @@ This guide will help you set up Google OAuth2 authentication for your Chrome ext
    - Save and continue
 4. For the OAuth client:
    - Application type: **Chrome App**
-   - Name: "Team Calendario" (or your preferred name)
+   - Name: "Calendario" (or your preferred name)
    - Click "Create"
 5. **Copy the Client ID** (you'll need this in the next steps)
 
@@ -88,19 +88,23 @@ VITE_GOOGLE_CLIENT_ID=YOUR_ACTUAL_CLIENT_ID.apps.googleusercontent.com
 ## Troubleshooting
 
 ### "OAuth error: access_denied"
+
 - Make sure you've added the correct redirect URI in Google Cloud Console
 - Verify the Client ID matches in both `manifest.json` and `.env`
 
 ### "Google Client ID not configured"
+
 - Make sure you've created a `.env` file with `VITE_GOOGLE_CLIENT_ID`
 - Restart your development server after adding the environment variable
 
 ### "Authentication cancelled or failed"
+
 - Check the browser console for detailed error messages
 - Verify the OAuth consent screen is properly configured
 - Make sure the Google Calendar API is enabled
 
 ### Extension ID Changes
+
 - If you reload the extension, the Extension ID might change
 - Update the redirect URI in Google Cloud Console if the ID changes
 
@@ -116,4 +120,3 @@ VITE_GOOGLE_CLIENT_ID=YOUR_ACTUAL_CLIENT_ID.apps.googleusercontent.com
 - [Chrome Identity API Documentation](https://developer.chrome.com/docs/extensions/reference/identity/)
 - [Google OAuth 2.0 for Chrome Apps](https://developers.google.com/identity/protocols/oauth2/native-app)
 - [Google Calendar API Documentation](https://developers.google.com/calendar/api)
-

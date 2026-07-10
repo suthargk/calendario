@@ -29,7 +29,7 @@ const DayItem = ({
         rowDate.isCurrentMonthDate && selectFullDateFormat === rowFullDateFormat
           ? selectFullDateFormat === todayFullDateFormat
             ? `${bgColor[accentColor].light} text-white`
-            : "bg-gray-100"
+            : "bg-gray-100 dark:bg-slate-700"
           : ""
       } 
       ${

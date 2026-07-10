@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Team Calendario",
-  "version": "0.0.2",
-  "description": "Team Calendario description",
+  "name": "Calendario",
+  "version": "1.0.0",
+  "description": "Calendario description",
   "icons": {
     "16": "assets/extension_icons/calendar.png",
     "48": "assets/extension_icons/calendar.png",
@@ -14,10 +14,13 @@
       "48": "assets/extension_icons/calendar.png",
       "128": "assets/extension_icons/calendar.png"
     },
-    "default_title": "Team Calendario",
+    "default_title": "Calendario",
     "default_popup": "./dist/index.html"
   },
-  "permissions": ["identity", "storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["identity", "storage", "alarms"],
   "host_permissions": [
     "https://accounts.google.com/*",
     "https://www.googleapis.com/*"

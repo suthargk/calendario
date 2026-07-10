@@ -9,11 +9,7 @@ const useTimeFormat = () => {
   useEffect(() => {
     const handler = (event) => {
       const nextValue = event.detail;
-      setTimeFormat(
-        nextValue === "24" || nextValue === "12" || nextValue === "system"
-          ? nextValue
-          : "system",
-      );
+      setTimeFormat(nextValue === "24" ? "24" : "12");
     };
 
     window.addEventListener(TIME_FORMAT_CHANGE_EVENT, handler);

@@ -1,63 +1,30 @@
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
-
 import { TIME_FORMAT_STORAGE_KEY } from "../components/Setting/Appearance/TimeFormat";
-
-dayjs.extend(utc);
-dayjs.extend(timezone);
-
-export const getSystemHourMode = () => {
-  const options = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).resolvedOptions();
-
-  if (options.hourCycle) {
-    return options.hourCycle === "h11" || options.hourCycle === "h12"
-      ? "12"
-      : "24";
-  }
-
-  const hasDayPeriod = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .formatToParts(new Date())
-    .some((part) => part.type === "dayPeriod");
-
-  return hasDayPeriod ? "12" : "24";
-};
 
 export const getStoredTimeFormat = () => {
   const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-  return stored === "24" || stored === "12" || stored === "system"
-    ? stored
-    : "system";
+  return stored === "24" || stored === "12" ? stored : "12";
 };
 
-export const resolveHourMode = (timeFormat) =>
-  timeFormat === "system" ? getSystemHourMode() : timeFormat;
+export const getSystemTimeZone = () =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const parseEventInstant = (dateTime, eventTimeZone) => {
+// Google Calendar's API always returns `dateTime` as an RFC3339 string with
+// an explicit UTC offset (e.g. "2026-07-10T07:15:00-04:00"), so that offset
+// alone is enough to pinpoint the exact instant in time. The accompanying
+// `timeZone` field only records which zone the event was created in and
+// must NOT be used to re-interpret the clock digits, otherwise the instant
+// gets shifted by whatever offset difference exists between that zone and
+// the one baked into the string.
+const parseEventInstant = (dateTime) => {
   if (!dateTime) return null;
-
-  if (eventTimeZone) {
-    const zoned = dayjs.tz(dateTime, eventTimeZone);
-    return zoned.isValid() ? zoned.toDate() : null;
-  }
-
-  const parsed = dayjs(dateTime);
-  return parsed.isValid() ? parsed.toDate() : null;
+  const parsed = new Date(dateTime);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
-
-const getTimeZoneLabel = (date) =>
-  new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
-    .formatToParts(date)
-    .find((part) => part.type === "timeZoneName")?.value ?? "";
 
 const formatTimeParts = (date, hourMode) => {
   const is24Hour = hourMode === "24";
+  // No `timeZone` option => Intl uses the browser/OS's current system
+  // timezone, so this automatically follows changes to the computer clock.
   const parts = new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
@@ -73,9 +40,45 @@ const formatTimeParts = (date, hourMode) => {
   return { time, hourMinute, period: is24Hour ? null : period };
 };
 
-export const formatEventDateTime = (dateTime, timeFormat, eventTimeZone) => {
-  const hourMode = resolveHourMode(timeFormat);
-  const date = parseEventInstant(dateTime, eventTimeZone);
+// Returns the start/end instants of a timed event as `Date` objects (or
+// `null` for all-day events, which have no `dateTime`).
+export const getEventTimeBounds = (start, end) => ({
+  startsAt: start?.dateTime ? new Date(start.dateTime) : null,
+  endsAt: end?.dateTime ? new Date(end.dateTime) : null,
+});
+
+const isValidDate = (date) => date instanceof Date && !Number.isNaN(date.getTime());
+
+export const isEventOngoing = (startsAt, endsAt, now = new Date()) => {
+  if (!isValidDate(startsAt) || !isValidDate(endsAt)) return false;
+  return now > startsAt && now < endsAt;
+};
+
+export const getEventProgressPercent = (startsAt, endsAt, now = new Date()) => {
+  if (!isValidDate(startsAt) || !isValidDate(endsAt)) return 0;
+  const totalDuration = endsAt.getTime() - startsAt.getTime();
+  if (totalDuration <= 0) return 0;
+  const elapsed = now.getTime() - startsAt.getTime();
+  return Math.min(100, Math.max(0, Math.round((elapsed / totalDuration) * 100)));
+};
+
+export const getRemainingMinutes = (endsAt, now = new Date()) => {
+  if (!isValidDate(endsAt)) return 0;
+  return Math.max(0, Math.round((endsAt.getTime() - now.getTime()) / 60000));
+};
+
+export const formatDurationShort = (totalMinutes) => {
+  if (totalMinutes <= 0) return "0m";
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+};
+
+export const formatEventDateTime = (dateTime, timeFormat) => {
+  const hourMode = timeFormat === "24" ? "24" : "12";
+  const date = parseEventInstant(dateTime);
 
   if (!date) {
     return {
@@ -83,7 +86,6 @@ export const formatEventDateTime = (dateTime, timeFormat, eventTimeZone) => {
       time: "",
       hourMinute: "",
       period: null,
-      timeZoneLabel: "",
     };
   }
 
@@ -100,6 +102,5 @@ export const formatEventDateTime = (dateTime, timeFormat, eventTimeZone) => {
     time,
     hourMinute,
     period,
-    timeZoneLabel: getTimeZoneLabel(date),
   };
 };

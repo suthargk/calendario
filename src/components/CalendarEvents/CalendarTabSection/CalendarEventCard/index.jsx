@@ -1,23 +1,33 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from "react";
 
-import { motion } from 'framer-motion';
+import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
-import DownChevronIcon from '../../../../assets/icons/DownChevronIcon';
-import useTimeFormat from '../../../../hooks/useTimeFormat';
-import { formatEventDateTime } from '../../../../utils/timeFormat';
+import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
+import useTimeFormat from "../../../../hooks/useTimeFormat";
+import {
+  formatDurationShort,
+  formatEventDateTime,
+  getEventProgressPercent,
+  getEventTimeBounds,
+  getRemainingMinutes,
+  isEventOngoing,
+} from "../../../../utils/timeFormat";
+import { truncateText } from "../../../../utils";
 import {
   bgColor,
   bgLinearGradientColor,
   borderColor,
+  getEventLeftBorderColorClass,
+  getRsvpButtonClassName,
   HeadingTextColor,
   textColor,
-} from '../../../../color';
-import { useTranslation } from '../../../../i18n';
+} from "../../../../color";
+import { useTranslation } from "../../../../i18n";
 import { respondToEvent } from "../../../../store/services";
 import { UPDATE_EVENT } from "../../../../store/actions";
-import Attendees from './Attendees';
-import EventCardDetail from './EventCardDetail';
+import Attendees from "./Attendees";
+import EventCardDetail from "./EventCardDetail";
 
 const CalendarEventCard = ({
   setIsEventSectionLoading,
@@ -49,20 +59,47 @@ const CalendarEventCard = ({
   const timeFormat = useTimeFormat();
 
   const startTimeFormat = useMemo(
-    () => formatEventDateTime(start.dateTime, timeFormat, start.timeZone),
-    [start.dateTime, start.timeZone, timeFormat],
+    () => formatEventDateTime(start.dateTime, timeFormat),
+    [start.dateTime, timeFormat],
   );
 
   const endTimeFormat = useMemo(
-    () => formatEventDateTime(end.dateTime, timeFormat, end.timeZone),
-    [end.dateTime, end.timeZone, timeFormat],
+    () => formatEventDateTime(end.dateTime, timeFormat),
+    [end.dateTime, timeFormat],
   );
 
-  const eventDescription =
-    description.length > 30 ? description.slice(0, 30) + "..." : description;
+  const [now, setNow] = useState(() => new Date());
 
-  const serverResponseStatus = attendees.find((attendee) => attendee.self)
-    ?.responseStatus;
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const { startsAt, endsAt } = useMemo(
+    () => getEventTimeBounds(start, end),
+    [start.dateTime, end?.dateTime],
+  );
+
+  const isOngoing = isEventOngoing(startsAt, endsAt, now);
+
+  const progressPercent = useMemo(
+    () => getEventProgressPercent(startsAt, endsAt, now),
+    [startsAt, endsAt, now],
+  );
+
+  const remainingLabel = useMemo(() => {
+    if (!isOngoing) return "";
+    const remainingMinutes = getRemainingMinutes(endsAt, now);
+    return `${t("endsIn")} ${formatDurationShort(remainingMinutes)}`;
+  }, [isOngoing, endsAt, now, t]);
+
+  const leftBorderColorClass = getEventLeftBorderColorClass(color, isOngoing);
+
+  const eventDescription = truncateText(description);
+
+  const serverResponseStatus = attendees.find(
+    (attendee) => attendee.self,
+  )?.responseStatus;
   const userResponseStatus = optimisticResponse ?? serverResponseStatus;
 
   useEffect(() => {
@@ -70,22 +107,6 @@ const CalendarEventCard = ({
       setOptimisticResponse(null);
     }
   }, [optimisticResponse, serverResponseStatus]);
-
-  const getRsvpButtonClassName = (responseStatus) => {
-    const isSelected = userResponseStatus === responseStatus;
-    const baseClassName =
-      "border px-3 py-0.5 rounded-2xl text-sm transition-colors";
-
-    if (!isSelected) {
-      return `${baseClassName} ${borderColor[color].dark} dark:text-slate-500 dark:border-slate-500`;
-    }
-
-    if (responseStatus === "accepted") {
-      return `${baseClassName} ${bgColor[color].dark} text-white border-transparent dark:bg-slate-500`;
-    }
-
-    return `${baseClassName} bg-red-500 text-white border-transparent dark:bg-red-600`;
-  };
 
   const handleRsvp = async (e, responseStatus) => {
     e.stopPropagation();
@@ -111,8 +132,32 @@ const CalendarEventCard = ({
   return (
     <motion.button
       onClick={() => handleEventOpen(event.id)}
-      className={`w-full text-left p-4 block rounded-xl space-y-4 cursor-pointer  focus:outline-2 focus:outline-blue-500 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} dark:from-slate-800 dark:to-slate-900 dark:border-slate-700`}
+      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-900 dark:border-slate-700`}
     >
+      {isOngoing && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide bg-green-500 text-white leading-none animate-flash">
+              {t("now")}
+            </span>
+            <span className="rounded h-0.5 w-0.5 bg-green-600 dark:bg-green-400"></span>
+            <span className="text-[10px] font-normal text-green-600 dark:text-green-400">
+              {remainingLabel}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 pr-1">
+            <div className="flex-1 h-1.5 rounded-full bg-white/70 dark:bg-slate-700 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-green-500 transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+            <span className="text-[10px] font-normal text-green-600 dark:text-green-400 tabular-nums">
+              {progressPercent}%
+            </span>
+          </div>
+        </div>
+      )}
       <div className="flex justify-between items-start gap-1">
         <div className="space-y-0.5 overflow-hidden">
           <h2
@@ -121,20 +166,16 @@ const CalendarEventCard = ({
           >
             {summary || t("noTitle")}
           </h2>
-          {isEventOpenId === event.id ? (
+          <p
+            className={`text-xs opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
+          >
+            {startTimeFormat.time} - {endTimeFormat.time}
+          </p>
+          {isEventOpenId === event.id && (
             <p
               className={`text-xs opacity-75  ${textColor[color].darkest} dark:text-slate-400`}
               dangerouslySetInnerHTML={{ __html: eventDescription }}
             />
-          ) : (
-            <p
-              className={`text-xs opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
-            >
-              {startTimeFormat.time} - {endTimeFormat.time}
-              {startTimeFormat.timeZoneLabel
-                ? ` (${startTimeFormat.timeZoneLabel})`
-                : ""}
-            </p>
           )}
         </div>
         <div
@@ -168,7 +209,6 @@ const CalendarEventCard = ({
           attachments={attachments}
           meetingStatus={status}
           setIsEventSectionLoading={setIsEventSectionLoading}
-
         />
       )}
       {isEventOpenId === event.id && (
@@ -180,14 +220,22 @@ const CalendarEventCard = ({
           </span>
           <div className={`flex gap-2  ${textColor[color].dark}`}>
             <button
-              className={getRsvpButtonClassName("declined")}
+              className={getRsvpButtonClassName(
+                color,
+                "declined",
+                userResponseStatus === "declined",
+              )}
               onClick={(e) => handleRsvp(e, "declined")}
               disabled={isRsvpLoading}
             >
               {t("rsvpNo")}
             </button>
             <button
-              className={getRsvpButtonClassName("accepted")}
+              className={getRsvpButtonClassName(
+                color,
+                "accepted",
+                userResponseStatus === "accepted",
+              )}
               onClick={(e) => handleRsvp(e, "accepted")}
               disabled={isRsvpLoading}
             >

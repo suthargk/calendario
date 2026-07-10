@@ -31,7 +31,6 @@ const Login = ({
         },
       });
 
-      // Fetch events and holidays after successful authentication
       fetchEvents({ setIsEventSectionLoading });
       fetchHolidays({ setIsHolidaySectionLoading });
     } catch (err) {

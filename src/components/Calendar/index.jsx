@@ -16,7 +16,7 @@ const Calendar = ({
       }}
       key={reset}
       style={{ borderWidth: "1px" }}
-      className="bg-white p-3 shadow-2xl rounded-xl border-gray-200 select-none w-[320px] mt-11 ml-3.5"
+      className="bg-white p-3 shadow-2xl rounded-xl border-gray-200 select-none w-[320px] mt-11 ml-3.5 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-50"
     >
       <CalendarTop
         setReset={setReset}

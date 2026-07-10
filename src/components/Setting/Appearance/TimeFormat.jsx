@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 
+import { AccentColorContext } from "../../../App";
 import TimeClockOutlinedIcon from "../../../assets/icons/TimeClockOutlinedIcon";
+import { borderColor, outlineColor, subtleBgColor, textColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import DropDown from "../../common/DropDown";
 import {
@@ -13,54 +15,27 @@ export const TIME_FORMAT_STORAGE_KEY = "time_format"; // "system" | "12" | "24"
 export const TIME_FORMAT_CHANGE_EVENT = "time-format-change";
 
 const buildTimeFormatOptions = (t) => [
-  { id: 1, value: "system", title: t("systemDefault"), default: true },
-  { id: 2, value: "12", title: t("twelveHourTime") },
-  { id: 3, value: "24", title: t("twentyFourHourTime") },
+  { id: 1, value: "12", title: t("twelveHourTime"), default: true },
+  { id: 2, value: "24", title: t("twentyFourHourTime") },
 ];
 
 const getInitialValue = () => {
   const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-  return stored === "24" || stored === "12" || stored === "system"
-    ? stored
-    : "system";
-};
-
-const getSystemHourMode = () => {
-  const options = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).resolvedOptions();
-
-  // Prefer hourCycle when available (h11/h12 => 12h, h23/h24 => 24h)
-  if (options.hourCycle) {
-    return options.hourCycle === "h11" || options.hourCycle === "h12"
-      ? "12"
-      : "24";
-  }
-
-  // Fallback: check for AM/PM in formatted parts
-  const hasDayPeriod = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .formatToParts(new Date())
-    .some((p) => p.type === "dayPeriod");
-
-  return hasDayPeriod ? "12" : "24";
+  return stored === "24" || stored === "12" ? stored : "12";
 };
 
 const formatPreview = (format) => {
-  const resolvedFormat = format === "system" ? getSystemHourMode() : format;
   const date = new Date();
-  const is24 = resolvedFormat === "24";
+  const is24 = format === "24";
   return new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: is24 ? false : true,
+    hour12: !is24,
   }).format(date);
 };
 
 const TimeFormat = () => {
+  const { accentColor } = useContext(AccentColorContext);
   const { t } = useTranslation();
   const timeFormatOptions = useMemo(() => buildTimeFormatOptions(t), [t]);
   const [format, setFormat] = useState(getInitialValue);
@@ -72,7 +47,7 @@ const TimeFormat = () => {
   const [tick, setTick] = useState(0);
   const [onDescriptionHover, setOnDescriptionHover] = useState(false);
 
-  // Recompute preview periodically so "System default" can reflect changes.
+  // Recompute preview periodically so it reflects the current time.
   const preview = useMemo(() => formatPreview(format), [format, tick]);
 
   useEffect(() => {
@@ -89,12 +64,7 @@ const TimeFormat = () => {
   }, [showCurrentTime]);
 
   const handleChange = (option) => {
-    const nextValue =
-      option?.value === "24" ||
-      option?.value === "12" ||
-      option?.value === "system"
-        ? option.value
-        : "system";
+    const nextValue = option?.value === "24" ? "24" : "12";
     setFormat(nextValue);
     localStorage.setItem(TIME_FORMAT_STORAGE_KEY, nextValue);
     window.dispatchEvent(
@@ -106,7 +76,7 @@ const TimeFormat = () => {
 
   return (
     <div
-      className={`space-y-3 pt-2 rounded-md outline-dashed outline-blue-500 dark:outline-blue-300 py-1.5 px-1.5 -mx-[4px] bg-blue-50/40 dark:bg-slate-800/40`}
+      className={`space-y-3 pt-2 rounded-md outline-dashed ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} py-1.5 px-1.5 -mx-[4px] ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`}
     >
       <div className="flex justify-between items-start gap-3">
         <div>
@@ -138,7 +108,9 @@ const TimeFormat = () => {
         </div>
       </div>
 
-      <div className="rounded-lg border border-blue-200 dark:border-slate-600 bg-blue-50/60 dark:bg-slate-800/40 px-1.5 py-1 flex items-center gap-2 text-xs text-blue-700 dark:text-slate-200">
+      <div
+        className={`rounded-lg border ${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} px-1.5 py-1 flex items-center gap-2 text-xs ${textColor[accentColor].darkest} ${textColor[accentColor].darkMode.light}`}
+      >
         <TimeClockOutlinedIcon className="w-4 h-4" />
         <span className="font-medium">
           {t("preview")}: {preview}

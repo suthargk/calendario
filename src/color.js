@@ -419,6 +419,124 @@ export const borderColor = {
   },
 };
 
+export const outlineColor = {
+  red: {
+    dark: `outline-red-500`,
+    darkMode: { dark: "dark:outline-red-300" },
+  },
+  orange: {
+    dark: `outline-orange-500`,
+    darkMode: { dark: "dark:outline-orange-300" },
+  },
+  blue: {
+    dark: `outline-blue-500`,
+    darkMode: { dark: "dark:outline-blue-300" },
+  },
+  violet: {
+    dark: `outline-violet-500`,
+    darkMode: { dark: "dark:outline-violet-300" },
+  },
+  indigo: {
+    dark: `outline-indigo-500`,
+    darkMode: { dark: "dark:outline-indigo-300" },
+  },
+  amber: {
+    dark: `outline-amber-500`,
+    darkMode: { dark: "dark:outline-amber-300" },
+  },
+  yellow: {
+    dark: `outline-yellow-500`,
+    darkMode: { dark: "dark:outline-yellow-300" },
+  },
+  lime: {
+    dark: `outline-lime-500`,
+    darkMode: { dark: "dark:outline-lime-300" },
+  },
+  green: {
+    dark: `outline-green-500`,
+    darkMode: { dark: "dark:outline-green-300" },
+  },
+  cyan: {
+    dark: `outline-cyan-500`,
+    darkMode: { dark: "dark:outline-cyan-300" },
+  },
+  sky: {
+    dark: `outline-sky-500`,
+    darkMode: { dark: "dark:outline-sky-300" },
+  },
+  purple: {
+    dark: `outline-purple-500`,
+    darkMode: { dark: "dark:outline-purple-300" },
+  },
+  fuchsia: {
+    dark: `outline-fuchsia-500`,
+    darkMode: { dark: "dark:outline-fuchsia-300" },
+  },
+  pink: {
+    dark: `outline-pink-500`,
+    darkMode: { dark: "dark:outline-pink-300" },
+  },
+  rose: {
+    dark: `outline-rose-500`,
+    darkMode: { dark: "dark:outline-rose-300" },
+  },
+  emerald: {
+    dark: `outline-emerald-500`,
+    darkMode: { dark: "dark:outline-emerald-300" },
+  },
+  teal: {
+    dark: `outline-teal-500`,
+    darkMode: { dark: "dark:outline-teal-300" },
+  },
+};
+
+export const subtleBgColor = {
+  red: { light: `bg-red-50/40`, darkMode: { dark: `dark:bg-red-950/40` } },
+  orange: {
+    light: `bg-orange-50/40`,
+    darkMode: { dark: `dark:bg-orange-950/40` },
+  },
+  blue: { light: `bg-blue-50/40`, darkMode: { dark: `dark:bg-blue-950/40` } },
+  violet: {
+    light: `bg-violet-50/40`,
+    darkMode: { dark: `dark:bg-violet-950/40` },
+  },
+  indigo: {
+    light: `bg-indigo-50/40`,
+    darkMode: { dark: `dark:bg-indigo-950/40` },
+  },
+  amber: {
+    light: `bg-amber-50/40`,
+    darkMode: { dark: `dark:bg-amber-950/40` },
+  },
+  yellow: {
+    light: `bg-yellow-50/40`,
+    darkMode: { dark: `dark:bg-yellow-950/40` },
+  },
+  lime: { light: `bg-lime-50/40`, darkMode: { dark: `dark:bg-lime-950/40` } },
+  green: {
+    light: `bg-green-50/40`,
+    darkMode: { dark: `dark:bg-green-950/40` },
+  },
+  cyan: { light: `bg-cyan-50/40`, darkMode: { dark: `dark:bg-cyan-950/40` } },
+  sky: { light: `bg-sky-50/40`, darkMode: { dark: `dark:bg-sky-950/40` } },
+  purple: {
+    light: `bg-purple-50/40`,
+    darkMode: { dark: `dark:bg-purple-950/40` },
+  },
+  fuchsia: {
+    light: `bg-fuchsia-50/40`,
+    darkMode: { dark: `dark:bg-fuchsia-950/40` },
+  },
+  pink: { light: `bg-pink-50/40`, darkMode: { dark: `dark:bg-pink-950/40` } },
+  rose: { light: `bg-rose-50/40`, darkMode: { dark: `dark:bg-rose-950/40` } },
+  emerald: {
+    light: `bg-emerald-50/40`,
+    darkMode: { dark: `dark:bg-emerald-950/40` },
+  },
+  teal: { light: `bg-teal-50/40`, darkMode: { dark: `dark:bg-teal-950/40` } },
+};
+
 export const ringColor = {
   red: {
     light: `ring-red-200`,
@@ -505,6 +623,26 @@ export const ringColor = {
     dark: `ring-teal-500`,
     darkMode: { dark: "dark:ring-teal-400" },
   },
+};
+
+export const getEventLeftBorderColorClass = (color, isOngoing) =>
+  isOngoing
+    ? "border-l-green-500 dark:border-l-green-400"
+    : borderColor[color].dark.replace("border-", "border-l-");
+
+export const getRsvpButtonClassName = (color, responseStatus, isSelected) => {
+  const baseClassName =
+    "border px-3 py-0.5 rounded-2xl text-sm transition-colors";
+
+  if (!isSelected) {
+    return `${baseClassName} ${borderColor[color].dark} dark:text-slate-500 dark:border-slate-500`;
+  }
+
+  if (responseStatus === "accepted") {
+    return `${baseClassName} ${bgColor[color].dark} text-white border-transparent dark:bg-slate-500`;
+  }
+
+  return `${baseClassName} bg-red-500 text-white border-transparent dark:bg-red-600`;
 };
 
 export const shadowRadientColor = {

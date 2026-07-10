@@ -38,6 +38,16 @@ if (manifest.action.default_icon) {
 const distManifestPath = path.join(distDir, "manifest.json");
 fs.writeFileSync(distManifestPath, JSON.stringify(manifest, null, 2));
 
+// Copy the background service worker to dist
+const backgroundSrcPath = path.join(rootDir, "background.js");
+const backgroundDistPath = path.join(distDir, "background.js");
+if (fs.existsSync(backgroundSrcPath)) {
+  fs.copyFileSync(backgroundSrcPath, backgroundDistPath);
+  console.log("Copied background.js to dist");
+} else {
+  throw new Error("Missing background.js in project root");
+}
+
 // Copy icon assets to dist
 const srcIconsDir = path.join(rootDir, "src", "assets", "extension_icons");
 const distIconsDir = path.join(distDir, "assets", "extension_icons");

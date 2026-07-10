@@ -21,7 +21,7 @@ const DayRow = ({
   );
 
   return (
-    <tr className="text-gray-800">
+    <tr className="text-gray-800 dark:text-slate-200">
       {rowDates?.map((rowDate, index) => {
         return (
           <DayItem

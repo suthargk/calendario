@@ -9,6 +9,7 @@ import {
 } from '../actions';
 import store from '../reducers';
 import { getRequestHeaders } from './axios';
+import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, refreshAccessToken } from './googleAuth';
 
 dayjs.extend(utc);
@@ -49,7 +50,12 @@ export const fetchEvents = async ({
   const request = () =>
     axios.get("https://www.googleapis.com/calendar/v3/calendars/primary/events/", {
       headers: getRequestHeaders(),
-      params: { timeMin, timeMax },
+      params: {
+        timeMin,
+        timeMax,
+        singleEvents: true,
+        orderBy: "startTime",
+      },
     });
 
   try {
@@ -58,6 +64,7 @@ export const fetchEvents = async ({
       type: ADD_EVENTS,
       payload: res.data,
     });
+    notifyBackgroundOfEvents(res.data.items);
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
@@ -66,6 +73,7 @@ export const fetchEvents = async ({
           type: ADD_EVENTS,
           payload: res.data,
         });
+        notifyBackgroundOfEvents(res.data.items);
         return;
       } catch (refreshError) {
         console.log("Unable to refresh Google token, clearing authentication");

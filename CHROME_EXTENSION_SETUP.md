@@ -42,17 +42,14 @@ Then manually copy `manifest.json` and icon assets to the `dist` folder.
 ### 3. Load the Extension in Chrome
 
 1. **Open Chrome Extensions Page:**
-
    - Open Google Chrome
    - Navigate to `chrome://extensions/`
    - Or go to: Menu (⋮) → More Tools → Extensions
 
 2. **Enable Developer Mode:**
-
    - Toggle the "Developer mode" switch in the top-right corner of the extensions page
 
 3. **Load the Extension:**
-
    - Click the "Load unpacked" button
    - Navigate to your project directory: `/Users/c013ra/project/personal/calendario`
    - Select the **`dist`** folder (the folder containing the built files)
@@ -62,13 +59,12 @@ Then manually copy `manifest.json` and icon assets to the `dist` folder.
 
 4. **Verify Installation:**
    - Your extension should now appear in the extensions list
-   - You should see "Team Calendario" with its icon
+   - You should see "Calendario" with its icon
    - Note your Extension ID (displayed under the extension name) - you'll need this for OAuth setup
 
 ### 4. Test the Extension
 
 1. **Open the Extension:**
-
    - Click the extension icon in the Chrome toolbar
    - The extension popup should open
 

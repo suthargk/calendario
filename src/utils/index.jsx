@@ -274,6 +274,9 @@ export const getMeetingStatus = (status) => {
   }
 };
 
+export const truncateText = (text = "", maxLength = 30) =>
+  text.length > maxLength ? text.slice(0, maxLength) + "..." : text;
+
 export const getISOReplaceMilliSeconds = (date) => {
   return date.toISOString().replace(".000", "").replace(/[-:]/g, "");
 };

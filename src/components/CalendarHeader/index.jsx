@@ -44,39 +44,14 @@ const CalendarHeader = ({
   const [showCurrentTime, setShowCurrentTime] = useState(getInitialShowTime);
   const getInitialTimeFormat = () => {
     const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-    return stored === "24" || stored === "12" || stored === "system"
-      ? stored
-      : "system";
+    return stored === "24" || stored === "12" ? stored : "12";
   };
 
   const [timeFormat, setTimeFormat] = useState(getInitialTimeFormat);
   const [now, setNow] = useState(() => dayjs());
 
-  const getSystemHourMode = () => {
-    const options = new Intl.DateTimeFormat(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    }).resolvedOptions();
-
-    if (options.hourCycle) {
-      return options.hourCycle === "h11" || options.hourCycle === "h12"
-        ? "12"
-        : "24";
-    }
-
-    const hasDayPeriod = new Intl.DateTimeFormat(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    })
-      .formatToParts(new Date())
-      .some((p) => p.type === "dayPeriod");
-
-    return hasDayPeriod ? "12" : "24";
-  };
-
   const timeLabel = useMemo(() => {
-    const resolved = timeFormat === "system" ? getSystemHourMode() : timeFormat;
-    return now.format(resolved === "24" ? "HH:mm" : "hh:mm A");
+    return now.format(timeFormat === "24" ? "HH:mm" : "hh:mm A");
   }, [now, timeFormat]);
 
   useEffect(() => {
@@ -87,12 +62,7 @@ const CalendarHeader = ({
   }, []);
 
   useEffect(() => {
-    const handler = (e) =>
-      setTimeFormat(
-        e.detail === "24" || e.detail === "12" || e.detail === "system"
-          ? e.detail
-          : "system",
-      );
+    const handler = (e) => setTimeFormat(e.detail === "24" ? "24" : "12");
     window.addEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
     return () => window.removeEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
   }, []);
