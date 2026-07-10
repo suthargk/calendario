@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "カレンダーのアクセントカラーを選択",
   scrollEventList: "イベントリストをスクロール",
   scrollEventListDescription: "現在時刻に合わせてイベントを自動スクロール",
+  expandMultipleEvents: "複数のイベントを展開",
+  expandMultipleEventsDescription: "他のイベントを閉じずに複数のイベントを同時に開いたままにする",
   timeFormat: "時刻形式",
   timeFormatDescription: "時刻の表示方法を選択",
   twelveHourTime: "12時間制 (AM/PM)",

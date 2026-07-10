@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "Takvim vurgu renginizi seçin",
   scrollEventList: "Etkinlik listesini kaydır",
   scrollEventListDescription: "Geçerli saatle etkinlikleri otomatik kaydır",
+  expandMultipleEvents: "Birden çok etkinliği genişlet",
+  expandMultipleEventsDescription: "Diğerlerini kapatmadan birden çok etkinliği aynı anda açık tut",
   timeFormat: "Saat biçimi",
   timeFormatDescription: "Saatin nasıl görüntüleneceğini seçin",
   twelveHourTime: "12 saatlik zaman (ÖÖ/ÖS)",

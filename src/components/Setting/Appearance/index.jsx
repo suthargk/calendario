@@ -3,6 +3,7 @@ import React from "react";
 import { motion } from "framer-motion";
 
 import AccentColor from "./AccentColor";
+import ExpandMultipleEvents from "./ExpandMultipleEvents";
 import Languages from "./Languages";
 import ScrollWithTime from "./ScrollWithTime";
 import ShowCurrentTime from "./ShowCurrentTime";
@@ -23,6 +24,7 @@ const Appearance = ({ tabActive }) => {
       {/* <Animation /> */}
       <ScrollWithTime />
       <ShowCurrentTime />
+      <ExpandMultipleEvents />
 
       <Languages />
     </motion.div>

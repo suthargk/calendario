@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "选择日历强调色",
   scrollEventList: "滚动事件列表",
   scrollEventListDescription: "根据当前时间自动滚动事件",
+  expandMultipleEvents: "展开多个事件",
+  expandMultipleEventsDescription: "同时展开多个事件，而不折叠其他事件",
   timeFormat: "时间格式",
   timeFormatDescription: "选择时间的显示方式",
   twelveHourTime: "12 小时制 (上午/下午)",

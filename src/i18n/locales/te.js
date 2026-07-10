@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "మీ క్యాలెండర్ యాక్సెంట్ రంగును ఎంచుకోండి",
   scrollEventList: "ఈవెంట్ జాబితాను స్క్రోల్ చేయండి",
   scrollEventListDescription: "ప్రస్తుత సమయంతో ఈవెంట్‌ను ఆటో స్క్రోల్ చేయండి",
+  expandMultipleEvents: "బహుళ ఈవెంట్‌లను విస్తరించండి",
+  expandMultipleEventsDescription: "ఇతరాలను మూసివేయకుండా అదే సమయంలో బహుళ ఈవెంట్‌లను తెరిచి ఉంచండి",
   timeFormat: "సమయ ఫార్మాట్",
   timeFormatDescription: "సమయాన్ని ఎలా ప్రదర్శించాలో ఎంచుకోండి",
   twelveHourTime: "12-గంటల సమయం (AM/PM)",

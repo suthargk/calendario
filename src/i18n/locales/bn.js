@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "আপনার ক্যালেন্ডার অ্যাকসেন্ট রঙ নির্বাচন করুন",
   scrollEventList: "ইভেন্ট তালিকা স্ক্রল করুন",
   scrollEventListDescription: "বর্তমান সময়ের সাথে ইভেন্ট স্বয়ংক্রিয়ভাবে স্ক্রল করুন",
+  expandMultipleEvents: "একাধিক ইভেন্ট বিস্তৃত করুন",
+  expandMultipleEventsDescription: "অন্যগুলো বন্ধ না করে একসাথে একাধিক ইভেন্ট খোলা রাখুন",
   timeFormat: "সময় ফরম্যাট",
   timeFormatDescription: "সময় কীভাবে দেখাবে তা বেছে নিন",
   twelveHourTime: "১২-ঘণ্টার সময় (AM/PM)",

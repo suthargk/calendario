@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "캘린더 강조 색상 선택",
   scrollEventList: "이벤트 목록 스크롤",
   scrollEventListDescription: "현재 시간에 맞춰 이벤트 자동 스크롤",
+  expandMultipleEvents: "여러 이벤트 펼치기",
+  expandMultipleEventsDescription: "다른 이벤트를 접지 않고 여러 이벤트를 동시에 펼쳐 둡니다",
   timeFormat: "시간 형식",
   timeFormatDescription: "시간 표시 방식 선택",
   twelveHourTime: "12시간제 (AM/PM)",

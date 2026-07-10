@@ -8,6 +8,7 @@ import Location from "./Location";
 import Attachments from "./Attachments";
 import PageHeader from "./EventDetailOverlayHeader";
 import { useTranslation } from "../../../i18n";
+import VideoCameraOutlineIcon from "../../../assets/icons/VideoCameraOutlineIcon";
 
 const EventDetailOverlay = ({
   event,
@@ -28,7 +29,7 @@ const EventDetailOverlay = ({
 }) => {
   const { t } = useTranslation();
   const joinByPhone = conferenceData?.entryPoints?.find(
-    (entry) => entry.entryPointType === "phone"
+    (entry) => entry.entryPointType === "phone",
   );
 
   return (
@@ -61,11 +62,12 @@ const EventDetailOverlay = ({
         {location && <Location location={location} />}
         {hangoutLink ? (
           <a
-            className="flex rounded-lg dark:bg-slate-700 dark:hover:bg-slate-600 text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black"
+            className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black dark:bg-slate-600 dark:text-white dark:hover:bg-slate-500"
             href={hangoutLink}
             onClick={(e) => e.stopPropagation()}
             target="_blank"
           >
+            <VideoCameraOutlineIcon width={16} height={16} />
             {t("joinMeeting")}
           </a>
         ) : null}

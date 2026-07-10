@@ -1,43 +1,39 @@
-import React, {
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-import dayjs from 'dayjs';
-import {
-  AnimatePresence,
-  motion,
-} from 'framer-motion';
-import { connect } from 'react-redux';
+import dayjs from "dayjs";
+import { AnimatePresence, motion } from "framer-motion";
+import { connect } from "react-redux";
 
-import AttendeeIcon from '../../../../../assets/icons/AttendeeIcon';
-import BellIcon from '../../../../../assets/icons/BellIcon';
-import CopyIcon from '../../../../../assets/icons/CopyIcon';
-import DangerIcon from '../../../../../assets/icons/DangerIcon';
-import MeetingLinkIcon from '../../../../../assets/icons/MeetingLinkIcon';
-import MoreIcon from '../../../../../assets/icons/MoreIcon';
-import OrganizerIcon from '../../../../../assets/icons/OrganizerIcon';
-import SpinnerIcon from '../../../../../assets/icons/SpinnerIcon';
-import TimeClockIcon from '../../../../../assets/icons/TimeClockIcon';
-import { useTranslation } from '../../../../../i18n';
-import { getUserSelectedDate } from '../../../../../store/selectors';
+import AttendeeIcon from "../../../../../assets/icons/AttendeeIcon";
+import BellIcon from "../../../../../assets/icons/BellIcon";
+import CheckedIcon from "../../../../../assets/icons/CheckedIcon";
+import CopyIcon from "../../../../../assets/icons/CopyIcon";
+import DangerIcon from "../../../../../assets/icons/DangerIcon";
+import MeetingLinkIcon from "../../../../../assets/icons/MeetingLinkIcon";
+import MoreIcon from "../../../../../assets/icons/MoreIcon";
+import OrganizerIcon from "../../../../../assets/icons/OrganizerIcon";
+import SpinnerIcon from "../../../../../assets/icons/SpinnerIcon";
+import TimeClockIcon from "../../../../../assets/icons/TimeClockIcon";
+import VideoCameraOutlineIcon from "../../../../../assets/icons/VideoCameraOutlineIcon";
+import { useTranslation } from "../../../../../i18n";
+import { getUserSelectedDate } from "../../../../../store/selectors";
 import {
   deleteEvent,
   deleteFollowingEvents,
-} from '../../../../../store/services';
-import { fetchEventsAPI } from '../../../../../store/services/utils';
+} from "../../../../../store/services";
+import { fetchEventsAPI } from "../../../../../store/services/utils";
 import {
   getISOReplaceMilliSeconds,
   getNormalizeRecurrenceStatusListInString,
   truncateText,
-} from '../../../../../utils';
-import AlertOverlay from '../../../../common/AlertOverlay';
-import EventDetailOverlay from '../../../../common/EventDetailOverlay';
-import RadioButton from '../../../../common/RadioButton';
-import Reminder from '../../../../common/Reminder';
-import Attendees from '../Attendees';
-import EventCardDetailItem from './EventCardDetailItem';
+} from "../../../../../utils";
+import AlertOverlay from "../../../../common/AlertOverlay";
+import EventDetailOverlay from "../../../../common/EventDetailOverlay";
+import RadioButton from "../../../../common/RadioButton";
+import Reminder from "../../../../common/Reminder";
+import Attendees from "../Attendees";
+import EventCardDetailItem from "./EventCardDetailItem";
 
 const AlertBody = ({
   handleChange,
@@ -99,7 +95,7 @@ const EventCardDetail = ({
 }) => {
   const { t } = useTranslation();
   const totalAttendeesResponse = attendees.filter(
-    (attendee) => attendee.responseStatus === "accepted"
+    (attendee) => attendee.responseStatus === "accepted",
   ).length;
 
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
@@ -111,21 +107,29 @@ const EventCardDetail = ({
   const meetingLinkRef = useRef(null);
 
   const [radioButtonValue, setRadioButtonValue] = useState("this_event");
+  const [isMeetingLinkCopied, setIsMeetingLinkCopied] = useState(false);
+  const copiedTimeoutRef = useRef(null);
 
   const handleChange = (radioValue) => {
     setRadioButtonValue(radioValue);
   };
 
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current);
+    };
+  }, []);
+
   const handleDeleteEvent = (event) => {
     setIsButtonLoading(true);
 
     const userSelectedDateTime = dayjs(
-      `${userSelectedFullDate}T${event.start.dateTime.split("T")[1]}`
+      `${userSelectedFullDate}T${event.start.dateTime.split("T")[1]}`,
     );
 
     if (radioButtonValue === "this_and_following_events") {
       const userSelectedDateFormat = getISOReplaceMilliSeconds(
-        userSelectedDateTime.subtract(1, "day")
+        userSelectedDateTime.subtract(1, "day"),
       );
 
       const normalizeRecurrenceStatusInString =
@@ -159,6 +163,13 @@ const EventCardDetail = ({
     e.stopPropagation();
     const clipboard = navigator.clipboard;
     clipboard.writeText(meetingLinkRef.current.textContent);
+
+    setIsMeetingLinkCopied(true);
+    if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current);
+    copiedTimeoutRef.current = setTimeout(
+      () => setIsMeetingLinkCopied(false),
+      1500,
+    );
   };
 
   return (
@@ -310,10 +321,38 @@ const EventCardDetail = ({
                   {conferenceData?.entryPoints[0].label}
                 </span>
                 <button
-                  className="absolute -top-1 -right-2 p-2 hover:bg-gray-100 rounded-full dark:hover:bg-slate-600 dark:hover:text-slate-200 text-gray-600 dark:text-slate-400"
+                  className={`absolute -top-1 -right-2 p-2 rounded-full dark:hover:bg-slate-600 dark:hover:text-slate-200 text-gray-600 dark:text-slate-400 transition-colors duration-200 ${
+                    isMeetingLinkCopied
+                      ? "text-green-600 dark:text-green-400"
+                      : "hover:bg-gray-100"
+                  }`}
                   onClick={handleMeetingLinkClipboard}
                 >
-                  <CopyIcon height={14} width={14} />
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isMeetingLinkCopied ? (
+                      <motion.span
+                        key="copied"
+                        initial={{ scale: 0.4, opacity: 0, rotate: -45 }}
+                        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                        exit={{ scale: 0.4, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        className="flex"
+                      >
+                        <CheckedIcon height={14} width={14} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="copy"
+                        initial={{ scale: 0.4, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.4, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        className="flex"
+                      >
+                        <CopyIcon height={14} width={14} />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </button>
               </p>
             </p>
@@ -323,11 +362,12 @@ const EventCardDetail = ({
 
       {hangoutLink ? (
         <a
-          className="flex rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black dark:bg-slate-600 dark:text-white dark:hover:bg-slate-500"
+          className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black dark:bg-slate-600 dark:text-white dark:hover:bg-slate-500"
           href={hangoutLink}
           onClick={(e) => e.stopPropagation()}
           target="_blank"
         >
+          <VideoCameraOutlineIcon width={16} height={16} />
           {t("joinMeeting")}
         </a>
       ) : null}
@@ -341,7 +381,7 @@ const EventCardDetail = ({
             }}
             className="absolute top-0 left-0 right-0 bottom-0"
           ></div>,
-          document.querySelector(".app")
+          document.querySelector(".app"),
         )}
 
       {createPortal(
@@ -374,7 +414,7 @@ const EventCardDetail = ({
             </motion.div>
           )}
         </AnimatePresence>,
-        document.querySelector(".app")
+        document.querySelector(".app"),
       )}
 
       <AlertOverlay
@@ -386,11 +426,7 @@ const EventCardDetail = ({
             event.recurrence ? "font-normal self-start pl-4 mb-2" : ""
           } `,
         }}
-        description={
-          !event.recurrence
-            ? t("deleteEventDescription")
-            : ""
-        }
+        description={!event.recurrence ? t("deleteEventDescription") : ""}
         body={
           event.recurrence ? (
             <AlertBody

@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "உங்கள் நாட்காட்டி உச்சரிப்பு நிறத்தைத் தேர்ந்தெடுக்கவும்",
   scrollEventList: "நிகழ்வு பட்டியலை உருட்டு",
   scrollEventListDescription: "தற்போதைய நேரத்துடன் நிகழ்வை தானாக உருட்டு",
+  expandMultipleEvents: "பல நிகழ்வுகளை விரிவாக்கு",
+  expandMultipleEventsDescription: "மற்றவைகளை மூடாமல் ஒரே நேரத்தில் பல நிகழ்வுகளை திறந்து வைக்கவும்",
   timeFormat: "நேர வடிவம்",
   timeFormatDescription: "நேரத்தை எவ்வாறு காட்டுவது என்பதைத் தேர்ந்தெடுக்கவும்",
   twelveHourTime: "12-மணி நேரம் (AM/PM)",

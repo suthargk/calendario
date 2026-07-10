@@ -35,7 +35,7 @@ const CalendarEventCard = ({
   setIsEventSectionLoading,
   event,
   handleEventOpen,
-  isEventOpenId,
+  isOpen,
   isNextUpcoming,
   currentYear,
   currentMonth,
@@ -87,7 +87,7 @@ const CalendarEventCard = ({
 
   // Fade past events out once they're over, but not while the card is
   // expanded — the user is actively looking at its details at that point.
-  const isFinished = isEventFinished(endsAt, now) && isEventOpenId !== event.id;
+  const isFinished = isEventFinished(endsAt, now) && !isOpen;
 
   const progressPercent = useMemo(
     () => getEventProgressPercent(startsAt, endsAt, now),
@@ -193,7 +193,7 @@ const CalendarEventCard = ({
           >
             {startTimeFormat.time} - {endTimeFormat.time}
           </p>
-          {isEventOpenId === event.id && (
+          {isOpen && (
             <p
               className={`text-xs opacity-75  ${textColor[color].darkest} dark:text-slate-400`}
               dangerouslySetInnerHTML={{ __html: eventDescription }}
@@ -202,7 +202,7 @@ const CalendarEventCard = ({
         </div>
         <div
           className={`rounded-full duration-300 ${
-            isEventOpenId === event.id
+            isOpen
               ? "rotate-180 text-white dark:bg-slate-700 " + bgColor[color].dark
               : "rotate-0 bg-white dark:bg-slate-700 dark:text-slate-50 " +
                 textColor[color].darkest
@@ -211,10 +211,10 @@ const CalendarEventCard = ({
           <DownChevronIcon width={16} height={16} />
         </div>
       </div>
-      {attendees && !(isEventOpenId === event.id) && (
+      {attendees && !isOpen && (
         <div className="flex items-center gap-2 justify-between">
           <Attendees attendees={attendees} className="shadow" />
-          {hangoutLink && isEventOpenId !== event.id && (
+          {hangoutLink && !isOpen && (
             <a
               href={hangoutLink}
               target="_blank"
@@ -228,7 +228,7 @@ const CalendarEventCard = ({
           )}
         </div>
       )}
-      {isEventOpenId === event.id && (
+      {isOpen && (
         <EventCardDetail
           event={event}
           startTimeFormat={startTimeFormat}
@@ -247,7 +247,7 @@ const CalendarEventCard = ({
           setIsEventSectionLoading={setIsEventSectionLoading}
         />
       )}
-      {isEventOpenId === event.id && (
+      {isOpen && (
         <div className="flex justify-between items-center">
           <span
             className={`text-[13px] ${textColor[color].darkest} dark:text-slate-500`}

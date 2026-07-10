@@ -23,6 +23,8 @@ export default {
   accentColorDescription: "اختر لون تمييز التقويم",
   scrollEventList: "تمرير قائمة الأحداث",
   scrollEventListDescription: "تمرير الأحداث تلقائياً مع الوقت الحالي",
+  expandMultipleEvents: "توسيع عدة أحداث",
+  expandMultipleEventsDescription: "احتفظ بعدة أحداث موسّعة في الوقت نفسه بدلاً من إغلاق البقية",
   timeFormat: "تنسيق الوقت",
   timeFormatDescription: "اختر كيفية عرض الوقت",
   twelveHourTime: "توقيت 12 ساعة (ص/م)",

@@ -6,7 +6,7 @@ const CalendarTable = ({
   setIsHolidaySectionLoading,
 }) => {
   return (
-    <table className="mx-auto w-full">
+    <table className="mx-auto w-full text-sm">
       <thead>
         <CalendarWeekdays />
       </thead>

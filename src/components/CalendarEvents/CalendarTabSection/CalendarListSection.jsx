@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 import { motion } from 'framer-motion';
 import { connect } from 'react-redux';
 
+import useExpandMultipleEvents from '../../../hooks/useExpandMultipleEvents';
 import Loader from '../../common/Loader';
 import CalendarEventCard from './CalendarEventCard';
 import CalendarHolidayCard from './CalendarHolidayCard';
@@ -23,7 +24,8 @@ const CalendarListSection = ({
   shouldScrollWithTime,
   setIsEventSectionLoading,
 }) => {
-  const [isEventOpenId, setIsEventOpenId] = useState(null);
+  const shouldExpandMultipleEvents = useExpandMultipleEvents();
+  const [openEventIds, setOpenEventIds] = useState([]);
   const [now, setNow] = useState(() => dayjs());
   const listRef = useRef(null);
   const eventRefs = useRef({});
@@ -157,7 +159,7 @@ const CalendarListSection = ({
                   <CalendarEventCard
                     event={event}
                     handleEventOpen={handleEventOpen}
-                    isEventOpenId={isEventOpenId}
+                    isOpen={openEventIds.includes(event.id)}
                     isNextUpcoming={event.id === nextUpcomingEventId}
                     setIsEventSectionLoading={setIsEventSectionLoading}
                   />
@@ -180,8 +182,20 @@ const CalendarListSection = ({
     }
   };
 
+  // With multi-expand off, opening an event collapses any other open event
+  // (accordion behaviour). With it on, events can be expanded independently.
   const handleEventOpen = (id) => {
-    isEventOpenId === id ? setIsEventOpenId(null) : setIsEventOpenId(id);
+    setOpenEventIds((prevOpenEventIds) => {
+      const isOpen = prevOpenEventIds.includes(id);
+
+      if (!shouldExpandMultipleEvents) {
+        return isOpen ? [] : [id];
+      }
+
+      return isOpen
+        ? prevOpenEventIds.filter((openId) => openId !== id)
+        : [...prevOpenEventIds, id];
+    });
   };
 
   if (isEventSectionLoading || isHolidaySectionLoading)
