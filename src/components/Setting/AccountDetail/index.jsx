@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 
 import { connect } from "react-redux";
 
-import CheckedIcon from "../../../assets/icons/CheckedIcon";
 import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
 import CalendarIcon from "../../../assets/icons/CalendarIcon";
 import PrevChevron from "../../../assets/icons/PrevChevron";
@@ -82,9 +81,9 @@ const AccountDetail = ({
         <button
           type="button"
           onClick={onBack}
-          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-500 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-500  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
         >
-          <PrevChevron className="w-2.5 h-2.5" />
+          <PrevChevron className="w-3 h-3" />
         </button>
         <h2 className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
           {t("account")}
@@ -92,9 +91,9 @@ const AccountDetail = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-500 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className="p-[3px] cursor-pointer text-gray-400 dark:text-slate-500  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
         >
-          <CloseSolidIcon className="w-3.5 h-3.5" />
+          <CloseSolidIcon className="w-5 h-5" />
         </button>
       </div>
 
@@ -142,9 +141,7 @@ const AccountDetail = ({
               {t("syncStatus")}
             </p>
             <p className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-slate-400">
-              <span className="inline-flex items-center justify-center w-3 h-3 rounded-full bg-green-500 text-white shrink-0">
-                <CheckedIcon className="w-1.5 h-1.5" />
-              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
               {t("lastSynced")} {formatRelativeTime(lastSyncedAt, t)}
             </p>
           </div>
@@ -170,7 +167,9 @@ const AccountDetail = ({
           disabled={isSyncing}
           className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-blue-500 py-2 rounded-md duration-300 hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <RefreshIcon className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+          <RefreshIcon
+            className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`}
+          />
           {isSyncing ? t("syncing") : t("syncNow")}
         </button>
 
