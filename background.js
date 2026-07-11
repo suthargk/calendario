@@ -37,7 +37,7 @@ const OUTLOOK_SCOPES =
   "openid profile email offline_access User.Read Calendars.ReadWrite";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
-const BADGE_BG_COLOR = "#f97316"; // Tailwind orange-500
+const BADGE_BG_COLOR = "#524cfc"; // matches the Calendario icon's blue-violet face
 const BADGE_TEXT_COLOR = "#ffffff";
 
 const getStorageValue = (key, fallback) =>
