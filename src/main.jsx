@@ -1,4 +1,5 @@
 import "./devChromeStub.js";
+import "./fonts.css";
 import "./index.css";
 
 import React from "react";

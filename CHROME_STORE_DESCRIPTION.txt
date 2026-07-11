@@ -1,0 +1,60 @@
+Calendario — Google & Outlook Calendar in one click
+
+Stop switching tabs to check your schedule. Calendario puts your Google Calendar and Outlook/Microsoft 365 calendar together in a single, fast popup right in your browser toolbar — see what's next, join a call, or respond to an invite without ever opening either calendar app.
+
+━━━━━━━━━━━━━━━━━━━━
+📅 CONNECT GOOGLE AND OUTLOOK — TOGETHER
+━━━━━━━━━━━━━━━━━━━━
+• Sign in to Google Calendar and Outlook/Microsoft Graph independently — use one or both at the same time.
+• Events from every connected account appear merged into a single, chronologically sorted agenda.
+• Turn individual secondary calendars on or off per account (e.g. a shared "Family" or "Team" calendar) — not just your primary calendar.
+• Manual "Sync Now" per account whenever you want a fresh pull, plus automatic background refresh so new invites and edits show up on their own.
+
+━━━━━━━━━━━━━━━━━━━━
+🗓️ YOUR DAY, AT A GLANCE
+━━━━━━━━━━━━━━━━━━━━
+• A clean, day-by-day agenda list of event cards showing time, title, and attendees.
+• A compact month calendar for jumping straight to any date, plus an expandable full-month view.
+• Built-in search to find any event by name.
+• Live status on every card — "Starts in 15m", "NOW" while a meeting is running, and a progress bar showing how far into the meeting you are.
+
+━━━━━━━━━━━━━━━━━━━━
+🔍 RICH EVENT DETAILS
+━━━━━━━━━━━━━━━━━━━━
+Tap any event to see:
+• Full title, description, date, time, and duration.
+• Location, with a map-friendly display.
+• One-tap Join for video calls (Google Meet and Microsoft Teams links are detected automatically).
+• The full attendee list with each person's response status (accepted / declined / tentative / no reply).
+• Any file attachments on the event, downloadable directly.
+• Reminder settings for the event.
+
+━━━━━━━━━━━━━━━━━━━━
+✅ RESPOND WITHOUT LEAVING THE POPUP
+━━━━━━━━━━━━━━━━━━━━
+• Accept, decline, or mark yourself tentative on any invite with a single tap — synced straight back to Google or Outlook.
+• Copy an event's shareable link in one click.
+• Jump straight to the event in Google Calendar's or Outlook's own web app if you need to edit it.
+• Delete an event outright — choose to remove just one occurrence or an entire recurring series.
+
+━━━━━━━━━━━━━━━━━━━━
+🔔 KNOW WHAT'S NEXT WITHOUT OPENING THE POPUP
+━━━━━━━━━━━━━━━━━━━━
+• The toolbar icon itself shows the start time of your next event today, or "NOW" the instant a meeting begins — glance at your browser bar, not your calendar.
+• Updates automatically as your day progresses and respects whichever time format (12-hour or 24-hour) you've chosen in settings.
+
+━━━━━━━━━━━━━━━━━━━━
+🎨 MAKE IT YOURS
+━━━━━━━━━━━━━━━━━━━━
+• Light and dark mode, with six accent color themes (blue, red, orange, green, purple, pink).
+• Choose 12-hour or 24-hour time display, with an optional live clock in the header.
+• Show national holidays right alongside your events.
+• Available in 15 languages: English, Hindi, Spanish, French, German, Portuguese, Italian, Turkish, Tamil, Telugu, Bengali, Japanese, Korean, Simplified Chinese, and Arabic.
+
+━━━━━━━━━━━━━━━━━━━━
+🔒 BUILT WITH YOUR PRIVACY IN MIND
+━━━━━━━━━━━━━━━━━━━━
+• Calendario talks directly to Google's and Microsoft's own calendar APIs — there is no third-party server sitting in between reading your data.
+• Sign in or out of either provider independently, any time, from Settings.
+
+Whether you're juggling a personal Gmail calendar, a work Outlook calendar, or both, Calendario keeps you on schedule without the tab-switching.
