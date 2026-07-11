@@ -20,17 +20,17 @@ manifest.action.default_popup = "index.html";
 if (manifest.icons) {
   // Icons will be copied, so paths stay relative
   manifest.icons = {
-    16: "assets/extension_icons/calendar.png",
-    48: "assets/extension_icons/calendar.png",
-    128: "assets/extension_icons/calendar.png",
+    16: "assets/extension_icons/calendario.png",
+    48: "assets/extension_icons/calendario.png",
+    128: "assets/extension_icons/calendario.png",
   };
 }
 
 if (manifest.action.default_icon) {
   manifest.action.default_icon = {
-    16: "assets/extension_icons/calendar.png",
-    48: "assets/extension_icons/calendar.png",
-    128: "assets/extension_icons/calendar.png",
+    16: "assets/extension_icons/calendario.png",
+    48: "assets/extension_icons/calendario.png",
+    128: "assets/extension_icons/calendario.png",
   };
 }
 
@@ -58,7 +58,7 @@ if (!fs.existsSync(distIconsDir)) {
 }
 
 // Copy icon files
-const iconFiles = ["calendar.png", "calendar_48.png", "calendar_128.png"];
+const iconFiles = ["calendario.png", "calendar_48.png", "calendar_128.png"];
 iconFiles.forEach((file) => {
   const srcFile = path.join(srcIconsDir, file);
   const distFile = path.join(distIconsDir, file);
@@ -67,11 +67,11 @@ iconFiles.forEach((file) => {
     fs.copyFileSync(srcFile, distFile);
     console.log(`Copied ${file} to dist`);
   } else {
-    // If specific file doesn't exist, try to copy calendar.png to all sizes
-    const fallbackFile = path.join(srcIconsDir, "calendar.png");
+    // If specific file doesn't exist, try to copy calendario.png to all sizes
+    const fallbackFile = path.join(srcIconsDir, "calendario.png");
     if (fs.existsSync(fallbackFile)) {
       fs.copyFileSync(fallbackFile, distFile);
-      console.log(`Copied calendar.png as ${file} to dist`);
+      console.log(`Copied calendario.png as ${file} to dist`);
     }
   }
 });

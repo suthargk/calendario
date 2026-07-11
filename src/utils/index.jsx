@@ -199,10 +199,11 @@ export const getSelectedDateEvents = (
       }
     }
 
-    if (
-      new Date(event.start.dateTime).toLocaleDateString() ===
-      new Date(userSelected).toLocaleDateString()
-    )
+    const eventEndAt = new Date(event.end?.dateTime || event.start.dateTime);
+    const selectedDayStart = dayjs(userSelected).startOf("day").toDate();
+    const selectedDayEnd = dayjs(userSelected).endOf("day").toDate();
+
+    if (eventStartAt <= selectedDayEnd && eventEndAt >= selectedDayStart)
       return event;
   });
 

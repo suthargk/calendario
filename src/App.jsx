@@ -14,7 +14,10 @@ import {
   fetchHolidays,
   fetchUserProfile,
 } from "./store/services";
-import { fetchOutlookCalendarList, fetchOutlookUserProfile } from "./store/services/outlook";
+import {
+  fetchOutlookCalendarList,
+  fetchOutlookUserProfile,
+} from "./store/services/outlook";
 import { checkAuthStatus } from "./store/services/googleAuth";
 import { checkAuthStatus as checkOutlookAuthStatus } from "./store/services/outlookAuth";
 
@@ -117,7 +120,7 @@ function App({ isUserSignedIn, dispatch }) {
   }, []);
 
   return (
-    <div className="app bg-white relative rounded-2xl shadow overflow-hidden h-[600px] p-[13px] w-[350px] dark:bg-slate-900 dark:text-slate-50 flex flex-col">
+    <div className="app bg-white relative shadow overflow-hidden h-[600px] p-[13px] w-[350px] dark:bg-slate-900 dark:text-slate-50 flex flex-col">
       <CalendarNetworkPopup />
 
       <div className="flex-1 min-h-0 flex flex-col">

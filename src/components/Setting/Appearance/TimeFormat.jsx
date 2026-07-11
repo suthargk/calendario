@@ -85,7 +85,7 @@ const TimeFormat = () => {
 
   return (
     <div
-      className={`space-y-3 pt-2 rounded-md outline-dashed ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} py-1.5 px-1.5 -mx-[4px] ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`}
+      className={`space-y-3 pt-2 rounded-md outline-dashed outline-1 ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} py-1.5 px-1.5 -mx-[4px] ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`}
     >
       <div className="flex justify-between items-start gap-3">
         <div>

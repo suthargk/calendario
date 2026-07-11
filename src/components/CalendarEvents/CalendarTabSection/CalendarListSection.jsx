@@ -124,7 +124,10 @@ const CalendarListSection = ({
 
       if (!eventId || !listElement || !eventElement) return;
 
-      const scrollTop = eventElement.offsetTop - listElement.offsetTop;
+      const listRect = listElement.getBoundingClientRect();
+      const eventRect = eventElement.getBoundingClientRect();
+      const scrollTop =
+        listElement.scrollTop + (eventRect.top - listRect.top);
 
       listElement.scrollTo({
         top: Math.max(scrollTop, 0),

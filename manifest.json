@@ -1,18 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Calendario",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Calendario description",
   "icons": {
-    "16": "assets/extension_icons/calendar.png",
-    "48": "assets/extension_icons/calendar.png",
-    "128": "assets/extension_icons/calendar.png"
+    "16": "assets/extension_icons/calendario.png",
+    "48": "assets/extension_icons/calendario.png",
+    "128": "assets/extension_icons/calendario.png"
   },
   "action": {
     "default_icon": {
-      "16": "assets/extension_icons/calendar.png",
-      "48": "assets/extension_icons/calendar.png",
-      "128": "assets/extension_icons/calendar.png"
+      "16": "assets/extension_icons/calendario.png",
+      "48": "assets/extension_icons/calendario.png",
+      "128": "assets/extension_icons/calendario.png"
     },
     "default_title": "Calendario",
     "default_popup": "./dist/index.html"
