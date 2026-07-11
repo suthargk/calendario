@@ -102,6 +102,9 @@ const normalizeOutlookAttachment = (attachment) => {
     fileId: attachment.id,
     title: attachment.name,
     contentType: attachment.contentType,
+    // Graph reports attachment size directly; Google's Calendar API has no
+    // equivalent field on its attachment resource at all.
+    size: typeof attachment.size === "number" ? attachment.size : null,
     // Reference attachments (e.g. a shared OneDrive link) have a normal
     // browsable URL; file attachments only ever come back as inline base64
     // (contentBytes), which callers must turn into a downloadable blob.

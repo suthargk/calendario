@@ -28,6 +28,7 @@ const OUTLOOK_ACCESS_TOKEN_KEY = "outlook_access_token";
 const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
 const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";
 const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
+const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
 const OUTLOOK_AUTHORIZE_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const OUTLOOK_TOKEN_ENDPOINT =
@@ -411,10 +412,16 @@ const fetchTodayOutlookEventsWithAuth = async () => {
   }
 };
 
-const formatStartTime = (date) => {
-  const hours = date.getHours().toString().padStart(2, "0");
+const formatStartTime = (date, timeFormat) => {
   const minutes = date.getMinutes().toString().padStart(2, "0");
-  return `${hours}:${minutes}`;
+
+  if (timeFormat === "24") {
+    const hours = date.getHours().toString().padStart(2, "0");
+    return `${hours}:${minutes}`;
+  }
+
+  const hours12 = date.getHours() % 12 || 12;
+  return `${hours12}:${minutes}`;
 };
 
 const isSameLocalDay = (a, b) =>
@@ -427,7 +434,7 @@ const isSameLocalDay = (a, b) =>
 // relying solely on the 1-minute poll. Events are scoped to "today" so this
 // behaves the same whether it's fed today-only events from our own poll or
 // a whole month's worth forwarded by the popup.
-const getBadgeState = (events, now = new Date()) => {
+const getBadgeState = (events, now = new Date(), timeFormat = "12") => {
   const timedEvents = events
     .filter(
       (event) =>
@@ -448,7 +455,7 @@ const getBadgeState = (events, now = new Date()) => {
   const upcoming = timedEvents.find((event) => event.start > now);
   if (upcoming) {
     return {
-      text: formatStartTime(upcoming.start),
+      text: formatStartTime(upcoming.start, timeFormat),
       nextTransitionAt: upcoming.start.getTime(),
     };
   }
@@ -475,8 +482,9 @@ const scheduleTransitionAlarm = (nextTransitionAt) => {
   chrome.alarms.create(TRANSITION_ALARM_NAME, { when: nextTransitionAt + 500 });
 };
 
-const applyEventsToBadge = (events) => {
-  const { text, nextTransitionAt } = getBadgeState(events);
+const applyEventsToBadge = async (events) => {
+  const timeFormat = await getStorageValue(TIME_FORMAT_KEY, "12");
+  const { text, nextTransitionAt } = getBadgeState(events, new Date(), timeFormat);
   setBadge(text);
   scheduleTransitionAlarm(nextTransitionAt);
 };
@@ -494,7 +502,7 @@ const refreshBadge = async () => {
     const events = [...(googleEvents || []), ...(outlookEvents || [])];
 
     if (googleEvents || outlookEvents) {
-      applyEventsToBadge(events);
+      await applyEventsToBadge(events);
     } else {
       setBadge("");
       chrome.alarms.clear(TRANSITION_ALARM_NAME);
@@ -519,12 +527,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
-// Sign-in/sign-out from the popup writes/clears this key, so react immediately
-// instead of waiting for the next alarm tick.
+// Sign-in/sign-out and time-format changes from the popup write these keys,
+// so react immediately instead of waiting for the next alarm tick.
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (
     areaName === "local" &&
-    (ACCESS_TOKEN_KEY in changes || OUTLOOK_ACCESS_TOKEN_KEY in changes)
+    (ACCESS_TOKEN_KEY in changes ||
+      OUTLOOK_ACCESS_TOKEN_KEY in changes ||
+      TIME_FORMAT_KEY in changes)
   ) {
     refreshBadge();
   }

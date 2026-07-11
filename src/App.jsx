@@ -8,8 +8,13 @@ import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
 import { useTranslation } from "./i18n";
 import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "./store/actions";
-import { fetchEvents, fetchHolidays, fetchUserProfile } from "./store/services";
-import { fetchOutlookUserProfile } from "./store/services/outlook";
+import {
+  fetchCalendarList,
+  fetchEvents,
+  fetchHolidays,
+  fetchUserProfile,
+} from "./store/services";
+import { fetchOutlookCalendarList, fetchOutlookUserProfile } from "./store/services/outlook";
 import { checkAuthStatus } from "./store/services/googleAuth";
 import { checkAuthStatus as checkOutlookAuthStatus } from "./store/services/outlookAuth";
 
@@ -42,6 +47,15 @@ function App({ isUserSignedIn, dispatch }) {
         isAnySignedIn = true;
         fetchHolidays({ setIsHolidaySectionLoading });
         fetchUserProfile(accessToken);
+        try {
+          // Must resolve before fetchEvents below: it reconciles the
+          // persisted enabled-calendar-ids with Redux, which starts every
+          // reload empty. Without this, fetchEvents falls back to "primary"
+          // only, even though a secondary calendar is enabled in storage.
+          await fetchCalendarList();
+        } catch (error) {
+          console.error("Error fetching Google calendar list:", error);
+        }
       } else {
         // Holidays are Google-only — if Google isn't connected, nothing will
         // ever call fetchHolidays to clear this flag, which would otherwise
@@ -75,6 +89,13 @@ function App({ isUserSignedIn, dispatch }) {
         // marks an attendee as "self" by comparing emails against this
         // profile, since Graph (unlike Google) doesn't flag it server-side.
         await fetchOutlookUserProfile(accessToken);
+        try {
+          // Same reconciliation as the Google branch above, for the
+          // Outlook enabled-calendar-ids slice.
+          await fetchOutlookCalendarList();
+        } catch (error) {
+          console.error("Error fetching Outlook calendar list:", error);
+        }
       }
     } catch (error) {
       console.error("Error checking Outlook auth status:", error);

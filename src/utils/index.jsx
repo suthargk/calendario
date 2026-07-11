@@ -281,18 +281,14 @@ export const getISOReplaceMilliSeconds = (date) => {
   return date.toISOString().replace(".000", "").replace(/[-:]/g, "");
 };
 
-export const getSplitByTime = (date) => {
-  return date.start.dateTime.split("T")[1].split("+")[0];
-};
-
 export const getEventSortByTime = (eventList, isSortByAsc) => {
   return eventList.sort((a, b) => {
-    return getSplitByTime(isSortByAsc ? a : b).localeCompare(
-      getSplitByTime(isSortByAsc ? b : a),
-      undefined,
-      {
-        numeric: true,
-      }
-    );
+    // Compare actual chronological instants (dayjs resolves each event's own
+    // UTC offset), not raw time-of-day strings — Google keeps a local offset
+    // (+HH:MM) while Outlook events are normalized to UTC (Z), so string
+    // comparison mixes incomparable bases once multiple calendars/providers
+    // are combined.
+    const diff = dayjs(a.start.dateTime).valueOf() - dayjs(b.start.dateTime).valueOf();
+    return isSortByAsc ? diff : -diff;
   });
 };

@@ -6,6 +6,9 @@ import Participants from "./Participants";
 import JoinByPhone from "./JoinByPhone";
 import Location from "./Location";
 import Attachments from "./Attachments";
+import EventStatusBanner from "./EventStatusBanner";
+import QuickActions from "./QuickActions";
+import CalendarTimezoneFooter from "./CalendarTimezoneFooter";
 import PageHeader from "./EventDetailOverlayHeader";
 import { useTranslation } from "../../../i18n";
 import VideoCameraOutlineIcon from "../../../assets/icons/VideoCameraOutlineIcon";
@@ -26,7 +29,7 @@ const EventDetailOverlay = ({
   setIsEventDetailOverlayOpen,
   attachments,
   meetingStatus,
-  totalAttendeesResponse,
+  onDeleteEvent,
 }) => {
   const { t } = useTranslation();
   const joinByPhone = conferenceData?.entryPoints?.find(
@@ -60,46 +63,70 @@ const EventDetailOverlay = ({
 
   return (
     <div className="h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
-      <PageHeader setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen} />
-      <div className="p-4 space-y-4 overflow-auto h-full dark:bg-slate-800">
+      <PageHeader
+        setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen}
+        onDeleteEvent={onDeleteEvent}
+      />
+
+      <div className="p-4 space-y-4 overflow-auto flex-1 min-h-0 dark:bg-slate-800">
         <EventDetailOverlayTitle
           summary={summary}
           organizer={organizer}
           meetingStatus={meetingStatus}
+          calendarId={event.calendarId}
+          provider={event.provider || "google"}
         />
+
+        <EventStatusBanner
+          start={event.start}
+          end={event.end}
+          hangoutLink={hangoutLink}
+          meetingStatus={meetingStatus}
+          startTimeFormat={startTimeFormat}
+        />
+
         <EventDetailOverlayTimeDuration
+          start={event.start}
+          end={event.end}
           startTimeFormat={startTimeFormat}
           endTimeFormat={endTimeFormat}
+          meetingStatus={meetingStatus}
         />
+
+        <QuickActions
+          htmlLink={event.htmlLink}
+          provider={event.provider || "google"}
+          reminders={reminders}
+        />
+
         {description && <EventDescription description={description} />}
-        {attendees?.length ? (
-          <Participants
-            attendees={attendees}
-            totalAttendeesResponse={totalAttendeesResponse}
-          />
-        ) : null}
-        {/* <RepeatOn /> */}
-        {/* <div>
-          <h2 className="font-medium text-xs">Reminder</h2>
-          <Reminder reminders={reminders} />
-        </div> */}
+        {attendees?.length ? <Participants attendees={attendees} /> : null}
         {resolvedAttachments?.length ? (
           <Attachments attachments={resolvedAttachments} />
         ) : null}
         {joinByPhone && <JoinByPhone joinByPhone={joinByPhone} />}
         {location && <Location location={location} />}
-        {hangoutLink ? (
+
+        <CalendarTimezoneFooter
+          calendarId={event.calendarId}
+          provider={event.provider || "google"}
+        />
+      </div>
+
+      {hangoutLink ? (
+        <div className="p-3 border-t border-gray-200 dark:border-slate-700 dark:bg-slate-800">
           <a
-            className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black dark:bg-slate-600 dark:text-white dark:hover:bg-slate-500"
+            className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-2 font-normal justify-center bg-black dark:bg-slate-600 dark:hover:bg-slate-500"
             href={hangoutLink}
             onClick={(e) => e.stopPropagation()}
             target="_blank"
+            rel="noreferrer"
           >
             <VideoCameraOutlineIcon width={16} height={16} />
             {t("joinMeeting")}
           </a>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 };

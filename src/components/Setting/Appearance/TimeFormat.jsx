@@ -9,6 +9,7 @@ import {
   textColor,
 } from "../../../color";
 import { useTranslation } from "../../../i18n";
+import { setStorageValue } from "../../../store/services/storage";
 import {
   getStoredTimeFormat,
   TIME_FORMAT_CHANGE_EVENT,
@@ -71,6 +72,10 @@ const TimeFormat = () => {
     const nextValue = option?.value === "24" ? "24" : "12";
     setFormat(nextValue);
     localStorage.setItem(TIME_FORMAT_STORAGE_KEY, nextValue);
+    // The popup reads the preference from localStorage (synchronous), but the
+    // background service worker has no DOM/localStorage access — it reads
+    // this same key from chrome.storage.local to format the toolbar badge.
+    setStorageValue(TIME_FORMAT_STORAGE_KEY, nextValue);
     window.dispatchEvent(
       new CustomEvent(TIME_FORMAT_CHANGE_EVENT, { detail: nextValue }),
     );

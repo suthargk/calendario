@@ -1,4 +1,5 @@
 import React from "react";
+import FileIcon from "../../../assets/icons/FileIcon";
 import { useTranslation } from "../../../i18n";
 
 const EventDescription = ({ description }) => {
@@ -7,7 +8,10 @@ const EventDescription = ({ description }) => {
 
   return (
     <div className="">
-      <h2 className="font-medium text-xs">{t("description")}</h2>
+      <h2 className="font-medium text-xs flex items-center gap-1.5">
+        <FileIcon width={13} height={13} className="text-gray-500 dark:text-slate-400" />
+        {t("description")}
+      </h2>
       <div
         className={`mt-2 bg-gray-50 rounded-lg dark:bg-slate-700 dark:border dark:border-slate-600  ${
           description.length > 100 ? "overflow-auto max-h-[150px]" : ""

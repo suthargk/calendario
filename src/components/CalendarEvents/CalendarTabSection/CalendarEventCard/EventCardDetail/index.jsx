@@ -422,7 +422,10 @@ const EventCardDetail = ({
                 attachments={attachments}
                 setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen}
                 meetingStatus={meetingStatus}
-                totalAttendeesResponse={totalAttendeesResponse}
+                onDeleteEvent={() => {
+                  setIsEventDetailOverlayOpen(false);
+                  setIsAlertOverlayOpen(true);
+                }}
               />
             </motion.div>
           )}
