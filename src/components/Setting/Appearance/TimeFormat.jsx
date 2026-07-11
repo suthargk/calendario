@@ -2,7 +2,12 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 
 import { AccentColorContext } from "../../../App";
 import TimeClockOutlinedIcon from "../../../assets/icons/TimeClockOutlinedIcon";
-import { borderColor, outlineColor, subtleBgColor, textColor } from "../../../color";
+import {
+  borderColor,
+  outlineColor,
+  subtleBgColor,
+  textColor,
+} from "../../../color";
 import { useTranslation } from "../../../i18n";
 import DropDown from "../../common/DropDown";
 import {

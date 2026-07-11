@@ -28,3 +28,4 @@ export const setStorageValue = (key, value) =>
   });
 
 export const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
+export const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";

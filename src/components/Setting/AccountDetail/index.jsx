@@ -9,12 +9,31 @@ import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import ShieldIcon from "../../../assets/icons/ShieldIcon";
 import CloseSolidIcon from "../../../assets/icons/CloseSolidIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
+import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../../i18n";
-import { SET_USER_AUTH } from "../../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
 import { signOut } from "../../../store/services/googleAuth";
+import { signOut as signOutOutlook } from "../../../store/services/outlookAuth";
 import { formatRelativeTime, getInitials } from "../accountUtils";
 import ConnectedCalendars from "./ConnectedCalendars";
+
+const PROVIDER_CONFIG = {
+  google: {
+    Icon: GoogleIcon,
+    connectedLabelKey: "connectedWithGoogle",
+    disconnectLabelKey: "disconnectGoogleAccount",
+    authAction: SET_USER_AUTH,
+    signOut,
+  },
+  outlook: {
+    Icon: OutlookIcon,
+    connectedLabelKey: "connectedWithOutlook",
+    disconnectLabelKey: "disconnectOutlookAccount",
+    authAction: SET_OUTLOOK_USER_AUTH,
+    signOut: signOutOutlook,
+  },
+};
 
 const SectionIcon = ({ children, className }) => (
   <div
@@ -25,6 +44,7 @@ const SectionIcon = ({ children, className }) => (
 );
 
 const AccountDetail = ({
+  provider,
   profile,
   lastSyncedAt,
   dispatch,
@@ -36,6 +56,8 @@ const AccountDetail = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [, setTick] = useState(0);
+
+  const config = PROVIDER_CONFIG[provider];
 
   useEffect(() => {
     const interval = setInterval(() => setTick((tick) => tick + 1), 30000);
@@ -60,11 +82,12 @@ const AccountDetail = ({
     setIsDisconnecting(true);
     setIsAppLoading(true);
     try {
-      await signOut();
+      await config.signOut();
       dispatch({
-        type: SET_USER_AUTH,
+        type: config.authAction,
         payload: { isSignedIn: false, access_token: null },
       });
+      onBack();
     } catch (error) {
       console.error("Error signing out:", error);
     } finally {
@@ -74,6 +97,8 @@ const AccountDetail = ({
   };
 
   if (!profile) return null;
+
+  const { Icon } = config;
 
   return (
     <div className="w-full h-full flex flex-col">
@@ -113,7 +138,7 @@ const AccountDetail = ({
               </div>
             )}
             <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-slate-900 rounded-full p-[2px] shadow">
-              <GoogleIcon width={14} height={14} />
+              <Icon width={14} height={14} />
             </div>
           </div>
           <div className="flex flex-col text-xs min-w-0">
@@ -125,7 +150,7 @@ const AccountDetail = ({
             </span>
             <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
               <CheckedRoundedIcon className="w-2.5 h-2.5" />
-              {t("connectedWithGoogle")}
+              {t(config.connectedLabelKey)}
             </span>
           </div>
         </div>
@@ -157,7 +182,7 @@ const AccountDetail = ({
             </p>
           </div>
           <div className="pl-[42px]">
-            <ConnectedCalendars />
+            <ConnectedCalendars provider={provider} />
           </div>
         </div>
 
@@ -179,8 +204,8 @@ const AccountDetail = ({
           disabled={isDisconnecting}
           className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 py-2 rounded-md duration-300 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10"
         >
-          <GoogleIcon width={14} height={14} />
-          {isDisconnecting ? t("disconnecting") : t("disconnectGoogleAccount")}
+          <Icon width={14} height={14} />
+          {isDisconnecting ? t("disconnecting") : t(config.disconnectLabelKey)}
         </button>
 
         <p className="flex items-start gap-1.5 text-[10px] text-gray-400 dark:text-slate-500 px-1">
@@ -192,10 +217,11 @@ const AccountDetail = ({
   );
 };
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state, ownProps) => {
+  const slice = ownProps.provider === "outlook" ? state.outlookUser : state.user;
   return {
-    profile: state.user.profile,
-    lastSyncedAt: state.user.lastSyncedAt,
+    profile: slice.profile,
+    lastSyncedAt: slice.lastSyncedAt,
   };
 };
 

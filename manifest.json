@@ -23,7 +23,9 @@
   "permissions": ["identity", "storage", "alarms"],
   "host_permissions": [
     "https://accounts.google.com/*",
-    "https://www.googleapis.com/*"
+    "https://www.googleapis.com/*",
+    "https://login.microsoftonline.com/*",
+    "https://graph.microsoft.com/*"
   ],
   "oauth2": {
     "client_id": "221343553901-2mlufv5440ov1voj8g5uohbuclsved3e.apps.googleusercontent.com",
@@ -32,5 +34,8 @@
       "https://www.googleapis.com/auth/userinfo.email",
       "https://www.googleapis.com/auth/userinfo.profile"
     ]
+  },
+  "outlook": {
+    "client_id": "f86c1b60-3040-4d58-91c9-0a291d14147f"
   }
 }

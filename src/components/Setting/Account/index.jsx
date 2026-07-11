@@ -6,11 +6,22 @@ import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
 import NextChevron from "../../../assets/icons/NextChevron";
 import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
+import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../../i18n";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
 import { formatRelativeTime, getInitials } from "../accountUtils";
 
-const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
+const PROVIDER_ICONS = {
+  google: GoogleIcon,
+  outlook: OutlookIcon,
+};
+
+const PROVIDER_LABEL_KEYS = {
+  google: "connectedWithGoogle",
+  outlook: "connectedWithOutlook",
+};
+
+const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
   const { t } = useTranslation();
   const [isSyncing, setIsSyncing] = useState(false);
   const [, setTick] = useState(0);
@@ -34,17 +45,13 @@ const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
     }
   };
 
-  if (!profile) return null;
+  const ProviderIcon = PROVIDER_ICONS[provider];
 
   return (
-    <div key={tabActive} className="space-y-3">
-      <div>
-        <h2 className="text-sm dark:text-slate-50">{t("account")}</h2>
-      </div>
-
+    <div className="space-y-2">
       <button
         type="button"
-        onClick={onOpenDetail}
+        onClick={() => onOpenDetail(provider)}
         className="w-full border border-gray-200 p-2 rounded-md flex items-center justify-between duration-300 hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800"
       >
         <div className="flex items-center space-x-2.5 min-w-0">
@@ -62,7 +69,7 @@ const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
               </div>
             )}
             <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-slate-900 rounded-full p-[2px] shadow">
-              <GoogleIcon width={12} height={12} />
+              <ProviderIcon width={12} height={12} />
             </div>
           </div>
           <div className="flex flex-col text-xs min-w-0 text-left">
@@ -74,11 +81,11 @@ const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
             </span>
             <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
               <CheckedRoundedIcon className="w-2.5 h-2.5" />
-              {t("connectedWithGoogle")}
+              {t(PROVIDER_LABEL_KEYS[provider])}
             </span>
           </div>
         </div>
-        <NextChevron className="w-2.5 h-2.5 text-gray-300 shrink-0 dark:text-slate-600" />
+        <NextChevron className="w-2.5 h-2.5 text-gray-300 shrink-0 dark:text-slate-600 mr-2" />
       </button>
 
       <div className="border border-gray-200 p-2 rounded-md flex items-center justify-between dark:border-slate-700">
@@ -105,10 +112,56 @@ const Account = ({ profile, lastSyncedAt, tabActive, onOpenDetail }) => {
   );
 };
 
+const Account = ({
+  tabActive,
+  onOpenDetail,
+  googleProfile,
+  googleLastSyncedAt,
+  outlookProfile,
+  outlookLastSyncedAt,
+}) => {
+  const { t } = useTranslation();
+
+  const accounts = [
+    googleProfile && {
+      provider: "google",
+      profile: googleProfile,
+      lastSyncedAt: googleLastSyncedAt,
+    },
+    outlookProfile && {
+      provider: "outlook",
+      profile: outlookProfile,
+      lastSyncedAt: outlookLastSyncedAt,
+    },
+  ].filter(Boolean);
+
+  if (!accounts.length) return null;
+
+  return (
+    <div key={tabActive} className="space-y-3">
+      <div>
+        <h2 className="text-sm dark:text-slate-50">{t("account")}</h2>
+      </div>
+
+      {accounts.map((account) => (
+        <AccountRow
+          key={account.provider}
+          provider={account.provider}
+          profile={account.profile}
+          lastSyncedAt={account.lastSyncedAt}
+          onOpenDetail={onOpenDetail}
+        />
+      ))}
+    </div>
+  );
+};
+
 const mapStateToProps = (state) => {
   return {
-    profile: state.user.profile,
-    lastSyncedAt: state.user.lastSyncedAt,
+    googleProfile: state.user.profile,
+    googleLastSyncedAt: state.user.lastSyncedAt,
+    outlookProfile: state.outlookUser.profile,
+    outlookLastSyncedAt: state.outlookUser.lastSyncedAt,
   };
 };
 

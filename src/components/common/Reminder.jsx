@@ -5,6 +5,8 @@ import EventCardDetailItem from "../CalendarEvents/CalendarTabSection/CalendarEv
 const Reminder = ({ reminders, icon }) => {
   const { t } = useTranslation();
 
+  if (!reminders) return null;
+
   return (
     <div>
       {(reminders.useDefault === false && reminders.overrides) ||

@@ -7,9 +7,11 @@ import Login from "./components/Auth/Login";
 import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
 import { useTranslation } from "./i18n";
-import { SET_USER_AUTH } from "./store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "./store/actions";
 import { fetchEvents, fetchHolidays, fetchUserProfile } from "./store/services";
+import { fetchOutlookUserProfile } from "./store/services/outlook";
 import { checkAuthStatus } from "./store/services/googleAuth";
+import { checkAuthStatus as checkOutlookAuthStatus } from "./store/services/outlookAuth";
 
 export const AccentColorContext = createContext({});
 
@@ -23,6 +25,8 @@ function App({ isUserSignedIn, dispatch }) {
   );
 
   const getAuth = async () => {
+    let isAnySignedIn = false;
+
     try {
       const { isSignedIn, accessToken } = await checkAuthStatus();
 
@@ -35,22 +39,56 @@ function App({ isUserSignedIn, dispatch }) {
       });
 
       if (isSignedIn && accessToken) {
-        fetchEvents({ setIsEventSectionLoading });
+        isAnySignedIn = true;
         fetchHolidays({ setIsHolidaySectionLoading });
         fetchUserProfile(accessToken);
+      } else {
+        // Holidays are Google-only — if Google isn't connected, nothing will
+        // ever call fetchHolidays to clear this flag, which would otherwise
+        // leave the skeleton stuck forever (it renders while
+        // isEventSectionLoading OR isHolidaySectionLoading is true).
+        setIsHolidaySectionLoading(false);
       }
     } catch (error) {
-      console.error("Error checking auth status:", error);
+      console.error("Error checking Google auth status:", error);
       dispatch({
         type: SET_USER_AUTH,
+        payload: { isSignedIn: false, access_token: null },
+      });
+      setIsHolidaySectionLoading(false);
+    }
+
+    try {
+      const { isSignedIn, accessToken } = await checkOutlookAuthStatus();
+
+      dispatch({
+        type: SET_OUTLOOK_USER_AUTH,
         payload: {
-          isSignedIn: false,
-          access_token: null,
+          isSignedIn,
+          access_token: accessToken,
         },
       });
-    } finally {
-      setIsAppLoading(false);
+
+      if (isSignedIn && accessToken) {
+        isAnySignedIn = true;
+        // Must resolve before fetchEvents below: normalizing Outlook events
+        // marks an attendee as "self" by comparing emails against this
+        // profile, since Graph (unlike Google) doesn't flag it server-side.
+        await fetchOutlookUserProfile(accessToken);
+      }
+    } catch (error) {
+      console.error("Error checking Outlook auth status:", error);
+      dispatch({
+        type: SET_OUTLOOK_USER_AUTH,
+        payload: { isSignedIn: false, access_token: null },
+      });
     }
+
+    if (isAnySignedIn) {
+      fetchEvents({ setIsEventSectionLoading });
+    }
+
+    setIsAppLoading(false);
   };
 
   useEffect(() => {
@@ -91,7 +129,7 @@ function App({ isUserSignedIn, dispatch }) {
 
 const mapStateToProps = (state) => {
   return {
-    isUserSignedIn: state.user.isSignedIn,
+    isUserSignedIn: state.user.isSignedIn || state.outlookUser.isSignedIn,
   };
 };
 

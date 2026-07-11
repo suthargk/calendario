@@ -9,16 +9,31 @@ import {
   fetchEvents,
   setCalendarEnabled,
 } from "../../../store/services";
+import {
+  fetchOutlookCalendarList,
+  setOutlookCalendarEnabled,
+} from "../../../store/services/outlook";
 
-const ConnectedCalendars = ({ list, enabledIds }) => {
+const PROVIDER_ACTIONS = {
+  google: { fetchCalendarList, setCalendarEnabled },
+  outlook: {
+    fetchCalendarList: fetchOutlookCalendarList,
+    setCalendarEnabled: setOutlookCalendarEnabled,
+  },
+};
+
+const ConnectedCalendars = ({ provider, list, enabledIds }) => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(!list.length);
   const [pendingId, setPendingId] = useState(null);
 
+  const actions = PROVIDER_ACTIONS[provider];
+
   useEffect(() => {
     let cancelled = false;
 
-    fetchCalendarList()
+    actions
+      .fetchCalendarList()
       .catch((error) => console.log("Unable to load calendars:", error))
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -28,12 +43,12 @@ const ConnectedCalendars = ({ list, enabledIds }) => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [provider]);
 
   const handleToggle = async (calendarId, nextEnabled) => {
     setPendingId(calendarId);
     try {
-      await setCalendarEnabled(calendarId, nextEnabled);
+      await actions.setCalendarEnabled(calendarId, nextEnabled);
       await fetchEvents({ setIsEventSectionLoading: () => {} });
     } catch (error) {
       console.log("Unable to update calendar sync:", error);
@@ -94,10 +109,12 @@ const ConnectedCalendars = ({ list, enabledIds }) => {
   );
 };
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state, ownProps) => {
+  const slice =
+    ownProps.provider === "outlook" ? state.outlookCalendars : state.calendars;
   return {
-    list: state.calendars.list,
-    enabledIds: state.calendars.enabledIds,
+    list: slice.list,
+    enabledIds: slice.enabledIds,
   };
 };
 

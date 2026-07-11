@@ -15,6 +15,11 @@ import store from '../reducers';
 import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
+import {
+  deleteOutlookEvent,
+  fetchOutlookEventsForRange,
+  respondToOutlookEvent,
+} from './outlook';
 import { ENABLED_CALENDAR_IDS_KEY, getStorageValue, setStorageValue } from './storage';
 
 dayjs.extend(utc);
@@ -51,13 +56,7 @@ export const getEnabledCalendarIds = () => {
   return enabledIds.length ? enabledIds : ["primary"];
 };
 
-export const fetchEvents = async ({
-  timeMin = dayjs().startOf("month").utc().format(),
-  timeMax = dayjs().endOf("month").utc().format(),
-  setIsEventSectionLoading,
-}) => {
-  setIsEventSectionLoading(true);
-
+const fetchGoogleEventItems = async ({ timeMin, timeMax }) => {
   const calendarIds = getEnabledCalendarIds();
 
   // Multiple calendars may 401 at once (e.g. an expired token); make sure we
@@ -93,12 +92,20 @@ export const fetchEvents = async ({
 
     try {
       const res = await request();
-      return (res.data.items || []).map((item) => ({ ...item, calendarId }));
+      return (res.data.items || []).map((item) => ({
+        ...item,
+        calendarId,
+        provider: "google",
+      }));
     } catch (error) {
       if (isUnauthorizedError(error)) {
         await refreshOnce();
         const res = await request();
-        return (res.data.items || []).map((item) => ({ ...item, calendarId }));
+        return (res.data.items || []).map((item) => ({
+          ...item,
+          calendarId,
+          provider: "google",
+        }));
       }
       throw error;
     }
@@ -106,22 +113,65 @@ export const fetchEvents = async ({
 
   try {
     const results = await Promise.all(calendarIds.map(fetchForCalendar));
-    const mergedItems = results.flat();
-
-    store.dispatch({
-      type: ADD_EVENTS,
-      payload: { items: mergedItems },
-    });
-    store.dispatch({ type: SET_LAST_SYNCED, payload: Date.now() });
-    notifyBackgroundOfEvents(mergedItems);
+    return results.flat();
   } catch (error) {
     if (isUnauthorizedError(error)) {
       console.log("Unable to refresh Google token, clearing authentication");
       await signOutAfterAuthFailure();
     }
     throw error;
+  }
+};
+
+export const fetchEvents = async ({
+  timeMin = dayjs().startOf("month").utc().format(),
+  timeMax = dayjs().endOf("month").utc().format(),
+  setIsEventSectionLoading,
+}) => {
+  setIsEventSectionLoading(true);
+
+  const isGoogleSignedIn = store.getState().user.isSignedIn;
+  const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+
+  // Fetch both providers independently — one failing shouldn't blank out
+  // events from the other.
+  const [googleResult, outlookResult] = await Promise.allSettled([
+    isGoogleSignedIn
+      ? fetchGoogleEventItems({ timeMin, timeMax })
+      : Promise.resolve([]),
+    isOutlookSignedIn
+      ? fetchOutlookEventsForRange({ timeMin, timeMax })
+      : Promise.resolve([]),
+  ]);
+
+  if (googleResult.status === "rejected") {
+    console.log("Unable to fetch Google events:", googleResult.reason);
+  }
+  if (outlookResult.status === "rejected") {
+    console.log("Unable to fetch Outlook events:", outlookResult.reason);
+  }
+
+  const mergedItems = [
+    ...(googleResult.status === "fulfilled" ? googleResult.value : []),
+    ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+  ];
+
+  try {
+    store.dispatch({
+      type: ADD_EVENTS,
+      payload: { items: mergedItems },
+    });
+    store.dispatch({ type: SET_LAST_SYNCED, payload: Date.now() });
+    notifyBackgroundOfEvents(mergedItems);
   } finally {
+    // Guarantee the loading flag clears even if something in the dispatch
+    // (e.g. a malformed event from either provider) throws — otherwise the
+    // UI is stuck on the skeleton forever with no indication why.
     setIsEventSectionLoading(false);
+  }
+
+  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+    throw googleResult.reason;
   }
 };
 
@@ -246,7 +296,12 @@ export const deleteEvent = ({
   calendarId = "primary",
   userSelectedDateFormat,
   deleteType,
+  provider = "google",
 }) => {
+  if (provider === "outlook") {
+    return deleteOutlookEvent({ setIsLoading, eventId });
+  }
+
   setIsLoading(true);
   return axios
     .delete(
@@ -287,7 +342,12 @@ export const respondToEvent = async ({
   attendees = [],
   responseStatus, // "accepted" | "declined" | "tentative" | "needsAction"
   sendUpdates = "all", // Google Calendar API: "all" | "externalOnly" | "none"
+  provider = "google",
 }) => {
+  if (provider === "outlook") {
+    return respondToOutlookEvent({ eventId, attendees, responseStatus });
+  }
+
   const request = () =>
     axios.patch(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,

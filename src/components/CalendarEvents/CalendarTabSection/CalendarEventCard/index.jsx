@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
+import GmailIcon from "../../../../assets/icons/GmailIcon";
+import OutlookIcon from "../../../../assets/icons/OutlookIcon";
 import VideoCameraIcon from "../../../../assets/icons/VideoCameraIcon";
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import {
@@ -58,6 +60,7 @@ const CalendarEventCard = ({
     conferenceData,
     attachments,
     status,
+    provider,
   } = event;
   const timeFormat = useTimeFormat();
 
@@ -133,6 +136,7 @@ const CalendarEventCard = ({
         calendarId: event.calendarId,
         attendees,
         responseStatus,
+        provider: event.provider || "google",
       });
       dispatch({
         type: UPDATE_EVENT,
@@ -180,6 +184,21 @@ const CalendarEventCard = ({
       <div className="flex justify-between items-start gap-1">
         <div className="space-y-0.5 overflow-hidden">
           <div className="flex items-center gap-1.5">
+            {provider === "outlook" ? (
+              <OutlookIcon
+                width={12}
+                height={12}
+                className="shrink-0"
+                title="Outlook"
+              />
+            ) : (
+              <GmailIcon
+                width={12}
+                height={9}
+                className="shrink-0"
+                title="Gmail"
+              />
+            )}
             <h2
               title={summary}
               className={`text-sm dark:text-slate-50 ${HeadingTextColor[color]} whitespace-nowrap overflow-hidden text-ellipsis min-w-0`}

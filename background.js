@@ -24,6 +24,16 @@
 
 const ACCESS_TOKEN_KEY = "google_access_token";
 const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
+const OUTLOOK_ACCESS_TOKEN_KEY = "outlook_access_token";
+const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
+const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";
+const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
+const OUTLOOK_AUTHORIZE_ENDPOINT =
+  "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const OUTLOOK_TOKEN_ENDPOINT =
+  "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+const OUTLOOK_SCOPES =
+  "openid profile email offline_access User.Read Calendars.ReadWrite";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
 const BADGE_BG_COLOR = "#f97316"; // Tailwind orange-500
@@ -146,6 +156,261 @@ const fetchTodayEventsWithAuth = async () => {
   }
 };
 
+// --- Outlook (Microsoft Graph) mirror of the Google helpers above. Written
+// by hand for the same reason as the rest of this file: no bundler/import
+// step, and chrome.identity.getAuthToken has no Outlook equivalent, so
+// refreshing goes straight to the Microsoft identity platform's token
+// endpoint instead.
+
+const getOutlookClientId = () => chrome.runtime.getManifest().outlook?.client_id;
+
+const setOutlookTokens = (accessToken, refreshToken, expiresInSeconds) =>
+  new Promise((resolve) => {
+    chrome.storage.local.set(
+      {
+        [OUTLOOK_ACCESS_TOKEN_KEY]: accessToken,
+        [OUTLOOK_REFRESH_TOKEN_KEY]: refreshToken,
+        [OUTLOOK_TOKEN_EXPIRES_AT_KEY]: accessToken
+          ? Date.now() + expiresInSeconds * 1000
+          : null,
+      },
+      () => resolve(),
+    );
+  });
+
+const refreshOutlookToken = async () => {
+  const refreshToken = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
+  const clientId = getOutlookClientId();
+
+  if (!refreshToken || !clientId) return null;
+
+  const response = await fetch(OUTLOOK_TOKEN_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      scope: OUTLOOK_SCOPES,
+    }).toString(),
+  });
+
+  if (!response.ok) return null;
+
+  const body = await response.json();
+  await setOutlookTokens(body.access_token, body.refresh_token || refreshToken, body.expires_in);
+  return body.access_token;
+};
+
+// Microsoft rotates the refresh token on every use. Both the popup and this
+// worker's own alarm-driven badge refresh need a valid Outlook token, and if
+// they each called refreshOutlookToken() independently, one of them could
+// end up using a refresh token the other had *just* rotated away — rejected
+// by Microsoft as invalid_grant, wiping the whole session. Funnelling every
+// refresh through this single in-flight promise means concurrent callers
+// share one request instead of racing.
+let outlookRefreshPromise = null;
+
+const refreshOutlookTokenDeduped = () => {
+  if (!outlookRefreshPromise) {
+    outlookRefreshPromise = refreshOutlookToken().finally(() => {
+      outlookRefreshPromise = null;
+    });
+  }
+  return outlookRefreshPromise;
+};
+
+// Single source of truth for "is the stored Outlook token still good, and if
+// not, refresh it." The popup asks for tokens via a message (see the
+// CALENDARIO_OUTLOOK_GET_TOKEN listener below) instead of talking to
+// Microsoft's token endpoint itself, so this is the only place refreshes
+// happen.
+const getValidOutlookAccessToken = async ({ forceRefresh = false } = {}) => {
+  const accessToken = await getStorageValue(OUTLOOK_ACCESS_TOKEN_KEY, null);
+  if (!accessToken) return null;
+
+  const expiresAt = await getStorageValue(OUTLOOK_TOKEN_EXPIRES_AT_KEY, null);
+  const isExpired = !expiresAt || Date.now() > Number(expiresAt) - 60000;
+
+  if (!forceRefresh && !isExpired) return accessToken;
+
+  const freshToken = await refreshOutlookTokenDeduped();
+  if (!freshToken) {
+    // The refresh token itself was rejected (revoked or genuinely expired)
+    // rather than just racing — clear it so the popup shows the sign-in
+    // screen instead of silently retrying a doomed refresh forever.
+    await setOutlookTokens(null, null, 0);
+  }
+  return freshToken;
+};
+
+// --- Interactive sign-in. This *must* run here rather than in the popup:
+// chrome.identity.launchWebAuthFlow opens a new top-level window for the
+// Microsoft sign-in page, which steals focus and causes the extension's
+// action popup to close immediately (standard popup behaviour). If the flow
+// ran in the popup's own JS context, that context — and the pending
+// promise waiting on the auth window — would be torn down mid-flight,
+// silently dropping the whole sign-in attempt. The service worker has no
+// such lifecycle tie to the popup, so it can safely see the flow through
+// and persist the tokens; the popup picks up the signed-in state next time
+// it's opened (checkAuthStatus() runs on every mount).
+
+const base64UrlEncode = (buffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+const generateCodeVerifier = () =>
+  base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)).buffer);
+
+const generateCodeChallenge = async (codeVerifier) => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(codeVerifier),
+  );
+  return base64UrlEncode(digest);
+};
+
+const performOutlookSignIn = async () => {
+  const clientId = getOutlookClientId();
+  if (!clientId || clientId === "YOUR_AZURE_CLIENT_ID") {
+    throw new Error(
+      "Outlook Client ID not configured. Please add it to manifest.json's outlook.client_id field.",
+    );
+  }
+
+  const redirectURI = chrome.identity.getRedirectURL();
+  const codeVerifier = generateCodeVerifier();
+  const codeChallenge = await generateCodeChallenge(codeVerifier);
+
+  const authParams = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectURI,
+    response_type: "code",
+    response_mode: "query",
+    scope: OUTLOOK_SCOPES,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  });
+
+  const redirectURL = await new Promise((resolve, reject) => {
+    chrome.identity.launchWebAuthFlow(
+      { url: `${OUTLOOK_AUTHORIZE_ENDPOINT}?${authParams.toString()}`, interactive: true },
+      (redirectURL) => {
+        if (chrome.runtime.lastError || !redirectURL) {
+          reject(new Error(chrome.runtime.lastError?.message || "Authentication cancelled or failed"));
+          return;
+        }
+        resolve(redirectURL);
+      },
+    );
+  });
+
+  const url = new URL(redirectURL);
+  const code = url.searchParams.get("code");
+  const error = url.searchParams.get("error");
+
+  if (error) {
+    throw new Error(`OAuth error: ${error} - ${url.searchParams.get("error_description") || ""}`);
+  }
+  if (!code) {
+    throw new Error("Authorization code not found in redirect URL");
+  }
+
+  const tokenResponse = await fetch(OUTLOOK_TOKEN_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectURI,
+      code_verifier: codeVerifier,
+      scope: OUTLOOK_SCOPES,
+    }).toString(),
+  }).then((res) => res.json());
+
+  if (tokenResponse.error) {
+    throw new Error(tokenResponse.error_description || tokenResponse.error);
+  }
+
+  await setOutlookTokens(tokenResponse.access_token, tokenResponse.refresh_token, tokenResponse.expires_in);
+  return tokenResponse.access_token;
+};
+
+const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
+  const now = new Date();
+  const timeMin = new Date(now);
+  timeMin.setHours(0, 0, 0, 0);
+  const timeMax = new Date(now);
+  timeMax.setHours(23, 59, 59, 999);
+
+  const params = new URLSearchParams({
+    startDateTime: timeMin.toISOString(),
+    endDateTime: timeMax.toISOString(),
+  });
+
+  const url = calendarId
+    ? `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView?${params.toString()}`
+    : `https://graph.microsoft.com/v1.0/me/calendarView?${params.toString()}`;
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Prefer: 'outlook.timezone="UTC"',
+    },
+  });
+
+  if (!response.ok) {
+    const error = new Error(`Outlook calendar request failed with ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+
+  const data = await response.json();
+  return (data.value || []).map((item) => ({
+    status: item.isCancelled ? "cancelled" : "confirmed",
+    start: { dateTime: item.start.dateTime.endsWith("Z") ? item.start.dateTime : `${item.start.dateTime}Z` },
+    end: { dateTime: item.end.dateTime.endsWith("Z") ? item.end.dateTime : `${item.end.dateTime}Z` },
+  }));
+};
+
+const fetchTodayOutlookEvents = async (accessToken) => {
+  const storedIds = await getStorageValue(OUTLOOK_ENABLED_CALENDAR_IDS_KEY, null);
+  const calendarIds = storedIds && storedIds.length ? storedIds : [null];
+
+  const results = await Promise.all(
+    calendarIds.map((calendarId) => fetchTodayEventsForOutlookCalendar(accessToken, calendarId)),
+  );
+
+  return results.flat();
+};
+
+const fetchTodayOutlookEventsWithAuth = async () => {
+  const accessToken = await getValidOutlookAccessToken().catch(() => null);
+  if (!accessToken) return null;
+
+  try {
+    return await fetchTodayOutlookEvents(accessToken);
+  } catch (error) {
+    if (error.status !== 401) return null;
+
+    const freshToken = await refreshOutlookTokenDeduped().catch(() => null);
+    if (!freshToken) return null;
+
+    try {
+      return await fetchTodayOutlookEvents(freshToken);
+    } catch {
+      return null;
+    }
+  }
+};
+
 const formatStartTime = (date) => {
   const hours = date.getHours().toString().padStart(2, "0");
   const minutes = date.getMinutes().toString().padStart(2, "0");
@@ -218,8 +483,17 @@ const applyEventsToBadge = (events) => {
 
 const refreshBadge = async () => {
   try {
-    const events = await fetchTodayEventsWithAuth();
-    if (events) {
+    // Google and Outlook are fetched independently — one provider failing
+    // (e.g. signed out, token expired) shouldn't blank the badge if the
+    // other still has events today.
+    const [googleEvents, outlookEvents] = await Promise.all([
+      fetchTodayEventsWithAuth().catch(() => null),
+      fetchTodayOutlookEventsWithAuth().catch(() => null),
+    ]);
+
+    const events = [...(googleEvents || []), ...(outlookEvents || [])];
+
+    if (googleEvents || outlookEvents) {
       applyEventsToBadge(events);
     } else {
       setBadge("");
@@ -248,7 +522,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // Sign-in/sign-out from the popup writes/clears this key, so react immediately
 // instead of waiting for the next alarm tick.
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "local" && ACCESS_TOKEN_KEY in changes) {
+  if (
+    areaName === "local" &&
+    (ACCESS_TOKEN_KEY in changes || OUTLOOK_ACCESS_TOKEN_KEY in changes)
+  ) {
     refreshBadge();
   }
 });
@@ -260,5 +537,29 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "CALENDARIO_EVENTS_UPDATED" && Array.isArray(message.events)) {
     applyEventsToBadge(message.events);
+  }
+});
+
+// Interactive Outlook sign-in has to be kicked off from here rather than the
+// popup — see the comment above performOutlookSignIn for why.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "CALENDARIO_OUTLOOK_SIGN_IN") {
+    performOutlookSignIn()
+      .then((accessToken) => sendResponse({ accessToken }))
+      .catch((error) => sendResponse({ error: error.message }));
+    return true; // keep the message channel open for the async response
+  }
+});
+
+// The popup reads and refreshes its Outlook token through this message
+// instead of talking to Microsoft's token endpoint directly — see the
+// comment above refreshOutlookTokenDeduped for why a second, independent
+// refresher caused spurious logouts.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "CALENDARIO_OUTLOOK_GET_TOKEN") {
+    getValidOutlookAccessToken({ forceRefresh: !!message.forceRefresh })
+      .then((accessToken) => sendResponse({ accessToken }))
+      .catch((error) => sendResponse({ error: error.message }));
+    return true;
   }
 });

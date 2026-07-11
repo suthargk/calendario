@@ -2,10 +2,13 @@ import React, { useState } from "react";
 
 import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
+import OutlookIcon from "../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../i18n";
-import { SET_USER_AUTH } from "../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../store/actions";
 import { fetchEvents, fetchHolidays, fetchUserProfile } from "../../store/services";
+import { fetchOutlookUserProfile } from "../../store/services/outlook";
 import { authenticateUser } from "../../store/services/googleAuth";
+import { authenticateUser as authenticateOutlookUser } from "../../store/services/outlookAuth";
 
 const Login = ({
   dispatch,
@@ -14,6 +17,7 @@ const Login = ({
 }) => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  const [isOutlookLoading, setIsOutlookLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const handleSignIn = async () => {
@@ -42,6 +46,34 @@ const Login = ({
     }
   };
 
+  const handleOutlookSignIn = async () => {
+    setIsOutlookLoading(true);
+    setError(null);
+
+    try {
+      const accessToken = await authenticateOutlookUser();
+
+      dispatch({
+        type: SET_OUTLOOK_USER_AUTH,
+        payload: {
+          isSignedIn: true,
+          access_token: accessToken,
+        },
+      });
+
+      // Must resolve before fetchEvents: normalizing Outlook events marks an
+      // attendee as "self" by comparing emails against this profile, since
+      // Graph (unlike Google) doesn't flag it server-side.
+      await fetchOutlookUserProfile(accessToken);
+      fetchEvents({ setIsEventSectionLoading });
+    } catch (err) {
+      console.error('Outlook authentication error:', err);
+      setError(err.message || 'Failed to sign in. Please try again.');
+    } finally {
+      setIsOutlookLoading(false);
+    }
+  };
+
   return (
     <div className="flex justify-center items-center flex-col h-full w-full ">
       <div className="flex items-center gap-2 text-gray-600 -ml-8 dark:text-slate-50">
@@ -60,7 +92,7 @@ const Login = ({
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-col gap-2">
         <button
           onClick={handleSignIn}
           disabled={isLoading}
@@ -69,6 +101,16 @@ const Login = ({
           <GoogleIcon width={20} height={20} />
           <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
             {isLoading ? t("signingIn") : t("signInWithGoogle")}
+          </p>
+        </button>
+        <button
+          onClick={handleOutlookSignIn}
+          disabled={isOutlookLoading}
+          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <OutlookIcon width={20} height={20} />
+          <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
+            {isOutlookLoading ? t("signingIn") : t("signInWithOutlook")}
           </p>
         </button>
       </div>

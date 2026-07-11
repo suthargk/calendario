@@ -27,14 +27,14 @@ const TABS = [
 const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
   const { t } = useTranslation();
   const [tabActive, setTabActive] = useState("Appearance");
-  const [isAccountDetailOpen, setIsAccountDetailOpen] = useState(false);
+  const [openAccountProvider, setOpenAccountProvider] = useState(null);
 
   const tabSection = {
     Appearance: <Appearance />,
     Integrations: (
       <Integrations
         setIsAppLoading={setIsAppLoading}
-        onOpenAccountDetail={() => setIsAccountDetailOpen(true)}
+        onOpenAccountDetail={(provider) => setOpenAccountProvider(provider)}
       />
     ),
   };
@@ -43,10 +43,11 @@ const Setting = ({ setIsSettingPageOpen, setIsAppLoading }) => {
     setTabActive(tabName);
   };
 
-  if (isAccountDetailOpen) {
+  if (openAccountProvider) {
     return (
       <AccountDetail
-        onBack={() => setIsAccountDetailOpen(false)}
+        provider={openAccountProvider}
+        onBack={() => setOpenAccountProvider(null)}
         onClose={() => setIsSettingPageOpen(false)}
         setIsAppLoading={setIsAppLoading}
       />

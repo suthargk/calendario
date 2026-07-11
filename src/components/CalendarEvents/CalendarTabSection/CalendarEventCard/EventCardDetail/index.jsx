@@ -154,6 +154,7 @@ const EventCardDetail = ({
         calendarId: event.calendarId,
         userSelectedDateFormat,
         deleteType: event.recurrence ? radioButtonValue : "",
+        provider: event.provider || "google",
       }).then(() => {
         setIsAlertOverlayOpen(false);
         fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);

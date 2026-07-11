@@ -35,8 +35,9 @@ const Integration = ({
           checked={toggle}
           id={id}
           onChange={() => {
-            setToggle(!toggle);
-            handleSwitch();
+            const next = !toggle;
+            setToggle(next);
+            handleSwitch(next);
           }}
         />
       </div>

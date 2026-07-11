@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { motion } from "framer-motion";
 import { connect } from "react-redux";
@@ -6,20 +6,33 @@ import { connect } from "react-redux";
 import GoogleIcon from "../../../assets/icons/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../../i18n";
-import { SET_USER_AUTH } from "../../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
+import { fetchEvents } from "../../../store/services";
+import { fetchOutlookUserProfile } from "../../../store/services/outlook";
 import { signOut } from "../../../store/services/googleAuth";
+import {
+  authenticateUser as authenticateOutlookUser,
+  signOut as signOutOutlook,
+} from "../../../store/services/outlookAuth";
 import Account from "../Account";
 import Integration from "./Integration";
 
 const Integrations = ({
   dispatch,
   isUserSignedIn,
+  isOutlookSignedIn,
   tabActive,
   setIsAppLoading,
   onOpenAccountDetail,
 }) => {
   const { t } = useTranslation();
-  const handleGoogleLogout = async () => {
+  const [outlookError, setOutlookError] = useState(null);
+  const handleGoogleLogout = async (next) => {
+    // This row is always "on" while in Settings (Google being signed in is
+    // one of the two ways to reach Settings at all), so the only real
+    // transition here is turning it off to disconnect.
+    if (next) return;
+
     setIsAppLoading(true);
 
     try {
@@ -34,6 +47,37 @@ const Integrations = ({
       });
     } catch (error) {
       console.error("Error signing out:", error);
+    } finally {
+      setIsAppLoading(false);
+    }
+  };
+
+  const handleOutlookToggle = async (next) => {
+    setIsAppLoading(true);
+    setOutlookError(null);
+
+    try {
+      if (next) {
+        const accessToken = await authenticateOutlookUser();
+        dispatch({
+          type: SET_OUTLOOK_USER_AUTH,
+          payload: { isSignedIn: true, access_token: accessToken },
+        });
+        // Must resolve before fetchEvents: normalizing Outlook events marks
+        // an attendee as "self" by comparing emails against this profile,
+        // since Graph (unlike Google) doesn't flag it server-side.
+        await fetchOutlookUserProfile(accessToken);
+        fetchEvents({ setIsEventSectionLoading: () => {} });
+      } else {
+        await signOutOutlook();
+        dispatch({
+          type: SET_OUTLOOK_USER_AUTH,
+          payload: { isSignedIn: false, access_token: null },
+        });
+      }
+    } catch (error) {
+      console.error("Error toggling Outlook connection:", error);
+      setOutlookError(error.message || "Failed to connect to Outlook.");
     } finally {
       setIsAppLoading(false);
     }
@@ -66,14 +110,19 @@ const Integrations = ({
           description={t("googleSyncDescription")}
         />
         <Integration
-          initialValue={false}
-          className="opacity-60 cursor-not-allowed"
+          key={`outlook-${isOutlookSignedIn}`}
+          initialValue={isOutlookSignedIn}
           icon={<OutlookIcon width={24} height={24} />}
           title="Outlook"
           id="outlook"
+          handleSwitch={handleOutlookToggle}
           description={t("outlookSyncDescription")}
-          disabled
         />
+        {outlookError && (
+          <p className="text-[11px] text-red-600 dark:text-red-400 px-1">
+            {outlookError}
+          </p>
+        )}
       </div>
     </motion.div>
   );
@@ -82,6 +131,7 @@ const Integrations = ({
 const mapStateToProps = (state) => {
   return {
     isUserSignedIn: state.user.isSignedIn,
+    isOutlookSignedIn: state.outlookUser.isSignedIn,
   };
 };
 

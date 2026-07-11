@@ -1,0 +1,321 @@
+import axios from "axios";
+
+import {
+  SET_OUTLOOK_CALENDAR_LIST,
+  SET_OUTLOOK_ENABLED_CALENDAR_IDS,
+  SET_OUTLOOK_USER_AUTH,
+  SET_OUTLOOK_USER_PROFILE,
+} from "../actions";
+import store from "../reducers";
+import { getOutlookRequestHeaders } from "./axios";
+import {
+  clearStoredAuth,
+  getUserInfo,
+  refreshAccessToken,
+} from "./outlookAuth";
+import {
+  OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
+  getStorageValue,
+  setStorageValue,
+} from "./storage";
+
+const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
+
+const isUnauthorizedError = (error) =>
+  error.response && error.response.status === 401;
+
+const signOutAfterAuthFailure = async () => {
+  await clearStoredAuth();
+  store.dispatch({
+    type: SET_OUTLOOK_USER_AUTH,
+    payload: { isSignedIn: false, access_token: null },
+  });
+};
+
+const refreshAuthAndRetry = async (request) => {
+  const accessToken = await refreshAccessToken();
+
+  store.dispatch({
+    type: SET_OUTLOOK_USER_AUTH,
+    payload: { isSignedIn: true, access_token: accessToken },
+  });
+
+  return request();
+};
+
+const RESPONSE_STATUS_MAP = {
+  none: "needsAction",
+  notResponded: "needsAction",
+  organizer: "accepted",
+  tentativelyAccepted: "tentative",
+  accepted: "accepted",
+  declined: "declined",
+};
+
+const toUtcIso = (graphDateTime) =>
+  graphDateTime.endsWith("Z") ? graphDateTime : `${graphDateTime}Z`;
+
+const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
+  const attendees = (event.attendees || []).map((attendee) => {
+    const email = attendee.emailAddress?.address;
+    return {
+      email,
+      displayName: attendee.emailAddress?.name,
+      responseStatus:
+        RESPONSE_STATUS_MAP[attendee.status?.response] || "needsAction",
+      self: !!email && !!selfEmail && email.toLowerCase() === selfEmail.toLowerCase(),
+    };
+  });
+
+  return {
+    id: event.id,
+    calendarId,
+    provider: "outlook",
+    summary: event.subject || "",
+    description: event.bodyPreview || "",
+    location: event.location?.displayName || "",
+    status: event.isCancelled ? "cancelled" : "confirmed",
+    start: { dateTime: toUtcIso(event.start.dateTime) },
+    end: { dateTime: toUtcIso(event.end.dateTime) },
+    organizer: {
+      displayName: event.organizer?.emailAddress?.name,
+      email: event.organizer?.emailAddress?.address,
+    },
+    attendees,
+    hangoutLink: event.onlineMeeting?.joinUrl,
+    htmlLink: event.webLink,
+    reminders: event.isReminderOn
+      ? { useDefault: false, overrides: [{ minutes: event.reminderMinutesBeforeStart }] }
+      : { useDefault: false, overrides: [] },
+  };
+};
+
+export const getEnabledOutlookCalendarIds = () => {
+  const { enabledIds } = store.getState().outlookCalendars;
+  // `null` means "the signed-in user's default calendar" — Graph has no
+  // literal id for that (unlike Google's "primary"), so callers must hit
+  // /me/calendarView instead of /me/calendars/{id}/calendarView for it.
+  return enabledIds.length ? enabledIds : [null];
+};
+
+const calendarViewUrl = (calendarId) =>
+  calendarId
+    ? `${GRAPH_BASE}/me/calendars/${encodeURIComponent(calendarId)}/calendarView`
+    : `${GRAPH_BASE}/me/calendarView`;
+
+export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
+  const calendarIds = getEnabledOutlookCalendarIds();
+  const selfEmail = store.getState().outlookUser.profile?.email;
+
+  let refreshPromise = null;
+  const refreshOnce = () => {
+    if (!refreshPromise) {
+      refreshPromise = refreshAccessToken().then((accessToken) => {
+        store.dispatch({
+          type: SET_OUTLOOK_USER_AUTH,
+          payload: { isSignedIn: true, access_token: accessToken },
+        });
+        return accessToken;
+      });
+    }
+    return refreshPromise;
+  };
+
+  const fetchForCalendar = async (calendarId) => {
+    const request = () =>
+      axios.get(calendarViewUrl(calendarId), {
+        headers: {
+          ...getOutlookRequestHeaders(),
+          Prefer: 'outlook.timezone="UTC"',
+        },
+        params: {
+          startDateTime: timeMin,
+          endDateTime: timeMax,
+          $orderby: "start/dateTime",
+          $top: 100,
+        },
+      });
+
+    try {
+      const res = await request();
+      return (res.data.value || []).map((item) =>
+        normalizeOutlookEvent(item, calendarId, selfEmail)
+      );
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        await refreshOnce();
+        const res = await request();
+        return (res.data.value || []).map((item) =>
+          normalizeOutlookEvent(item, calendarId, selfEmail)
+        );
+      }
+      throw error;
+    }
+  };
+
+  try {
+    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    return results.flat();
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      console.log("Unable to refresh Outlook token, clearing authentication");
+      await signOutAfterAuthFailure();
+    }
+    throw error;
+  }
+};
+
+export const fetchOutlookCalendarList = async () => {
+  const request = () =>
+    axios.get(`${GRAPH_BASE}/me/calendars`, {
+      headers: getOutlookRequestHeaders(),
+    });
+
+  const applyCalendars = async (calendars) => {
+    store.dispatch({ type: SET_OUTLOOK_CALENDAR_LIST, payload: calendars });
+
+    const storedEnabledIds = await getStorageValue(
+      OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
+      null
+    );
+    const validStoredIds = (storedEnabledIds || []).filter((id) =>
+      calendars.some((calendar) => calendar.id === id)
+    );
+
+    const enabledIds = validStoredIds.length
+      ? validStoredIds
+      : calendars.filter((c) => c.primary).map((c) => c.id);
+
+    store.dispatch({
+      type: SET_OUTLOOK_ENABLED_CALENDAR_IDS,
+      payload: enabledIds,
+    });
+    await setStorageValue(OUTLOOK_ENABLED_CALENDAR_IDS_KEY, enabledIds);
+
+    return calendars;
+  };
+
+  try {
+    const res = await request();
+    const calendars = (res.data.value || []).map((calendar) => ({
+      id: calendar.id,
+      summary: calendar.name,
+      backgroundColor: "#0078D4",
+      primary: !!calendar.isDefaultCalendar,
+    }));
+    return await applyCalendars(calendars);
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        const res = await refreshAuthAndRetry(request);
+        const calendars = (res.data.value || []).map((calendar) => ({
+          id: calendar.id,
+          summary: calendar.name,
+          backgroundColor: "#0078D4",
+          primary: !!calendar.isDefaultCalendar,
+        }));
+        return await applyCalendars(calendars);
+      } catch (refreshError) {
+        console.log(
+          "Unable to refresh Outlook token, clearing authentication"
+        );
+        await signOutAfterAuthFailure();
+        throw refreshError;
+      }
+    }
+
+    console.log("Unable to fetch Outlook calendar list:", error);
+    throw error;
+  }
+};
+
+export const setOutlookCalendarEnabled = async (calendarId, enabled) => {
+  const current = getEnabledOutlookCalendarIds().filter((id) => id !== null);
+  const next = enabled
+    ? Array.from(new Set([...current, calendarId]))
+    : current.filter((id) => id !== calendarId);
+
+  if (!next.length) return;
+
+  store.dispatch({ type: SET_OUTLOOK_ENABLED_CALENDAR_IDS, payload: next });
+  await setStorageValue(OUTLOOK_ENABLED_CALENDAR_IDS_KEY, next);
+};
+
+export const fetchOutlookUserProfile = async (accessToken) => {
+  try {
+    const info = await getUserInfo(accessToken);
+    store.dispatch({
+      type: SET_OUTLOOK_USER_PROFILE,
+      payload: { name: info.name, email: info.email, picture: null },
+    });
+  } catch (error) {
+    console.log("Unable to fetch Outlook user profile:", error);
+  }
+};
+
+export const deleteOutlookEvent = ({ setIsLoading, eventId }) => {
+  setIsLoading(true);
+  return axios
+    .delete(`${GRAPH_BASE}/me/events/${eventId}`, {
+      headers: getOutlookRequestHeaders(),
+    })
+    .catch((err) => {
+      console.log(err);
+    })
+    .finally(() => setIsLoading(false));
+};
+
+const RESPOND_ACTION_MAP = {
+  accepted: "accept",
+  declined: "decline",
+  tentative: "tentativelyAccept",
+};
+
+// Graph's accept/decline/tentativelyAccept endpoints return 202 with no
+// body, unlike Google's PATCH which echoes the full updated event. Build an
+// equivalent partial payload here so callers can dispatch UPDATE_EVENT the
+// same way for both providers.
+export const respondToOutlookEvent = async ({
+  eventId,
+  attendees = [],
+  responseStatus,
+}) => {
+  const action = RESPOND_ACTION_MAP[responseStatus];
+  if (!action) return { data: { id: eventId, attendees } };
+
+  const request = () =>
+    axios.post(
+      `${GRAPH_BASE}/me/events/${eventId}/${action}`,
+      { sendResponse: true },
+      { headers: getOutlookRequestHeaders() }
+    );
+
+  const buildResult = () => ({
+    data: {
+      id: eventId,
+      attendees: attendees.map((attendee) =>
+        attendee?.self ? { ...attendee, responseStatus } : attendee
+      ),
+    },
+  });
+
+  try {
+    await request();
+    return buildResult();
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        await refreshAuthAndRetry(request);
+        return buildResult();
+      } catch (refreshError) {
+        console.log(
+          "Unable to refresh Outlook token, clearing authentication"
+        );
+        await signOutAfterAuthFailure();
+        throw refreshError;
+      }
+    }
+
+    throw error;
+  }
+};
