@@ -9,6 +9,11 @@ import {
   textColor,
 } from "../../../color";
 import { useTranslation } from "../../../i18n";
+import {
+  getStoredTimeFormat,
+  TIME_FORMAT_CHANGE_EVENT,
+  TIME_FORMAT_STORAGE_KEY,
+} from "../../../utils/timeFormat";
 import DropDown from "../../common/DropDown";
 import {
   SHOW_CURRENT_TIME_CHANGE_EVENT,
@@ -16,18 +21,12 @@ import {
 } from "./ShowCurrentTime";
 import ToolTip from "../../common/ToolTip";
 
-export const TIME_FORMAT_STORAGE_KEY = "time_format"; // "system" | "12" | "24"
-export const TIME_FORMAT_CHANGE_EVENT = "time-format-change";
+export { TIME_FORMAT_STORAGE_KEY, TIME_FORMAT_CHANGE_EVENT };
 
 const buildTimeFormatOptions = (t) => [
   { id: 1, value: "12", title: t("twelveHourTime"), default: true },
   { id: 2, value: "24", title: t("twentyFourHourTime") },
 ];
-
-const getInitialValue = () => {
-  const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-  return stored === "24" || stored === "12" ? stored : "12";
-};
 
 const formatPreview = (format) => {
   const date = new Date();
@@ -43,7 +42,7 @@ const TimeFormat = () => {
   const { accentColor } = useContext(AccentColorContext);
   const { t } = useTranslation();
   const timeFormatOptions = useMemo(() => buildTimeFormatOptions(t), [t]);
-  const [format, setFormat] = useState(getInitialValue);
+  const [format, setFormat] = useState(getStoredTimeFormat);
   const [showCurrentTime, setShowCurrentTime] = useState(() => {
     const stored = localStorage.getItem(SHOW_CURRENT_TIME_STORAGE_KEY);
     if (stored === null) return true;

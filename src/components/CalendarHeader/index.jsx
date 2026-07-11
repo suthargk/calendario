@@ -11,14 +11,11 @@ import { createPortal } from "react-dom";
 import ToolTip from "../common/ToolTip";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import { useTranslation } from "../../i18n";
+import useTimeFormat from "../../hooks/useTimeFormat";
 import {
   SHOW_CURRENT_TIME_CHANGE_EVENT,
   SHOW_CURRENT_TIME_STORAGE_KEY,
 } from "../Setting/Appearance/ShowCurrentTime";
-import {
-  TIME_FORMAT_CHANGE_EVENT,
-  TIME_FORMAT_STORAGE_KEY,
-} from "../Setting/Appearance/TimeFormat";
 
 const CalendarHeader = ({
   currentFullDate,
@@ -42,12 +39,7 @@ const CalendarHeader = ({
   };
 
   const [showCurrentTime, setShowCurrentTime] = useState(getInitialShowTime);
-  const getInitialTimeFormat = () => {
-    const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-    return stored === "24" || stored === "12" ? stored : "12";
-  };
-
-  const [timeFormat, setTimeFormat] = useState(getInitialTimeFormat);
+  const timeFormat = useTimeFormat();
   const [now, setNow] = useState(() => dayjs());
 
   const timeLabel = useMemo(() => {
@@ -59,12 +51,6 @@ const CalendarHeader = ({
     window.addEventListener(SHOW_CURRENT_TIME_CHANGE_EVENT, handler);
     return () =>
       window.removeEventListener(SHOW_CURRENT_TIME_CHANGE_EVENT, handler);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e) => setTimeFormat(e.detail === "24" ? "24" : "12");
-    window.addEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
-    return () => window.removeEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
   }, []);
 
   useEffect(() => {

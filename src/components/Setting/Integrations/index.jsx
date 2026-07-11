@@ -7,9 +7,12 @@ import GoogleIcon from "../../../assets/icons/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../../i18n";
 import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
-import { fetchEvents } from "../../../store/services";
+import { fetchEvents, fetchUserProfile } from "../../../store/services";
 import { fetchOutlookUserProfile } from "../../../store/services/outlook";
-import { signOut } from "../../../store/services/googleAuth";
+import {
+  authenticateUser as authenticateGoogleUser,
+  signOut,
+} from "../../../store/services/googleAuth";
 import {
   authenticateUser as authenticateOutlookUser,
   signOut as signOutOutlook,
@@ -22,38 +25,52 @@ const Integrations = ({
   isUserSignedIn,
   isOutlookSignedIn,
   tabActive,
-  setIsAppLoading,
   onOpenAccountDetail,
 }) => {
   const { t } = useTranslation();
   const [outlookError, setOutlookError] = useState(null);
-  const handleGoogleLogout = async (next) => {
-    // This row is always "on" while in Settings (Google being signed in is
-    // one of the two ways to reach Settings at all), so the only real
-    // transition here is turning it off to disconnect.
-    if (next) return;
+  const [googleError, setGoogleError] = useState(null);
+  const [isGoogleBusy, setIsGoogleBusy] = useState(false);
+  const [isOutlookBusy, setIsOutlookBusy] = useState(false);
 
-    setIsAppLoading(true);
+  // Deliberately local (not the app-wide setIsAppLoading) — that flag swaps
+  // out the whole CalendarApp tree for a loader, which unmounts this screen
+  // and its parents' local "which Settings page is open" state, kicking the
+  // user back to the calendar home. Toggling a provider should never leave
+  // Settings.
+  const handleGoogleToggle = async (next) => {
+    setIsGoogleBusy(true);
+    setGoogleError(null);
 
     try {
-      await signOut();
-
-      dispatch({
-        type: SET_USER_AUTH,
-        payload: {
-          isSignedIn: false,
-          access_token: null,
-        },
-      });
+      if (next) {
+        const accessToken = await authenticateGoogleUser();
+        dispatch({
+          type: SET_USER_AUTH,
+          payload: { isSignedIn: true, access_token: accessToken },
+        });
+        fetchUserProfile(accessToken);
+      } else {
+        await signOut();
+        dispatch({
+          type: SET_USER_AUTH,
+          payload: { isSignedIn: false, access_token: null },
+        });
+      }
+      // Re-fetch so the merged event list drops (or picks back up) this
+      // provider's events immediately instead of leaving stale entries
+      // around until the next popup open.
+      fetchEvents({ setIsEventSectionLoading: () => {} });
     } catch (error) {
-      console.error("Error signing out:", error);
+      console.error("Error toggling Google connection:", error);
+      setGoogleError(error.message || "Failed to connect to Google.");
     } finally {
-      setIsAppLoading(false);
+      setIsGoogleBusy(false);
     }
   };
 
   const handleOutlookToggle = async (next) => {
-    setIsAppLoading(true);
+    setIsOutlookBusy(true);
     setOutlookError(null);
 
     try {
@@ -67,7 +84,6 @@ const Integrations = ({
         // an attendee as "self" by comparing emails against this profile,
         // since Graph (unlike Google) doesn't flag it server-side.
         await fetchOutlookUserProfile(accessToken);
-        fetchEvents({ setIsEventSectionLoading: () => {} });
       } else {
         await signOutOutlook();
         dispatch({
@@ -75,11 +91,12 @@ const Integrations = ({
           payload: { isSignedIn: false, access_token: null },
         });
       }
+      fetchEvents({ setIsEventSectionLoading: () => {} });
     } catch (error) {
       console.error("Error toggling Outlook connection:", error);
       setOutlookError(error.message || "Failed to connect to Outlook.");
     } finally {
-      setIsAppLoading(false);
+      setIsOutlookBusy(false);
     }
   };
   return (
@@ -102,19 +119,27 @@ const Integrations = ({
 
       <div className="space-y-2">
         <Integration
+          key={`google-${isUserSignedIn}`}
           initialValue={isUserSignedIn}
           icon={<GoogleIcon width={24} height={24} />}
           title="Google"
           id="google"
-          handleSwitch={handleGoogleLogout}
+          disabled={isGoogleBusy}
+          handleSwitch={handleGoogleToggle}
           description={t("googleSyncDescription")}
         />
+        {googleError && (
+          <p className="text-[11px] text-red-600 dark:text-red-400 px-1">
+            {googleError}
+          </p>
+        )}
         <Integration
           key={`outlook-${isOutlookSignedIn}`}
           initialValue={isOutlookSignedIn}
           icon={<OutlookIcon width={24} height={24} />}
           title="Outlook"
           id="outlook"
+          disabled={isOutlookBusy}
           handleSwitch={handleOutlookToggle}
           description={t("outlookSyncDescription")}
         />

@@ -49,7 +49,7 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
     setPendingId(calendarId);
     try {
       await actions.setCalendarEnabled(calendarId, nextEnabled);
-      await fetchEvents({ setIsEventSectionLoading: () => {} });
+      await fetchEvents({ setIsEventSectionLoading: () => {}, provider });
     } catch (error) {
       console.log("Unable to update calendar sync:", error);
     } finally {

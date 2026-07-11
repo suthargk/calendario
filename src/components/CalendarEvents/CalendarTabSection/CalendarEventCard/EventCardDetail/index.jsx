@@ -110,6 +110,16 @@ const EventCardDetail = ({
   const [isMeetingLinkCopied, setIsMeetingLinkCopied] = useState(false);
   const copiedTimeoutRef = useRef(null);
 
+  // Outlook events carry a Teams joinUrl in `hangoutLink` but have no
+  // Google-shaped `conferenceData.entryPoints` to pull a display label from
+  // — fall back to the URL itself in that case.
+  const meetingProviderLabel =
+    event.provider === "outlook" ? "Microsoft Teams" : "Google Meet";
+  const meetingLinkLabel =
+    event.provider === "outlook"
+      ? hangoutLink
+      : conferenceData?.entryPoints?.[0]?.label;
+
   const handleChange = (radioValue) => {
     setRadioButtonValue(radioValue);
   };
@@ -316,12 +326,12 @@ const EventCardDetail = ({
               />
             }
           >
-            <p className=" text-sm space-y-1 grow dark:text-slate-50">
-              <span>Google Meet</span>
+            <p className="min-w-0 text-sm space-y-1 grow dark:text-slate-50">
+              <span>{meetingProviderLabel}</span>
 
               <p className="relative text-sm text-gray-600 opacity-85 dark:text-slate-400">
-                <span ref={meetingLinkRef}>
-                  {conferenceData?.entryPoints[0].label}
+                <span ref={meetingLinkRef} className="block truncate pr-6">
+                  {meetingLinkLabel}
                 </span>
                 <button
                   className={`absolute -top-1 -right-2 p-2 rounded-full dark:hover:bg-slate-600 dark:hover:text-slate-200 text-gray-600 dark:text-slate-400 transition-colors duration-200 ${

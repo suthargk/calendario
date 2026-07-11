@@ -1,8 +1,14 @@
-import { TIME_FORMAT_STORAGE_KEY } from "../components/Setting/Appearance/TimeFormat";
+export const TIME_FORMAT_STORAGE_KEY = "time_format"; // "12" | "24"
+export const TIME_FORMAT_CHANGE_EVENT = "time-format-change";
 
+// A "system"/auto-detect option was tried here but reverted: Chrome's Intl
+// API only reads the OS's Language & Region *locale* (via ICU), which has
+// no connection to macOS's standalone "24-Hour Time" toggle — that's a
+// native-only (NSLocale) preference no web/extension API can read. So this
+// stays a plain manual choice.
 export const getStoredTimeFormat = () => {
   const stored = localStorage.getItem(TIME_FORMAT_STORAGE_KEY);
-  return stored === "24" || stored === "12" ? stored : "12";
+  return stored === "24" ? "24" : "12";
 };
 
 export const getSystemTimeZone = () =>

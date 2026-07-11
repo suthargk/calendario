@@ -1,5 +1,30 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../../../i18n';
+import FileIcon from '../../../assets/icons/FileIcon';
+
+// Outlook file attachments have no browsable URL (Graph only returns them as
+// inline base64), so downloading means building a Blob and clicking a
+// throwaway link — unlike Google's, which just hyperlinks straight to
+// `fileUrl`.
+const downloadFromContentBytes = (attachment) => {
+  const byteCharacters = atob(attachment.contentBytes);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i += 1) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const blob = new Blob([new Uint8Array(byteNumbers)], {
+    type: attachment.contentType || 'application/octet-stream',
+  });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = attachment.title;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
 
 const Attachments = ({ attachments }) => {
   const { t } = useTranslation();
@@ -26,20 +51,67 @@ const Attachments = ({ attachments }) => {
 
       <ul className="flex flex-wrap gap-1 mt-2">
         {fileAttachment.listAttachments.map((attachment) => {
-          return (
-            <li key={attachment.fileId}>
-              <a
-                target="__blank"
-                href={attachment.fileUrl}
-                className="flex items-center gap-1 dark:hover:bg-slate-700 rounded-full text-xs border border-gray-200 dark:border-slate-700 px-[3.5px] py-0.5 text-gray-700 dark:text-slate-300 duration-300 hover:bg-gray-50"
-              >
-                <img
-                  src={attachment.iconLink}
-                  className="rounded-full w-[13px] h-[13px]"
-                />
+          const className =
+            'flex items-center gap-1 dark:hover:bg-slate-700 rounded-full text-xs border border-gray-200 dark:border-slate-700 px-[3.5px] py-0.5 text-gray-700 dark:text-slate-300 duration-300 hover:bg-gray-50';
+          const icon = attachment.iconLink ? (
+            <img
+              src={attachment.iconLink}
+              className="rounded-full w-[13px] h-[13px]"
+            />
+          ) : (
+            <FileIcon className="w-[13px] h-[13px] shrink-0" />
+          );
 
-                <span>{attachment.title}</span>
-              </a>
+          // Truncated with CSS (not sliced as a string) — attachment.title
+          // also doubles as the actual download filename for Outlook blob
+          // downloads below, so the underlying string has to stay intact.
+          const titleEl = (
+            <span
+              title={attachment.title}
+              className="truncate max-w-[140px]"
+            >
+              {attachment.title}
+            </span>
+          );
+
+          if (attachment.fileUrl) {
+            return (
+              <li key={attachment.fileId}>
+                <a
+                  target="__blank"
+                  href={attachment.fileUrl}
+                  className={className}
+                >
+                  {icon}
+                  {titleEl}
+                </a>
+              </li>
+            );
+          }
+
+          if (attachment.contentBytes) {
+            return (
+              <li key={attachment.fileId}>
+                <button
+                  type="button"
+                  onClick={() => downloadFromContentBytes(attachment)}
+                  className={className}
+                >
+                  {icon}
+                  {titleEl}
+                </button>
+              </li>
+            );
+          }
+
+          // Neither a browsable URL nor inline content (e.g. an embedded
+          // email/event attachment) — show it, but it's not actionable.
+          return (
+            <li key={attachment.fileId} className="min-w-0">
+              <span className={className}>
+                {icon}
+                {titleEl}
+              </span>
             </li>
           );
         })}

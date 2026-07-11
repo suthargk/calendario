@@ -118,7 +118,6 @@ function App({ isUserSignedIn, dispatch }) {
               isHolidaySectionLoading={isHolidaySectionLoading}
               setIsHolidaySectionLoading={setIsHolidaySectionLoading}
               setIsEventSectionLoading={setIsEventSectionLoading}
-              setIsAppLoading={setIsAppLoading}
             />
           </AccentColorContext.Provider>
         )}

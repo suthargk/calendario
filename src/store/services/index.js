@@ -8,6 +8,7 @@ import {
   SET_CALENDAR_LIST,
   SET_ENABLED_CALENDAR_IDS,
   SET_LAST_SYNCED,
+  SET_OUTLOOK_LAST_SYNCED,
   SET_USER_AUTH,
   SET_USER_PROFILE,
 } from '../actions';
@@ -127,19 +128,26 @@ export const fetchEvents = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
+  // Scope the fetch to a single provider ("google" | "outlook"). Used by
+  // the per-account "Sync Now" button, which shouldn't also re-fetch (or
+  // touch the last-synced timestamp of) the other connected provider.
+  // Leave undefined for the normal "refresh whatever is signed in" case.
+  provider,
 }) => {
   setIsEventSectionLoading(true);
 
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+  const shouldFetchGoogle = isGoogleSignedIn && provider !== "outlook";
+  const shouldFetchOutlook = isOutlookSignedIn && provider !== "google";
 
   // Fetch both providers independently — one failing shouldn't blank out
   // events from the other.
   const [googleResult, outlookResult] = await Promise.allSettled([
-    isGoogleSignedIn
+    shouldFetchGoogle
       ? fetchGoogleEventItems({ timeMin, timeMax })
       : Promise.resolve([]),
-    isOutlookSignedIn
+    shouldFetchOutlook
       ? fetchOutlookEventsForRange({ timeMin, timeMax })
       : Promise.resolve([]),
   ]);
@@ -151,7 +159,18 @@ export const fetchEvents = async ({
     console.log("Unable to fetch Outlook events:", outlookResult.reason);
   }
 
+  // ADD_EVENTS replaces the whole list rather than merging, so a
+  // provider-scoped sync has to carry forward the other provider's
+  // currently-stored events itself or they'd be wiped out.
+  const preservedItems = provider
+    ? [
+        ...store.getState().events.confirmedEventList,
+        ...store.getState().events.cancelledEventList,
+      ].filter((item) => item.provider !== provider)
+    : [];
+
   const mergedItems = [
+    ...preservedItems,
     ...(googleResult.status === "fulfilled" ? googleResult.value : []),
     ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
   ];
@@ -161,7 +180,18 @@ export const fetchEvents = async ({
       type: ADD_EVENTS,
       payload: { items: mergedItems },
     });
-    store.dispatch({ type: SET_LAST_SYNCED, payload: Date.now() });
+
+    // Each provider's "last synced" only reflects that provider's own fetch
+    // actually running and succeeding — a scoped sync must not touch the
+    // other provider's timestamp either.
+    const syncedAt = Date.now();
+    if (shouldFetchGoogle && googleResult.status === "fulfilled") {
+      store.dispatch({ type: SET_LAST_SYNCED, payload: syncedAt });
+    }
+    if (shouldFetchOutlook && outlookResult.status === "fulfilled") {
+      store.dispatch({ type: SET_OUTLOOK_LAST_SYNCED, payload: syncedAt });
+    }
+
     notifyBackgroundOfEvents(mergedItems);
   } finally {
     // Guarantee the loading flag clears even if something in the dispatch

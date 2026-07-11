@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import EventDetailOverlayTimeDuration from "./EventDetailOverlayTimeDuration";
 import EventDetailOverlayTitle from "./EventDetailOverlayTitle";
 import EventDescription from "./EventDescription";
@@ -9,6 +9,7 @@ import Attachments from "./Attachments";
 import PageHeader from "./EventDetailOverlayHeader";
 import { useTranslation } from "../../../i18n";
 import VideoCameraOutlineIcon from "../../../assets/icons/VideoCameraOutlineIcon";
+import { fetchOutlookEventAttachments } from "../../../store/services/outlook";
 
 const EventDetailOverlay = ({
   event,
@@ -31,6 +32,31 @@ const EventDetailOverlay = ({
   const joinByPhone = conferenceData?.entryPoints?.find(
     (entry) => entry.entryPointType === "phone",
   );
+
+  // Unlike Google, Graph's calendarView response only ever carries a
+  // hasAttachments flag on the event — the attachment list itself is a
+  // separate resource, so it has to be fetched on demand once this overlay
+  // actually opens rather than being available on `attachments` already.
+  const [outlookAttachments, setOutlookAttachments] = useState([]);
+
+  useEffect(() => {
+    if (event.provider !== "outlook" || !event.hasAttachments) {
+      setOutlookAttachments([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetchOutlookEventAttachments(event.id).then((items) => {
+      if (!cancelled) setOutlookAttachments(items);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id, event.provider, event.hasAttachments]);
+
+  const resolvedAttachments =
+    event.provider === "outlook" ? outlookAttachments : attachments;
 
   return (
     <div className="h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
@@ -57,7 +83,9 @@ const EventDetailOverlay = ({
           <h2 className="font-medium text-xs">Reminder</h2>
           <Reminder reminders={reminders} />
         </div> */}
-        {attachments?.length ? <Attachments attachments={attachments} /> : null}
+        {resolvedAttachments?.length ? (
+          <Attachments attachments={resolvedAttachments} />
+        ) : null}
         {joinByPhone && <JoinByPhone joinByPhone={joinByPhone} />}
         {location && <Location location={location} />}
         {hangoutLink ? (

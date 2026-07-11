@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 
-import { TIME_FORMAT_CHANGE_EVENT } from "../components/Setting/Appearance/TimeFormat";
-import { getStoredTimeFormat } from "../utils/timeFormat";
+import { getStoredTimeFormat, TIME_FORMAT_CHANGE_EVENT } from "../utils/timeFormat";
 
 const useTimeFormat = () => {
   const [timeFormat, setTimeFormat] = useState(getStoredTimeFormat);
 
   useEffect(() => {
-    const handler = (event) => {
-      const nextValue = event.detail;
-      setTimeFormat(nextValue === "24" ? "24" : "12");
-    };
-
+    const handler = (event) =>
+      setTimeFormat(event.detail === "24" ? "24" : "12");
     window.addEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
     return () => window.removeEventListener(TIME_FORMAT_CHANGE_EVENT, handler);
   }, []);

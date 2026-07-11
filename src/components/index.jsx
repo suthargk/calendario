@@ -11,13 +11,12 @@ const CalendarApp = ({
   isHolidaySectionLoading,
   setIsHolidaySectionLoading,
   setIsEventSectionLoading,
-  setIsAppLoading
 }) => {
   const [reset, setReset] = useState(Math.random());
   const [isSettingPageOpen, setIsSettingPageOpen] = useState(false);
 
   if (isSettingPageOpen) {
-    return <Setting setIsSettingPageOpen={setIsSettingPageOpen} setIsAppLoading={setIsAppLoading} />;
+    return <Setting setIsSettingPageOpen={setIsSettingPageOpen} />;
   }
 
   return (

@@ -34,10 +34,17 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
   const handleSyncNow = async () => {
     setIsSyncing(true);
     try {
-      await Promise.all([
-        fetchEvents({ setIsEventSectionLoading: () => {} }),
-        fetchHolidays({ setIsHolidaySectionLoading: () => {} }),
-      ]);
+      // Scoped to this row's provider — fetchEvents would otherwise also
+      // re-fetch (and touch the last-synced timestamp of) whichever other
+      // provider happens to be connected. Holidays are Google-only, so
+      // there's nothing to sync there for an Outlook account.
+      const tasks = [
+        fetchEvents({ setIsEventSectionLoading: () => {}, provider }),
+      ];
+      if (provider === "google") {
+        tasks.push(fetchHolidays({ setIsHolidaySectionLoading: () => {} }));
+      }
+      await Promise.all(tasks);
     } catch (error) {
       console.log("Error syncing calendar:", error);
     } finally {

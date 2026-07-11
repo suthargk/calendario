@@ -50,7 +50,6 @@ const AccountDetail = ({
   dispatch,
   onBack,
   onClose,
-  setIsAppLoading,
 }) => {
   const { t } = useTranslation();
   const [isSyncing, setIsSyncing] = useState(false);
@@ -67,10 +66,17 @@ const AccountDetail = ({
   const handleSyncNow = async () => {
     setIsSyncing(true);
     try {
-      await Promise.all([
-        fetchEvents({ setIsEventSectionLoading: () => {} }),
-        fetchHolidays({ setIsHolidaySectionLoading: () => {} }),
-      ]);
+      // Scoped to this account's provider — fetchEvents would otherwise
+      // also re-fetch (and touch the last-synced timestamp of) whichever
+      // other provider happens to be connected. Holidays are Google-only,
+      // so there's nothing to sync there for an Outlook account.
+      const tasks = [
+        fetchEvents({ setIsEventSectionLoading: () => {}, provider }),
+      ];
+      if (provider === "google") {
+        tasks.push(fetchHolidays({ setIsHolidaySectionLoading: () => {} }));
+      }
+      await Promise.all(tasks);
     } catch (error) {
       console.log("Error syncing calendar:", error);
     } finally {
@@ -80,19 +86,21 @@ const AccountDetail = ({
 
   const handleDisconnect = async () => {
     setIsDisconnecting(true);
-    setIsAppLoading(true);
     try {
       await config.signOut();
       dispatch({
         type: config.authAction,
         payload: { isSignedIn: false, access_token: null },
       });
+      // Re-fetch so the merged event list drops this provider's events
+      // immediately instead of leaving stale entries around until the next
+      // popup open.
+      fetchEvents({ setIsEventSectionLoading: () => {} });
       onBack();
     } catch (error) {
       console.error("Error signing out:", error);
     } finally {
       setIsDisconnecting(false);
-      setIsAppLoading(false);
     }
   };
 
