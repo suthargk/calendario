@@ -65,7 +65,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
         </h2>
         <div
           onClick={() => setIsSettingPageOpen(false)}
-          className="absolute top-0 right-0 p-[3px] cursor-pointer text-gray-400 dark:text-slate-500  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className="absolute top-0 right-0 p-[3px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
         >
           <CloseSolidIcon className="w-5 h-5 " />
         </div>

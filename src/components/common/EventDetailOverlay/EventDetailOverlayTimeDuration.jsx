@@ -53,7 +53,7 @@ const EventDetailOverlayTimeDuration = ({
           <TimeClockOutlinedIcon
             width={13}
             height={13}
-            className="text-gray-400 dark:text-slate-500"
+            className="text-gray-400 dark:text-slate-400"
           />
           {t("duration")}
         </h2>

@@ -87,7 +87,7 @@ const DropDown = ({ options, storageKey, onChange }) => {
         <div
           ref={menuRef}
           className={[
-            "z-10 absolute shadow-md left-0 border border-gray-200 dark:border-slate-700 rounded-md w-full bg-white dark:bg-slate-900 max-h-[180px] overflow-auto",
+            "z-10 absolute shadow-md left-0 border border-gray-200 dark:border-slate-700 rounded-md w-full bg-white dark:bg-slate-800 max-h-[180px] overflow-auto",
             menuPlacement === "up" ? "bottom-full mb-1" : "top-full mt-1",
           ].join(" ")}
         >
@@ -96,7 +96,7 @@ const DropDown = ({ options, storageKey, onChange }) => {
               <div
                 key={option.value || option.title}
                 onClick={() => handleSelect(option)}
-                className="hover:bg-blue-200 dark:hover:bg-slate-800 p-1 pl-2 text-sm cursor-pointer text-gray-700 dark:text-slate-100"
+                className="hover:bg-blue-200 dark:hover:bg-slate-700 p-1 pl-2 text-sm cursor-pointer text-gray-700 dark:text-slate-100"
               >
                 {option.title}
               </div>

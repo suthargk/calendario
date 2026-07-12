@@ -194,7 +194,7 @@ const CalendarEventCard = ({
   return (
     <motion.button
       onClick={() => handleEventOpen(event.id)}
-      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-900 dark:border-slate-700 transition-opacity duration-300 ${
+      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${
         isFinished ? "opacity-50" : ""
       }`}
     >
@@ -253,13 +253,13 @@ const CalendarEventCard = ({
             )}
           </div>
           <p
-            className={`text-xs opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
+            className={`text-xs opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400`}
           >
             {startTimeFormat.time} - {endTimeFormat.time}
           </p>
           {isOpen && (
             <p
-              className={`text-xs opacity-75  ${textColor[color].darkest} dark:text-slate-400`}
+              className={`text-xs opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400`}
               dangerouslySetInnerHTML={{ __html: eventDescription }}
             />
           )}

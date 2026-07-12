@@ -28,7 +28,7 @@ const CalendarTimezoneFooter = ({ calendarId, provider }) => {
           <CalendarSecondaryIcon
             width={13}
             height={13}
-            className="shrink-0 text-gray-400 dark:text-slate-500"
+            className="shrink-0 text-gray-400 dark:text-slate-400"
           />
           <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
             {t("calendar")}
@@ -43,7 +43,7 @@ const CalendarTimezoneFooter = ({ calendarId, provider }) => {
             <span className="truncate">{getCalendarDisplayName(calendar, t)}</span>
           </p>
         ) : (
-          <p className="text-xs text-gray-400 dark:text-slate-500">—</p>
+          <p className="text-xs text-gray-400 dark:text-slate-400">—</p>
         )}
       </div>
       <div className="min-w-0 space-y-1 pl-3">
@@ -51,14 +51,14 @@ const CalendarTimezoneFooter = ({ calendarId, provider }) => {
           <GlobeOutlineIcon
             width={13}
             height={13}
-            className="shrink-0 text-gray-400 dark:text-slate-500"
+            className="shrink-0 text-gray-400 dark:text-slate-400"
           />
           <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
             {t("timeZone")}
           </p>
         </div>
         <p className="text-xs text-gray-700 dark:text-slate-300">{getGmtLabel()}</p>
-        <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">
+        <p className="text-[11px] text-gray-400 dark:text-slate-400 truncate">
           {getSystemTimeZone()}
         </p>
       </div>

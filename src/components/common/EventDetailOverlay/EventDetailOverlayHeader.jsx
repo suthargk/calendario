@@ -11,7 +11,7 @@ const PageHeader = ({ setIsEventDetailOverlayOpen, onDeleteEvent }) => {
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
 
   return (
-    <div className="relative p-2.5 border-b border-gray-200 flex items-center justify-between dark:bg-slate-800 dark:border-gray-700">
+    <div className="relative p-2.5 border-b border-gray-200 flex items-center justify-between dark:bg-slate-800 dark:border-slate-700">
       <button
         className={`flex items-center gap-1 ${textColor[accentColor].dark}`}
         onClick={() => setIsEventDetailOverlayOpen(false)}

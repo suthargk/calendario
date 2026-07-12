@@ -102,7 +102,7 @@ const AttachmentCard = ({ attachment }) => {
         <DownloadIcon
           width={14}
           height={14}
-          className="shrink-0 text-gray-400 dark:text-slate-500"
+          className="shrink-0 text-gray-400 dark:text-slate-400"
         />
       </a>
     );
@@ -120,7 +120,7 @@ const AttachmentCard = ({ attachment }) => {
         <DownloadIcon
           width={14}
           height={14}
-          className="shrink-0 text-gray-400 dark:text-slate-500"
+          className="shrink-0 text-gray-400 dark:text-slate-400"
         />
       </button>
     );

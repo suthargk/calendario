@@ -40,7 +40,7 @@ const AlertOverlay = ({
             {showCloseButton && (
               <button
                 onClick={() => setIsAlertOverlayOpen(false)}
-                className="absolute right-3 top-3 rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                className="absolute right-3 top-3 rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
               >
                 <CloseSolidIcon width={16} height={16} />
               </button>

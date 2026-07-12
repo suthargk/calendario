@@ -29,7 +29,7 @@ const Tab = ({
       style={{
         WebkitTapHighlightColor: "transparent",
       }}
-      className={`relative flex items-center w-full justify-center focus:outline-2 focus:outline-blue-500 ${
+      className={`relative flex items-center w-full justify-center focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 ${
         tabActive === tabValue
           ? "text-gray-900 dark:text-slate-50"
           : "text-gray-500 dark:text-slate-400"

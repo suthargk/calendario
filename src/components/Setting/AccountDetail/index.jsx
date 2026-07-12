@@ -114,7 +114,7 @@ const AccountDetail = ({
         <button
           type="button"
           onClick={onBack}
-          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-500  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
         >
           <PrevChevron className="w-3 h-3" />
         </button>
@@ -124,7 +124,7 @@ const AccountDetail = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-[3px] cursor-pointer text-gray-400 dark:text-slate-500  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className="p-[3px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
         >
           <CloseSolidIcon className="w-5 h-5" />
         </button>
@@ -216,7 +216,7 @@ const AccountDetail = ({
           {isDisconnecting ? t("disconnecting") : t(config.disconnectLabelKey)}
         </button>
 
-        <p className="flex items-start gap-1.5 text-[10px] text-gray-400 dark:text-slate-500 px-1">
+        <p className="flex items-start gap-1.5 text-[10px] text-gray-400 dark:text-slate-400 px-1">
           <ShieldIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           {t("dataSecurityNote")}
         </p>

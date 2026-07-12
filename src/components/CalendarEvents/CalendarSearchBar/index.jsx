@@ -55,7 +55,7 @@ const CalendarSearchBar = ({
           onFocus={() => setInputSelect(false)}
           onBlur={() => setInputSelect(true)}
           style={{ borderWidth: 1, paddingBottom: "5px", paddingTop: "5px" }}
-          className="pl-9 pr-10 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm focus:outline-2 focus:outline-blue-500 dark:bg-slate-800"
+          className="pl-9 pr-10 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 dark:bg-slate-800"
           placeholder={t("search")}
         />
         {
@@ -79,7 +79,7 @@ const CalendarSearchBar = ({
       </div>
 
       <button
-        className="z-10 w-9 absolute right-0 pl-1 h-full focus:outline-2 focus:outline-blue-500"
+        className="z-10 w-9 absolute right-0 pl-1 h-full focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
         onMouseEnter={() => setOnSortMouseOver(true)}
         onMouseLeave={() => setOnSortMouseOver(false)}
         onFocus={() => setOnSortMouseOver(true)}

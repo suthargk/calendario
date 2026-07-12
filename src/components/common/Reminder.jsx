@@ -16,7 +16,7 @@ const Reminder = ({ reminders, icon }) => {
             {reminders?.overrides
               ? reminders?.overrides?.[0].minutes + " min"
               : "30 min"}{" "}
-            <span className="text-gray-600 opacity-85 dark:text-slate-400">
+            <span className="text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
               {t("before")}
             </span>
           </p>

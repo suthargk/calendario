@@ -31,7 +31,7 @@ const MinimalisticCalendarTop = ({
     >
       <button
         onClick={handlePrevMonth}
-        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500"
+        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
         onMouseEnter={() => setOnPrevMonthMouseOver(true)}
         onMouseLeave={() => setOnPrevMonthMouseOver(false)}
         onFocus={() => setOnPrevMonthMouseOver(true)}
@@ -47,7 +47,7 @@ const MinimalisticCalendarTop = ({
       </div>
       <button
         onClick={handleNextMonth}
-        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500"
+        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
         onMouseEnter={() => setOnNextMonthMouseOver(true)}
         onMouseLeave={() => setOnNextMonthMouseOver(false)}
         onFocus={() => setOnNextMonthMouseOver(true)}

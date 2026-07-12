@@ -59,7 +59,7 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
 
   if (isLoading) {
     return (
-      <p className="text-[11px] text-gray-400 dark:text-slate-500">
+      <p className="text-[11px] text-gray-400 dark:text-slate-400">
         {t("loadingCalendars")}
       </p>
     );
@@ -67,7 +67,7 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
 
   if (!list.length) {
     return (
-      <p className="text-[11px] text-gray-400 dark:text-slate-500">
+      <p className="text-[11px] text-gray-400 dark:text-slate-400">
         {t("noCalendarsFound")}
       </p>
     );

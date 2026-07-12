@@ -82,7 +82,7 @@ const CalendarHeader = ({
         <button
           onClick={handleToday}
           style={{ fontSize: "13px" }}
-          className="focus:outline-2 dark:border-slate-700 focus:outline-blue-500 border border-gray-150 font-medium px-2 rounded-lg flex justify-center items-center"
+          className="focus:outline-2 dark:border-slate-700 focus:outline-blue-500 dark:focus:outline-blue-400 border border-gray-150 font-medium px-2 rounded-lg flex justify-center items-center"
         >
           {t("today")}
         </button>
@@ -92,7 +92,7 @@ const CalendarHeader = ({
           </span>
         )}
         <button
-          className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus:outline-2 focus:outline-blue-500 ${
+          className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 ${
             isFullCalendar
               ? "bg-gray-100 text-gray-600 dark:text-slate-50 dark:bg-slate-700"
               : ""
@@ -164,7 +164,7 @@ const CalendarHeader = ({
           onMouseLeave={() => setOnSettingMouseOver(false)}
           onFocus={() => setOnSettingMouseOver(true)}
           onBlur={() => setOnSettingMouseOver(false)}
-          className="relative p-0.5 duration-300 dark:hover:text-gray-50 dark:hover:bg-gray-700 hover:bg-gray-100 rounded-md hover:text-gray-600 focus:outline-2 focus:outline-blue-500"
+          className="relative p-0.5 duration-300 dark:hover:text-slate-50 dark:hover:bg-slate-700 hover:bg-gray-100 rounded-md hover:text-gray-600 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
         >
           <SettingIcon width={23} height={23} />
           {onSettingMouseOver && (

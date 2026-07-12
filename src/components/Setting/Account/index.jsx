@@ -98,7 +98,7 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
       <div className="border border-gray-200 p-2 rounded-md flex items-center justify-between dark:border-slate-700">
         <div className="flex items-center space-x-2 min-w-0">
           <RefreshIcon
-            className={`w-4 h-4 text-gray-400 dark:text-slate-500 shrink-0 ${
+            className={`w-4 h-4 text-gray-400 dark:text-slate-400 shrink-0 ${
               isSyncing ? "animate-spin" : ""
             }`}
           />

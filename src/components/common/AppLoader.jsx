@@ -46,7 +46,7 @@ const AppLoader = ({ title, description }) => {
           {title}
         </p>
         {description && (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-gray-400 dark:text-slate-500">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-gray-400 dark:text-slate-400">
             {description}
             <span className="inline-flex gap-0.5">
               {[0, 1, 2].map((i) => (

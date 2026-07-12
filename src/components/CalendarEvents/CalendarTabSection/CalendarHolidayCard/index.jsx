@@ -17,14 +17,14 @@ const CalendarHolidayCard = ({ holiday }) => {
 
   return (
     <div
-      className={`p-4 block rounded-xl space-y-3 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light}  dark:from-slate-800 dark:to-slate-900 dark:border-slate-700`}
+      className={`p-4 block rounded-xl space-y-3 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700`}
     >
       <div className="space-y-0.5">
         <h2 className={`text-sm ${HeadingTextColor[color]} dark:text-slate-50`}>
           {summary || "(No title)"}
         </h2>
         <p
-          className={`text-xs uppercase opacity-75 ${textColor[color].darkest} dark:text-slate-400`}
+          className={`text-xs uppercase opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400`}
         >
           {startDate} - {endDate}
         </p>

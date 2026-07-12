@@ -369,14 +369,14 @@ const EventCardDetail = ({
             <p className="text-sm space-y-1 dark:text-slate-50">
               <span>
                 {attendees.length} {t("attendee")}{" "}
-                <span className="text-gray-600 opacity-85 dark:text-slate-400">
+                <span className="text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
                   ({totalAttendeesResponse} {t("confirmed")})
                 </span>
               </span>{" "}
               <Attendees
                 attendees={attendees}
                 color={color}
-                className="outline outline-1 outline-gray-200 rounded-full dark:outline-gray-500"
+                className="outline outline-1 outline-gray-200 rounded-full dark:outline-slate-500"
               />
             </p>
           </EventCardDetailItem>
@@ -420,7 +420,7 @@ const EventCardDetail = ({
             <p className="min-w-0 text-sm space-y-1 grow dark:text-slate-50">
               <span>{meetingProviderLabel}</span>
 
-              <p className="relative text-sm text-gray-600 opacity-85 dark:text-slate-400">
+              <p className="relative text-sm text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
                 <span ref={meetingLinkRef} className="block truncate pr-6">
                   {meetingLinkLabel}
                 </span>
