@@ -179,24 +179,45 @@ const setOutlookTokens = (accessToken, refreshToken, expiresInSeconds) =>
     );
   });
 
+// Thrown only when Microsoft has explicitly told us the refresh token is
+// dead (invalid_grant: revoked, expired, or superseded by a rotation we
+// lost). Every other failure — network error, timeout, 429, 5xx — is
+// transient and must NOT be treated the same way, or a momentary blip at
+// the ~1hr refresh boundary wipes a perfectly good refresh token and forces
+// an interactive re-login every hour.
+class OutlookRefreshTokenInvalidError extends Error {}
+
 const refreshOutlookToken = async () => {
   const refreshToken = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
   const clientId = getOutlookClientId();
 
   if (!refreshToken || !clientId) return null;
 
-  const response = await fetch(OUTLOOK_TOKEN_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      scope: OUTLOOK_SCOPES,
-    }).toString(),
-  });
+  let response;
+  try {
+    response = await fetch(OUTLOOK_TOKEN_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        scope: OUTLOOK_SCOPES,
+      }).toString(),
+    });
+  } catch {
+    // Network error reaching Microsoft — transient, leave stored tokens alone.
+    return null;
+  }
 
-  if (!response.ok) return null;
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    if (errorBody?.error === "invalid_grant") {
+      throw new OutlookRefreshTokenInvalidError(errorBody.error_description || "invalid_grant");
+    }
+    // Anything else (429, 5xx, malformed response, ...) is transient.
+    return null;
+  }
 
   const body = await response.json();
   await setOutlookTokens(body.access_token, body.refresh_token || refreshToken, body.expires_in);
@@ -235,14 +256,20 @@ const getValidOutlookAccessToken = async ({ forceRefresh = false } = {}) => {
 
   if (!forceRefresh && !isExpired) return accessToken;
 
-  const freshToken = await refreshOutlookTokenDeduped();
-  if (!freshToken) {
-    // The refresh token itself was rejected (revoked or genuinely expired)
-    // rather than just racing — clear it so the popup shows the sign-in
-    // screen instead of silently retrying a doomed refresh forever.
-    await setOutlookTokens(null, null, 0);
+  try {
+    return await refreshOutlookTokenDeduped();
+  } catch (error) {
+    if (error instanceof OutlookRefreshTokenInvalidError) {
+      // Microsoft explicitly rejected the refresh token (revoked/expired) —
+      // clear it so the popup shows the sign-in screen instead of silently
+      // retrying a doomed refresh forever.
+      await setOutlookTokens(null, null, 0);
+    }
+    // Transient failures (network, 429, 5xx) fall through here too: leave
+    // the existing tokens in storage untouched and let the next alarm tick
+    // or manual retry try again.
+    return null;
   }
-  return freshToken;
 };
 
 // --- Interactive sign-in. This *must* run here rather than in the popup:
