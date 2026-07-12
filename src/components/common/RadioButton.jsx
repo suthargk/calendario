@@ -3,15 +3,33 @@ import React, { useContext } from "react";
 import { motion } from "framer-motion";
 
 import { AccentColorContext } from "../../App";
-import { borderColor, shadowRadientColor } from "../../color";
+import { borderColor, shadowRadientColor, subtleBgColor } from "../../color";
 
-const RadioButton = ({ value, label, id, onChange, className }) => {
+const RadioButton = ({
+  value,
+  label,
+  description,
+  id,
+  groupName,
+  onChange,
+  className,
+  variant = "card",
+}) => {
   const { accentColor } = useContext(AccentColorContext);
+
+  const wrapperClassName =
+    variant === "plain"
+      ? "flex items-start gap-2.5 cursor-pointer text-left"
+      : `flex items-start gap-2.5 cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+          value
+            ? `${borderColor[accentColor].dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`
+            : "border-gray-200 hover:border-gray-300 dark:border-slate-700 dark:hover:border-slate-600"
+        }`;
 
   return (
     <label
       htmlFor={id}
-      className={`flex items-center gap-2 cursor-pointer text-gray-500 ${className}`}
+      className={`${wrapperClassName} ${className || ""}`}
     >
       <motion.div
         animate={value ? { scale: 1.15 } : { scale: 1 }}
@@ -20,10 +38,10 @@ const RadioButton = ({ value, label, id, onChange, className }) => {
           velocity: 5,
           mass: 0.5,
         }}
-        className={`w-3.5 h-3.5 rounded-full  ${
+        className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded-full ${
           value
             ? `border-[4.5px] ${borderColor[accentColor].dark}  bg-white ${shadowRadientColor[accentColor]}`
-            : "bg-white border border-gray-200 dark:bg-slate-800 dark:border-slate-700"
+            : "bg-white border border-gray-300 dark:bg-slate-800 dark:border-slate-600"
         }`}
       />
       <input
@@ -31,10 +49,19 @@ const RadioButton = ({ value, label, id, onChange, className }) => {
         id={id}
         type="radio"
         checked={value}
-        name={id}
+        name={groupName || id}
         onChange={onChange}
       />
-      <span>{label}</span>
+      <span className="flex flex-col text-gray-500">
+        <span className="text-sm font-medium text-gray-900 dark:text-slate-50">
+          {label}
+        </span>
+        {description && (
+          <span className="text-xs text-gray-500 dark:text-slate-400">
+            {description}
+          </span>
+        )}
+      </span>
     </label>
   );
 };

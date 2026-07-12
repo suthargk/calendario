@@ -6,6 +6,8 @@ import {
   motion,
 } from 'framer-motion';
 
+import CloseSolidIcon from '../../assets/icons/CloseSolidIcon';
+
 const AlertOverlay = ({
   isAlertOverlayOpen,
   icon,
@@ -14,6 +16,8 @@ const AlertOverlay = ({
   footerAction,
   body,
   setIsAlertOverlayOpen,
+  showCloseButton = false,
+  width = "w-[300px]",
 }) => {
   const iconBgColor = icon ? icon.props.className.split("-")[1] : "";
 
@@ -32,23 +36,33 @@ const AlertOverlay = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="rounded-lg w-72 divide-y dark:divide-slate-700 border-gray-100 border dark:border-slate-700 divide-gray-200 z-50 bg-white shadow-2xl dark:bg-slate-800"
+            className={`relative rounded-2xl ${width} divide-y dark:divide-slate-700 border-gray-100 border dark:border-slate-700 divide-gray-200 z-50 bg-white shadow-2xl dark:bg-slate-800`}
           >
+            {showCloseButton && (
+              <button
+                onClick={() => setIsAlertOverlayOpen(false)}
+                className="absolute right-3 top-3 rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+              >
+                <CloseSolidIcon width={16} height={16} />
+              </button>
+            )}
             <div className="p-4 flex flex-col items-center justify-center text-center">
               {icon && (
                 <div
-                  className={`mb-2 rounded-full p-1 bg-${iconBgColor}-100 dark:bg-transparent dark:mb-1`}
+                  className={`mb-3 rounded-full p-3.5 bg-${iconBgColor}-100 dark:bg-${iconBgColor}-500/10`}
                 >
                   {icon}
                 </div>
               )}
-              <h3 className={`mb-0.5 ${title.className}`}>{title.title}</h3>
+              <h3 className="mb-1 text-base font-semibold text-gray-900 dark:text-slate-50">
+                {title}
+              </h3>
               {description && (
                 <p className="text-gray-500 font-light text-sm dark:text-slate-400">
                   {description}
                 </p>
               )}
-              {body && body}
+              {body && <div className="w-full mt-3 space-y-2">{body}</div>}
             </div>
             {footerAction}
           </div>

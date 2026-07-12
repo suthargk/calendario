@@ -17,6 +17,7 @@ import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
 import {
+  deleteFollowingOutlookEvents,
   deleteOutlookEvent,
   fetchOutlookEventsForRange,
   respondToOutlookEvent,
@@ -324,8 +325,6 @@ export const deleteEvent = ({
   setIsLoading,
   eventId,
   calendarId = "primary",
-  userSelectedDateFormat,
-  deleteType,
   provider = "google",
 }) => {
   if (provider === "outlook") {
@@ -335,9 +334,7 @@ export const deleteEvent = ({
   setIsLoading(true);
   return axios
     .delete(
-      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}${
-        deleteType === "this_event" ? "_" + userSelectedDateFormat : ""
-      }`,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
         headers: getRequestHeaders(),
       }
@@ -348,22 +345,51 @@ export const deleteEvent = ({
     .finally(() => setIsLoading(false));
 };
 
+// Recurring instances fetched via events.list (singleEvents=true) don't carry
+// the series' `recurrence` RRULE — only the series master does. Fetch it
+// directly by id so callers can read/patch the actual RRULE.
+export const fetchGoogleEventById = ({ eventId, calendarId = "primary" }) => {
+  return axios
+    .get(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
+      {
+        headers: getRequestHeaders(),
+      }
+    )
+    .then((res) => res.data);
+};
+
 export const deleteFollowingEvents = ({
   setIsLoading,
   recurrenceCondition,
   eventId,
   calendarId = "primary",
+  provider = "google",
+  untilDate,
 }) => {
+  if (provider === "outlook") {
+    return deleteFollowingOutlookEvents({
+      setIsLoading,
+      seriesMasterId: eventId,
+      untilDate,
+    });
+  }
+
   setIsLoading(true);
-  return axios.patch(
-    ` https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
-    {
-      recurrence: recurrenceCondition,
-    },
-    {
-      headers: getRequestHeaders(),
-    }
-  );
+  return axios
+    .patch(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
+      {
+        recurrence: recurrenceCondition,
+      },
+      {
+        headers: getRequestHeaders(),
+      }
+    )
+    .catch((err) => {
+      console.log(err);
+    })
+    .finally(() => setIsLoading(false));
 };
 
 export const respondToEvent = async ({

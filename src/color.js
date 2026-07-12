@@ -630,21 +630,6 @@ export const getEventLeftBorderColorClass = (color, isOngoing) =>
     ? "border-l-green-500 dark:border-l-green-400"
     : borderColor[color].dark.replace("border-", "border-l-");
 
-export const getRsvpButtonClassName = (color, responseStatus, isSelected) => {
-  const baseClassName =
-    "border px-3 py-0.5 rounded-2xl text-sm transition-colors";
-
-  if (!isSelected) {
-    return `${baseClassName} ${borderColor[color].dark} dark:text-slate-500 dark:border-slate-500`;
-  }
-
-  if (responseStatus === "accepted") {
-    return `${baseClassName} ${bgColor[color].dark} text-white border-transparent dark:bg-slate-500`;
-  }
-
-  return `${baseClassName} bg-red-500 text-white border-transparent dark:bg-red-600`;
-};
-
 export const shadowRadientColor = {
   slate: "dark:shadow-[rgb(100,116,139)_0px_0px_8px_1px]",
   gray: "dark:shadow-[rgb(107,114,128)_0px_0px_8px_1px]",

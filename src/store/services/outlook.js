@@ -71,6 +71,14 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
     id: event.id,
     calendarId,
     provider: "outlook",
+    // Graph's calendarView expands recurring series into occurrence
+    // instances the same way Google's singleEvents=true does: each
+    // occurrence carries `seriesMasterId` (the series' own event id) but not
+    // its own `recurrence` object, which only lives on the series master.
+    // Normalized to `recurringEventId` to match Google's shape so the rest
+    // of the app can detect "is this recurring?" without branching on
+    // provider.
+    recurringEventId: event.seriesMasterId,
     summary: event.subject || "",
     description: event.bodyPreview || "",
     location: event.location?.displayName || "",
@@ -309,6 +317,75 @@ export const deleteOutlookEvent = ({ setIsLoading, eventId }) => {
   return axios
     .delete(`${GRAPH_BASE}/me/events/${eventId}`, {
       headers: getOutlookRequestHeaders(),
+    })
+    .catch((err) => {
+      console.log(err);
+    })
+    .finally(() => setIsLoading(false));
+};
+
+const fetchOutlookEventById = async (eventId) => {
+  const request = () =>
+    axios.get(`${GRAPH_BASE}/me/events/${eventId}`, {
+      headers: getOutlookRequestHeaders(),
+    });
+
+  try {
+    const res = await request();
+    return res.data;
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      try {
+        const res = await refreshAuthAndRetry(request);
+        return res.data;
+      } catch (refreshError) {
+        console.log(
+          "Unable to refresh Outlook token, clearing authentication"
+        );
+        await signOutAfterAuthFailure();
+        throw refreshError;
+      }
+    }
+    throw error;
+  }
+};
+
+// Graph has no single call to truncate a series the way Google's RRULE
+// UNTIL patch does — the series master's own `recurrence` has to be read
+// first so its `pattern` can be carried over while only `range` is
+// shortened to end the day before the selected occurrence.
+export const deleteFollowingOutlookEvents = ({
+  setIsLoading,
+  seriesMasterId,
+  untilDate, // "YYYY-MM-DD" — last date the series should still occur on
+}) => {
+  setIsLoading(true);
+
+  return fetchOutlookEventById(seriesMasterId)
+    .then((seriesMaster) => {
+      const { pattern, range } = seriesMaster.recurrence;
+
+      const request = () =>
+        axios.patch(
+          `${GRAPH_BASE}/me/events/${seriesMasterId}`,
+          {
+            recurrence: {
+              pattern,
+              range: {
+                type: "endDate",
+                startDate: range.startDate,
+                endDate: untilDate,
+                recurrenceTimeZone: range.recurrenceTimeZone,
+              },
+            },
+          },
+          { headers: getOutlookRequestHeaders() }
+        );
+
+      return request().catch((error) => {
+        if (isUnauthorizedError(error)) return refreshAuthAndRetry(request);
+        throw error;
+      });
     })
     .catch((err) => {
       console.log(err);

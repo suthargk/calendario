@@ -23,15 +23,17 @@ import {
   bgLinearGradientColor,
   borderColor,
   getEventLeftBorderColorClass,
-  getRsvpButtonClassName,
   HeadingTextColor,
   textColor,
 } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
 import { respondToEvent } from "../../../../store/services";
+import { fetchEventsAPI } from "../../../../store/services/utils";
 import { UPDATE_EVENT } from "../../../../store/actions";
 import Attendees from "./Attendees";
 import EventCardDetail from "./EventCardDetail";
+import { RSVP_ROW_THEME } from "./rsvpConfig";
+import RsvpOverlay from "./RsvpOverlay";
 
 const CalendarEventCard = ({
   setIsEventSectionLoading,
@@ -46,6 +48,7 @@ const CalendarEventCard = ({
   const { t } = useTranslation();
   const [isRsvpLoading, setIsRsvpLoading] = useState(false);
   const [optimisticResponse, setOptimisticResponse] = useState(null);
+  const [isRsvpOverlayOpen, setIsRsvpOverlayOpen] = useState(false);
   const {
     summary,
     hangoutLink = "",
@@ -62,6 +65,11 @@ const CalendarEventCard = ({
     status,
     provider,
   } = event;
+  // Google's events.list (singleEvents=true) and Graph's calendarView both
+  // expand recurring series into per-occurrence items carrying a
+  // `recurringEventId` pointing at the series. RSVPing on that id (instead
+  // of the occurrence's own id) applies the response to the whole series.
+  const isRecurringEvent = Boolean(event.recurringEventId);
   const timeFormat = useTimeFormat();
 
   const startTimeFormat = useMemo(
@@ -117,6 +125,10 @@ const CalendarEventCard = ({
     (attendee) => attendee.self,
   )?.responseStatus;
   const userResponseStatus = optimisticResponse ?? serverResponseStatus;
+  const hasResponded =
+    userResponseStatus === "accepted" ||
+    userResponseStatus === "tentative" ||
+    userResponseStatus === "declined";
 
   useEffect(() => {
     if (optimisticResponse && serverResponseStatus === optimisticResponse) {
@@ -124,24 +136,37 @@ const CalendarEventCard = ({
     }
   }, [optimisticResponse, serverResponseStatus]);
 
-  const handleRsvp = async (e, responseStatus) => {
-    e.stopPropagation();
+  const handleRsvpSave = async (responseStatus, scope) => {
     if (isRsvpLoading) return;
+
+    const isSeriesScope = scope === "all_events";
 
     setIsRsvpLoading(true);
     setOptimisticResponse(responseStatus);
     try {
       const res = await respondToEvent({
-        eventId: event.id,
+        eventId: isSeriesScope ? event.recurringEventId : event.id,
         calendarId: event.calendarId,
         attendees,
         responseStatus,
         provider: event.provider || "google",
       });
-      dispatch({
-        type: UPDATE_EVENT,
-        payload: { ...res.data, calendarId: event.calendarId },
-      });
+
+      if (isSeriesScope) {
+        // The response above targets the series master, whose id differs
+        // from this occurrence's — dispatching it as an UPDATE_EVENT would
+        // either miss the displayed card or insert a spurious duplicate.
+        // Refetch instead so every visible occurrence in this series picks
+        // up the new response.
+        fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+      } else {
+        dispatch({
+          type: UPDATE_EVENT,
+          payload: { ...res.data, calendarId: event.calendarId },
+        });
+      }
+
+      setIsRsvpOverlayOpen(false);
     } catch (err) {
       console.log(err);
       setOptimisticResponse(null);
@@ -149,6 +174,21 @@ const CalendarEventCard = ({
       setIsRsvpLoading(false);
     }
   };
+
+  const rsvpRowTheme =
+    RSVP_ROW_THEME[hasResponded ? userResponseStatus : "unresponded"];
+  const rsvpStatusLabel =
+    userResponseStatus === "accepted"
+      ? t("rsvpGoingLabel")
+      : userResponseStatus === "tentative"
+        ? t("rsvpMaybe")
+        : t("rsvpNotGoingLabel");
+  const rsvpStatusDescription =
+    userResponseStatus === "accepted"
+      ? t("rsvpGoingDescription")
+      : userResponseStatus === "tentative"
+        ? t("rsvpMaybeDescription")
+        : t("rsvpNotGoingDescription");
 
   return (
     <motion.button
@@ -268,41 +308,54 @@ const CalendarEventCard = ({
           attachments={attachments}
           meetingStatus={status}
           setIsEventSectionLoading={setIsEventSectionLoading}
+          rsvpSection={
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsRsvpOverlayOpen(true);
+              }}
+              className={`flex w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors ${rsvpRowTheme.surface}`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${rsvpRowTheme.badge}`}
+                >
+                  <rsvpRowTheme.icon width={12} height={12} />
+                </span>
+                <span className="min-w-0">
+                  <span
+                    className={`block text-xs font-semibold ${rsvpRowTheme.text}`}
+                  >
+                    {hasResponded ? rsvpStatusLabel : t("respondToInvitation")}
+                  </span>
+                  <span
+                    className={`block truncate text-[10px] opacity-80 ${rsvpRowTheme.text}`}
+                  >
+                    {hasResponded
+                      ? rsvpStatusDescription
+                      : t("respondToInvitationDescription")}
+                  </span>
+                </span>
+              </div>
+              <span
+                className={`shrink-0 inline-flex items-center gap-1 rounded-full border bg-white/60 px-2.5 py-1 text-xs font-medium dark:bg-slate-900/30 ${rsvpRowTheme.chipBorder} ${rsvpRowTheme.text}`}
+              >
+                {hasResponded ? t("edit") : t("rsvp")}
+                <DownChevronIcon width={10} height={10} />
+              </span>
+            </button>
+          }
         />
       )}
-      {isOpen && (
-        <div className="flex justify-between items-center">
-          <span
-            className={`text-[13px] ${textColor[color].darkest} dark:text-slate-500`}
-          >
-            {t("rsvpPrompt")}
-          </span>
-          <div className={`flex gap-2  ${textColor[color].dark}`}>
-            <button
-              className={getRsvpButtonClassName(
-                color,
-                "declined",
-                userResponseStatus === "declined",
-              )}
-              onClick={(e) => handleRsvp(e, "declined")}
-              disabled={isRsvpLoading}
-            >
-              {t("rsvpNo")}
-            </button>
-            <button
-              className={getRsvpButtonClassName(
-                color,
-                "accepted",
-                userResponseStatus === "accepted",
-              )}
-              onClick={(e) => handleRsvp(e, "accepted")}
-              disabled={isRsvpLoading}
-            >
-              {t("rsvpYes")}
-            </button>
-          </div>
-        </div>
-      )}
+
+      <RsvpOverlay
+        isOpen={isRsvpOverlayOpen}
+        setIsOpen={setIsRsvpOverlayOpen}
+        isRecurringEvent={isRecurringEvent}
+        currentResponseStatus={userResponseStatus}
+        isSaving={isRsvpLoading}
+        onSave={handleRsvpSave}
+      />
     </motion.button>
   );
 };

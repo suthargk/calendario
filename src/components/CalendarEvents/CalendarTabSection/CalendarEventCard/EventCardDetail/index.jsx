@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import dayjs from "dayjs";
@@ -9,18 +9,19 @@ import AttendeeIcon from "../../../../../assets/icons/AttendeeIcon";
 import BellIcon from "../../../../../assets/icons/BellIcon";
 import CheckedIcon from "../../../../../assets/icons/CheckedIcon";
 import CopyIcon from "../../../../../assets/icons/CopyIcon";
-import DangerIcon from "../../../../../assets/icons/DangerIcon";
 import MeetingLinkIcon from "../../../../../assets/icons/MeetingLinkIcon";
 import MoreIcon from "../../../../../assets/icons/MoreIcon";
 import OrganizerIcon from "../../../../../assets/icons/OrganizerIcon";
 import SpinnerIcon from "../../../../../assets/icons/SpinnerIcon";
 import TimeClockIcon from "../../../../../assets/icons/TimeClockIcon";
+import TrashIcon from "../../../../../assets/icons/TrashIcon";
 import VideoCameraOutlineIcon from "../../../../../assets/icons/VideoCameraOutlineIcon";
 import { useTranslation } from "../../../../../i18n";
 import { getUserSelectedDate } from "../../../../../store/selectors";
 import {
   deleteEvent,
   deleteFollowingEvents,
+  fetchGoogleEventById,
 } from "../../../../../store/services";
 import { fetchEventsAPI } from "../../../../../store/services/utils";
 import {
@@ -35,41 +36,39 @@ import Reminder from "../../../../common/Reminder";
 import Attendees from "../Attendees";
 import EventCardDetailItem from "./EventCardDetailItem";
 
-const AlertBody = ({
-  handleChange,
-  radioButtonValue,
-  userSelectedFullDate,
-  event,
-}) => {
+const AlertBody = ({ handleChange, radioButtonValue, provider }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="space-y-1.5 self-start pl-4 mb-1">
+    <>
       <RadioButton
         value={"this_event" === radioButtonValue}
         label={t("thisEvent")}
+        description={t("thisEventDescription")}
         id="this_event"
-        className="text-sm"
+        groupName="delete_scope"
         onChange={() => handleChange("this_event")}
       />
-      {userSelectedFullDate !== event.start.dateTime.split("T")[0] ? (
-        <RadioButton
-          value={"this_and_following_events" === radioButtonValue}
-          label={t("thisAndFollowingEvents")}
-          id="this_and_following_events"
-          className="text-sm"
-          onChange={() => handleChange("this_and_following_events")}
-        />
-      ) : null}
-
       <RadioButton
-        value={"all_events" === radioButtonValue}
-        label={t("allEvents")}
-        id="all_events"
-        className="text-sm"
-        onChange={() => handleChange("all_events")}
+        value={"this_and_following_events" === radioButtonValue}
+        label={t("thisAndFollowingEvents")}
+        description={t("thisAndFollowingEventsDescription")}
+        id="this_and_following_events"
+        groupName="delete_scope"
+        onChange={() => handleChange("this_and_following_events")}
       />
-    </div>
+
+      {provider !== "outlook" && (
+        <RadioButton
+          value={"all_events" === radioButtonValue}
+          label={t("allEvents")}
+          description={t("allEventsDescription")}
+          id="all_events"
+          groupName="delete_scope"
+          onChange={() => handleChange("all_events")}
+        />
+      )}
+    </>
   );
 };
 
@@ -92,13 +91,23 @@ const EventCardDetail = ({
   setIsEventSectionLoading,
   currentYear,
   currentMonth,
+  rsvpSection,
 }) => {
   const { t } = useTranslation();
   const totalAttendeesResponse = attendees.filter(
     (attendee) => attendee.responseStatus === "accepted",
   ).length;
 
+  // Google's events.list (singleEvents=true) expands recurring series into
+  // per-occurrence items: each instance carries `recurringEventId` (the
+  // series master's id) but never its own `recurrence` RRULE, which only
+  // lives on the master.
+  const isRecurringEvent = Boolean(event.recurringEventId);
+
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
+  const [moreOptionMenuPosition, setMoreOptionMenuPosition] = useState(null);
+  const moreOptionButtonRef = useRef(null);
+  const moreOptionMenuRef = useRef(null);
   const [isAlertOverlayOpen, setIsAlertOverlayOpen] = useState(false);
   const organizerName = organizer.displayName || organizer.email;
   const [isButtonLoading, setIsButtonLoading] = useState(false);
@@ -130,40 +139,110 @@ const EventCardDetail = ({
     };
   }, []);
 
+  // The card lives inside CalendarListSection's `overflow-auto` list, so a
+  // menu positioned relative to the card gets clipped whenever the card sits
+  // near the bottom of that scroll area. Position it against the `.app`
+  // panel bounds instead (its actual clipping boundary) and flip it above
+  // the trigger button when there isn't room below.
+  useLayoutEffect(() => {
+    if (!isMoreOptionOpen) return;
+
+    const buttonEl = moreOptionButtonRef.current;
+    const menuEl = moreOptionMenuRef.current;
+    if (!buttonEl || !menuEl) return;
+
+    const appEl = document.querySelector(".app");
+    const boundsRect = appEl
+      ? appEl.getBoundingClientRect()
+      : {
+          top: 0,
+          bottom: window.innerHeight,
+          left: 0,
+          right: window.innerWidth,
+        };
+
+    const buttonRect = buttonEl.getBoundingClientRect();
+    const menuHeight = menuEl.offsetHeight;
+    const menuWidth = menuEl.offsetWidth;
+    const gap = 6;
+
+    const spaceBelow = boundsRect.bottom - buttonRect.bottom;
+    const openUpward =
+      spaceBelow < menuHeight + gap &&
+      buttonRect.top - boundsRect.top > menuHeight + gap;
+
+    setMoreOptionMenuPosition({
+      top: openUpward
+        ? buttonRect.top - menuHeight - gap
+        : buttonRect.bottom + gap,
+      left: Math.max(boundsRect.left + 8, buttonRect.right - menuWidth),
+      openUpward,
+    });
+
+    const closeOnScroll = () => setIsMoreOptionOpen(false);
+    window.addEventListener("scroll", closeOnScroll, true);
+
+    return () => window.removeEventListener("scroll", closeOnScroll, true);
+  }, [isMoreOptionOpen]);
+
   const handleDeleteEvent = (event) => {
     setIsButtonLoading(true);
 
-    const userSelectedDateTime = dayjs(
-      `${userSelectedFullDate}T${event.start.dateTime.split("T")[1]}`,
-    );
-
     if (radioButtonValue === "this_and_following_events") {
-      const userSelectedDateFormat = getISOReplaceMilliSeconds(
-        userSelectedDateTime.subtract(1, "day"),
+      const userSelectedDateTime = dayjs(
+        `${userSelectedFullDate}T${event.start.dateTime.split("T")[1]}`,
       );
+      const dayBeforeSelected = userSelectedDateTime.subtract(1, "day");
 
-      const normalizeRecurrenceStatusInString =
-        getNormalizeRecurrenceStatusListInString(event, userSelectedDateFormat);
+      if (event.provider === "outlook") {
+        deleteFollowingEvents({
+          setIsLoading: setIsButtonLoading,
+          eventId: event.recurringEventId,
+          provider: "outlook",
+          untilDate: dayBeforeSelected.format("YYYY-MM-DD"),
+        }).then(() => {
+          setIsAlertOverlayOpen(false);
+          fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+        });
+      } else {
+        const userSelectedDateFormat =
+          getISOReplaceMilliSeconds(dayBeforeSelected);
 
-      deleteFollowingEvents({
-        setIsLoading: setIsButtonLoading,
-        eventId: event.id,
-        calendarId: event.calendarId,
-        recurrenceCondition: [normalizeRecurrenceStatusInString],
-      }).then(() => {
-        setIsAlertOverlayOpen(false);
-        fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
-      });
+        // The instance doesn't carry the series' RRULE, so fetch the master
+        // event to read it before patching its `UNTIL`.
+        fetchGoogleEventById({
+          eventId: event.recurringEventId,
+          calendarId: event.calendarId,
+        })
+          .then((seriesMasterEvent) => {
+            const normalizeRecurrenceStatusInString =
+              getNormalizeRecurrenceStatusListInString(
+                seriesMasterEvent,
+                userSelectedDateFormat,
+              );
+
+            return deleteFollowingEvents({
+              setIsLoading: setIsButtonLoading,
+              eventId: event.recurringEventId,
+              calendarId: event.calendarId,
+              recurrenceCondition: [normalizeRecurrenceStatusInString],
+            });
+          })
+          .then(() => {
+            setIsAlertOverlayOpen(false);
+            fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+          })
+          .catch((err) => {
+            console.log(err);
+            setIsButtonLoading(false);
+          });
+      }
     } else {
-      const userSelectedDateFormat =
-        getISOReplaceMilliSeconds(userSelectedDateTime);
-
       deleteEvent({
         setIsLoading: setIsButtonLoading,
-        eventId: event.id,
+        eventId:
+          radioButtonValue === "all_events" ? event.recurringEventId : event.id,
         calendarId: event.calendarId,
-        userSelectedDateFormat,
-        deleteType: event.recurrence ? radioButtonValue : "",
         provider: event.provider || "google",
       }).then(() => {
         setIsAlertOverlayOpen(false);
@@ -188,6 +267,7 @@ const EventCardDetail = ({
   return (
     <div className="relative shadow bg-white rounded-xl p-4 -mx-2 font-light dark:bg-slate-700 dark:border dark:border-slate-600">
       <button
+        ref={moreOptionButtonRef}
         onClick={(e) => {
           e.stopPropagation();
           setIsMoreOptionOpen(!isMoreOptionOpen);
@@ -198,56 +278,59 @@ const EventCardDetail = ({
       >
         <MoreIcon width={18} height={18} />
       </button>
-      <AnimatePresence>
-        {isMoreOptionOpen && (
-          <motion.div
-            initial={{
-              scale: 0,
-              opacity: 0,
-              display: "none",
-              transformOrigin: "right top",
-            }}
-            animate={{
-              scale: 1,
-              opacity: 1,
-              display: "flex",
-              transformOrigin: "right top",
-            }}
-            exit={{
-              scale: 0,
-              opacity: 0,
-              transformOrigin: "right top",
-            }}
-            className="absolute overflow-hidden flex flex-col divide-y dark:divide-slate-600 bg-white z-10 shadow-xl top-10 right-4 text-sm py-0.5 border border-gray-200 rounded-lg dark:bg-slate-800 dark:border-slate-600"
-          >
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsEventDetailOverlayOpen(true);
-                setIsMoreOptionOpen(false);
+
+      {createPortal(
+        <AnimatePresence>
+          {isMoreOptionOpen && (
+            <motion.div
+              ref={moreOptionMenuRef}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              style={{
+                position: "fixed",
+                top: moreOptionMenuPosition
+                  ? moreOptionMenuPosition.top
+                  : -9999,
+                left: moreOptionMenuPosition
+                  ? moreOptionMenuPosition.left
+                  : -9999,
+                transformOrigin: moreOptionMenuPosition?.openUpward
+                  ? "right bottom"
+                  : "right top",
               }}
-              className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="overflow-hidden flex flex-col divide-y dark:divide-slate-600 bg-white z-50 shadow-xl text-sm py-0.5 border border-gray-200 rounded-lg dark:bg-slate-800 dark:border-slate-600"
             >
-              {t("showEventDetail")}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsAlertOverlayOpen(true);
-                setIsMoreOptionOpen(false);
-              }}
-              className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
-            >
-              {t("deleteEvent")}
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsEventDetailOverlayOpen(true);
+                  setIsMoreOptionOpen(false);
+                }}
+                className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                {t("showEventDetail")}
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsAlertOverlayOpen(true);
+                  setIsMoreOptionOpen(false);
+                }}
+                className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                {t("deleteEvent")}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.querySelector(".app"),
+      )}
 
       <div
         className={`space-y-3  ${
-          hangoutLink
-            ? "mb-4 pb-4 border-b dark:border-slate-600 border-slate-300"
+          hangoutLink || rsvpSection
+            ? "mb-4 pb-4 border-b dark:border-slate-600/50 border-slate-300/60"
             : ""
         }`}
       >
@@ -373,6 +456,10 @@ const EventCardDetail = ({
         ) : null}
       </div>
 
+      {rsvpSection && (
+        <div className={hangoutLink ? "mb-3" : ""}>{rsvpSection}</div>
+      )}
+
       {hangoutLink ? (
         <a
           className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-1.5 font-normal justify-center bg-black dark:bg-slate-600 dark:text-white dark:hover:bg-slate-500"
@@ -436,26 +523,24 @@ const EventCardDetail = ({
       <AlertOverlay
         setIsAlertOverlayOpen={setIsAlertOverlayOpen}
         isAlertOverlayOpen={isAlertOverlayOpen}
-        title={{
-          title: t("deleteRecurringEvent"),
-          className: `${
-            event.recurrence ? "font-normal self-start pl-4 mb-2" : ""
-          } `,
-        }}
-        description={!event.recurrence ? t("deleteEventDescription") : ""}
+        title={isRecurringEvent ? t("deleteRecurringEvent") : t("deleteEvent")}
+        description={
+          isRecurringEvent
+            ? t("deleteRecurringEventDescription")
+            : t("deleteEventDescription")
+        }
         body={
-          event.recurrence ? (
+          isRecurringEvent ? (
             <AlertBody
-              event={event}
               handleChange={handleChange}
               radioButtonValue={radioButtonValue}
-              userSelectedFullDate={userSelectedFullDate}
+              provider={event.provider}
             />
           ) : null
         }
-        icon={<DangerIcon width={22} height={22} className="text-red-500" />}
+        icon={<TrashIcon width={20} height={20} className="text-red-500" />}
         footerAction={
-          <div className="flex space-x-2 p-3">
+          <div className="flex gap-2 p-3">
             <button
               onClick={() => {
                 setIsAlertOverlayOpen(false);
@@ -463,16 +548,18 @@ const EventCardDetail = ({
                 setIsMoreOptionOpen(false);
                 setRadioButtonValue("this_event");
               }}
-              className="w-full dark:border-slate-700 dark:hover:border-slate-600 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600 text-sm border border-gray-100 p-1 text-gray-700 rounded-md duration-300 hover:bg-gray-100"
+              className="w-full rounded-xl border border-gray-200 p-1.5 text-sm font-medium text-gray-700 duration-200 hover:bg-gray-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600"
             >
               {t("cancel")}
             </button>
             <button
               onClick={() => handleDeleteEvent(event)}
-              className="relative flex justify-center items-center space-x-1 w-full text-sm border border-red-500 bg-red-500 dark:border-red-600 dark:bg-red-600 dark:hover:bg-red-500 dark:hover:border-red-500 00 p-1 text-white rounded-md duration-300 hover:bg-red-400 hover:border-red-400"
+              className="relative flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-500 bg-red-500 p-1.5 text-sm font-medium text-white duration-200 hover:border-red-400 hover:bg-red-400 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-500 dark:hover:bg-red-500"
             >
-              {isButtonLoading && (
-                <SpinnerIcon width={14} height={14} className="fill-red-500" />
+              {isButtonLoading ? (
+                <SpinnerIcon width={14} height={14} className="fill-white" />
+              ) : (
+                <TrashIcon width={14} height={14} />
               )}
               <span>{t("deleteEvent")}</span>
             </button>
