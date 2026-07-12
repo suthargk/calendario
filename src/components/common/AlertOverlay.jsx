@@ -48,7 +48,7 @@ const AlertOverlay = ({
             <div className="min-h-0 flex-1 overflow-y-auto p-4 flex flex-col items-center text-center">
               {icon && (
                 <div
-                  className={`rounded-full p-3.5 ${iconBadge?.light ?? ""} ${iconBadge?.darkMode ?? ""}`}
+                  className={`rounded-full p-3.5 mb-2 ${iconBadge?.light ?? ""} ${iconBadge?.darkMode ?? ""}`}
                 >
                   {icon}
                 </div>
