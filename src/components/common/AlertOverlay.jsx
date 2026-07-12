@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
+import { iconBadgeBgColor } from "../../color";
 
 const AlertOverlay = ({
   isAlertOverlayOpen,
@@ -16,7 +17,8 @@ const AlertOverlay = ({
   showCloseButton = false,
   width = "w-[300px]",
 }) => {
-  const iconBgColor = icon ? icon.props.className.split("-")[1] : "";
+  const iconColorName = icon ? icon.props.className.split("-")[1] : "";
+  const iconBadge = iconBadgeBgColor[iconColorName];
 
   return createPortal(
     <AnimatePresence>
@@ -46,7 +48,7 @@ const AlertOverlay = ({
             <div className="p-4 flex flex-col items-center justify-center text-center">
               {icon && (
                 <div
-                  className={`rounded-full p-3.5 bg-${iconBgColor}-100 dark:bg-${iconBgColor}-500/10`}
+                  className={`rounded-full p-3.5 ${iconBadge?.light ?? ""} ${iconBadge?.darkMode ?? ""}`}
                 >
                   {icon}
                 </div>

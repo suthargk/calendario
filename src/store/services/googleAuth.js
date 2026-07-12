@@ -24,46 +24,6 @@ const ACCESS_TOKEN_KEY = "google_access_token";
 const hasChromeIdentity = () =>
   typeof chrome !== "undefined" && chrome.identity;
 
-const getRedirectURL = () => {
-  return chrome.identity.getRedirectURL();
-};
-
-/**
- * Build the OAuth2 authorization URL
- */
-const buildAuthURL = (clientId, redirectURI, scopes) => {
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectURI,
-    response_type: "token",
-    scope: scopes.join(" "),
-  });
-
-  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-};
-
-/**
- * Extract access token from the redirect URL
- */
-const extractAccessToken = (redirectURL) => {
-  try {
-    const url = new URL(redirectURL);
-    const hash = url.hash.substring(1); // Remove the '#' character
-    const params = new URLSearchParams(hash);
-    const accessToken = params.get("access_token");
-    const error = params.get("error");
-
-    if (error) {
-      throw new Error(`OAuth error: ${error}`);
-    }
-
-    return accessToken;
-  } catch (error) {
-    console.error("Error extracting access token:", error);
-    throw error;
-  }
-};
-
 /**
  * Get user info from Google API using access token
  */
@@ -88,27 +48,6 @@ export const getUserInfo = async (accessToken) => {
     return await response.json();
   } catch (error) {
     console.error("Error fetching user info:", error);
-    throw error;
-  }
-};
-
-/**
- * Get client ID from manifest
- */
-const getClientId = () => {
-  try {
-    const manifest = chrome.runtime.getManifest();
-    const clientId = manifest.oauth2?.client_id;
-
-    if (!clientId) {
-      throw new Error(
-        "Google Client ID not found in manifest.json. Please add it to the oauth2.client_id field."
-      );
-    }
-
-    return clientId;
-  } catch (error) {
-    console.error("Error getting client ID from manifest:", error);
     throw error;
   }
 };
@@ -150,71 +89,25 @@ const removeCachedChromeToken = (token) => {
 };
 
 /**
- * Authenticate user using Chrome Identity API
+ * Authenticate user using Chrome Identity API.
+ *
+ * We rely solely on chrome.identity.getAuthToken here. It requires the
+ * manifest's oauth2.client_id to be a "Chrome Extension"-type OAuth client
+ * registered against this extension's ID, and in return Chrome owns the
+ * refresh grant and silently mints fresh access tokens forever (see
+ * refreshAccessToken / checkAuthStatus below).
+ *
+ * We intentionally do NOT fall back to launchWebAuthFlow with
+ * response_type=token: that implicit flow returns an access token with no
+ * refresh token, so the session dies the moment the token expires (~1h) and
+ * the app signs the user out. A failure here almost always means the OAuth
+ * client is the wrong type (e.g. "Web application") or isn't registered for
+ * this extension ID — surface it instead of masking it with a doomed session.
  */
 export const authenticateUser = async () => {
-  try {
-    const accessToken = await getChromeAuthToken({ interactive: true });
-    await setStoredToken(accessToken);
-    return accessToken;
-  } catch (identityError) {
-    console.warn(
-      "chrome.identity.getAuthToken failed, falling back to web auth flow:",
-      identityError
-    );
-  }
-
-  return new Promise((resolve, reject) => {
-    try {
-      // Get client ID from manifest
-      const clientId = getClientId();
-
-      const redirectURI = getRedirectURL();
-      const scopes = [
-        "https://www.googleapis.com/auth/calendar",
-        "https://www.googleapis.com/auth/userinfo.email",
-        "https://www.googleapis.com/auth/userinfo.profile",
-      ];
-      const authURL = buildAuthURL(clientId, redirectURI, scopes);
-
-      // Debug logging - remove in production
-      console.log("OAuth Debug Info:");
-      console.log("Client ID:", clientId);
-      console.log("Redirect URI:", redirectURI);
-      console.log("Auth URL:", authURL);
-      console.log(
-        "⚠️ Make sure this redirect URI is added in Google Cloud Console!"
-      );
-
-      // Launch the OAuth flow
-      chrome.identity.launchWebAuthFlow(
-        {
-          url: authURL,
-          interactive: true,
-        },
-        (redirectURL) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-            return;
-          }
-
-          if (!redirectURL) {
-            reject(new Error("Authentication cancelled or failed"));
-            return;
-          }
-
-          try {
-            const accessToken = extractAccessToken(redirectURL);
-            setStoredToken(accessToken).then(() => resolve(accessToken));
-          } catch (error) {
-            reject(error);
-          }
-        }
-      );
-    } catch (error) {
-      reject(error);
-    }
-  });
+  const accessToken = await getChromeAuthToken({ interactive: true });
+  await setStoredToken(accessToken);
+  return accessToken;
 };
 
 /**

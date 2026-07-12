@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Calendario",
-  "version": "1.0.5",
+  "version": "1.0.6",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmw5SqcY829nCuEWuxJkJSHRree80XHGUkIvEJQSnUWHClim7Spjhh9pImEKJs/oKl8yNb2sRyPHtwb+tOvKxspXB/jjaz0WEh0F4vlPQ4h2Ou+OziA38w1O4NjkLcIcMbberFvuiyl9oArkDPRXEwVcDtOp1v/kbqehaPbmH+InQ6mMmgVepndFiieZ/jg5XEN1wL+r2UuoRTT7iXsxum4x9EzIrCDSgc+ief9H1B70QqbWZMt8NIzseNPQQ/PhlxeQWEANE+MPJ5kjxYT3YquvsKU2rKjm3EKZAA/X/EjKWWhH1ns6cgAgjcd4cQChNC0oe2CG6Ji6VCe0nHEtH9wIDAQAB",
   "description": "View your Google and Outlook calendar events, holidays, and next meeting time straight from the toolbar.",
   "icons": {
     "16": "assets/extension_icons/calendario.png",
@@ -28,7 +29,7 @@
     "https://graph.microsoft.com/*"
   ],
   "oauth2": {
-    "client_id": "221343553901-2mlufv5440ov1voj8g5uohbuclsved3e.apps.googleusercontent.com",
+    "client_id": "221343553901-ikngm553va1cfbb1bv4abls5asrv7637.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/calendar",
       "https://www.googleapis.com/auth/userinfo.email",
