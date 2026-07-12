@@ -1,35 +1,48 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 
+import { AccentColorContext } from "../../../../App";
 import CalendarCheckIcon from "../../../../assets/icons/CalendarCheckIcon";
+import CheckedIcon from "../../../../assets/icons/CheckedIcon";
 import LockIcon from "../../../../assets/icons/LockIcon";
 import SpinnerIcon from "../../../../assets/icons/SpinnerIcon";
+import { bgColor } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
 import AlertOverlay from "../../../common/AlertOverlay";
 import RadioButton from "../../../common/RadioButton";
 import { RSVP_STYLES } from "./rsvpConfig";
 
 const RsvpCard = ({ status, label, description, selected, onClick }) => {
-  const { icon: Icon, idle, idleBadge, selected: selectedClassName } =
-    RSVP_STYLES[status];
+  const {
+    icon: Icon,
+    idle,
+    idleBadge,
+    selected: selectedClassName,
+  } = RSVP_STYLES[status];
 
   return (
     <button
       onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 text-center transition-colors ${
+      className={`flex flex-col items-center justify-between gap-1 rounded-xl border p-3 text-center transition-colors ${
         selected ? selectedClassName : idle
       }`}
     >
       {selected ? (
-        <Icon width={16} height={16} className="text-white" />
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20">
+          <Icon width={16} height={16} className="text-white" />
+        </span>
       ) : (
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-full text-white ${idleBadge}`}
+          className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${idleBadge}`}
         >
-          <Icon width={12} height={12} />
+          <Icon width={16} height={16} />
         </span>
       )}
-      <span className="text-sm font-semibold">{label}</span>
-      <span className="text-[11px] leading-tight opacity-80">
+      <span className="text-xs font-semibold">{label}</span>
+      <span
+        className={`text-[10px] leading-tight ${
+          selected ? "text-white/90" : "text-gray-500 dark:text-slate-400"
+        }`}
+      >
         {description}
       </span>
     </button>
@@ -40,16 +53,20 @@ const RsvpOverlay = ({
   isOpen,
   setIsOpen,
   isRecurringEvent,
+  provider,
   currentResponseStatus,
   isSaving,
   onSave,
 }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const seedStatus = (status) => (RSVP_STYLES[status] ? status : null);
   const [selectedStatus, setSelectedStatus] = useState(() =>
     seedStatus(currentResponseStatus),
   );
   const [scopeValue, setScopeValue] = useState("this_event");
+  const [showDisabledTooltip, setShowDisabledTooltip] = useState(false);
+  const isSaveDisabled = !selectedStatus || isSaving;
 
   // Re-seed the draft selection from the committed response each time the
   // overlay opens, rather than carrying over a stale in-progress choice.
@@ -101,7 +118,7 @@ const RsvpOverlay = ({
 
           {isRecurringEvent && (
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-left dark:border-slate-700 dark:bg-slate-800/60">
-              <p className="mb-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
+              <p className="mb-3 text-xs font-semibold text-gray-900 dark:text-slate-50">
                 {t("rsvpToRecurringEvent")}
               </p>
               <div className="space-y-3">
@@ -114,6 +131,17 @@ const RsvpOverlay = ({
                   groupName="rsvp_overlay_scope"
                   onChange={() => setScopeValue("this_event")}
                 />
+                {provider !== "outlook" && (
+                  <RadioButton
+                    variant="plain"
+                    value={scopeValue === "this_and_following_events"}
+                    label={t("thisAndFollowingEvents")}
+                    description={t("rsvpThisAndFollowingEventsDescription")}
+                    id="rsvp_overlay_this_and_following"
+                    groupName="rsvp_overlay_scope"
+                    onChange={() => setScopeValue("this_and_following_events")}
+                  />
+                )}
                 <RadioButton
                   variant="plain"
                   value={scopeValue === "all_events"}
@@ -134,17 +162,35 @@ const RsvpOverlay = ({
         </>
       }
       footerAction={
-        <div className="flex justify-end p-3">
-          <button
-            onClick={() => onSave(selectedStatus, scopeValue)}
-            disabled={!selectedStatus || isSaving}
-            className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-teal-500 disabled:opacity-60 dark:bg-teal-700 dark:hover:bg-teal-600"
+        <div className="p-3">
+          <div
+            className="relative"
+            onMouseEnter={() => !selectedStatus && setShowDisabledTooltip(true)}
+            onMouseLeave={() => setShowDisabledTooltip(false)}
           >
-            {isSaving && (
-              <SpinnerIcon width={14} height={14} className="fill-white" />
+            {showDisabledTooltip && !selectedStatus && (
+              <div className="absolute bottom-full right-0 mb-2 w-max max-w-[220px] rounded-lg bg-gray-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg dark:bg-slate-700">
+                {t("rsvpSaveDisabledTooltip")}
+                <div className="absolute right-4 top-full h-0 w-0 border-x-4 border-x-transparent border-t-4 border-t-gray-900 dark:border-t-slate-700" />
+              </div>
             )}
-            {t("saveResponse")}
-          </button>
+            <button
+              onClick={() => onSave(selectedStatus, scopeValue)}
+              disabled={isSaveDisabled}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-xl p-2.5 text-sm font-medium transition-colors ${
+                isSaveDisabled
+                  ? "cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-slate-800 dark:text-slate-500"
+                  : `text-white hover:opacity-90 ${bgColor[accentColor].dark} ${bgColor[accentColor].darkMode}`
+              }`}
+            >
+              {isSaving ? (
+                <SpinnerIcon width={14} height={14} className="fill-white" />
+              ) : (
+                <CheckedIcon width={14} height={14} />
+              )}
+              {t("saveResponse")}
+            </button>
+          </div>
         </div>
       }
     />

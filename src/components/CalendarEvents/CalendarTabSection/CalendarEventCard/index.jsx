@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+import dayjs from "dayjs";
 import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
@@ -27,7 +28,10 @@ import {
   textColor,
 } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
-import { respondToEvent } from "../../../../store/services";
+import {
+  respondToEvent,
+  respondToFollowingEvents,
+} from "../../../../store/services";
 import { fetchEventsAPI } from "../../../../store/services/utils";
 import { UPDATE_EVENT } from "../../../../store/actions";
 import Attendees from "./Attendees";
@@ -140,30 +144,54 @@ const CalendarEventCard = ({
     if (isRsvpLoading) return;
 
     const isSeriesScope = scope === "all_events";
+    const isFollowingScope = scope === "this_and_following_events";
 
     setIsRsvpLoading(true);
     setOptimisticResponse(responseStatus);
     try {
-      const res = await respondToEvent({
-        eventId: isSeriesScope ? event.recurringEventId : event.id,
-        calendarId: event.calendarId,
-        attendees,
-        responseStatus,
-        provider: event.provider || "google",
-      });
+      if (isFollowingScope) {
+        // No single Google Calendar API call can update attendee status on
+        // "this occurrence and all following ones" — recurring events only
+        // support single-instance exceptions, not range exceptions. Fetch
+        // every future occurrence (capped 12 months out, so an open-ended
+        // series doesn't turn into an unbounded number of requests) and
+        // patch each one's attendee status individually.
+        const timeMin = dayjs(event.start.dateTime).toISOString();
+        const timeMax = dayjs(event.start.dateTime)
+          .add(12, "month")
+          .toISOString();
 
-      if (isSeriesScope) {
-        // The response above targets the series master, whose id differs
-        // from this occurrence's — dispatching it as an UPDATE_EVENT would
-        // either miss the displayed card or insert a spurious duplicate.
-        // Refetch instead so every visible occurrence in this series picks
-        // up the new response.
+        await respondToFollowingEvents({
+          seriesMasterId: event.recurringEventId,
+          calendarId: event.calendarId,
+          timeMin,
+          timeMax,
+          responseStatus,
+        });
+
         fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
       } else {
-        dispatch({
-          type: UPDATE_EVENT,
-          payload: { ...res.data, calendarId: event.calendarId },
+        const res = await respondToEvent({
+          eventId: isSeriesScope ? event.recurringEventId : event.id,
+          calendarId: event.calendarId,
+          attendees,
+          responseStatus,
+          provider: event.provider || "google",
         });
+
+        if (isSeriesScope) {
+          // The response above targets the series master, whose id differs
+          // from this occurrence's — dispatching it as an UPDATE_EVENT would
+          // either miss the displayed card or insert a spurious duplicate.
+          // Refetch instead so every visible occurrence in this series picks
+          // up the new response.
+          fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+        } else {
+          dispatch({
+            type: UPDATE_EVENT,
+            payload: { ...res.data, calendarId: event.calendarId },
+          });
+        }
       }
 
       setIsRsvpOverlayOpen(false);
@@ -352,6 +380,7 @@ const CalendarEventCard = ({
         isOpen={isRsvpOverlayOpen}
         setIsOpen={setIsRsvpOverlayOpen}
         isRecurringEvent={isRecurringEvent}
+        provider={event.provider}
         currentResponseStatus={userResponseStatus}
         isSaving={isRsvpLoading}
         onSave={handleRsvpSave}

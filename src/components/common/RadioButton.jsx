@@ -53,11 +53,11 @@ const RadioButton = ({
         onChange={onChange}
       />
       <span className="flex flex-col text-gray-500">
-        <span className="text-sm font-medium text-gray-900 dark:text-slate-50">
+        <span className="text-xs font-medium text-gray-900 dark:text-slate-50">
           {label}
         </span>
         {description && (
-          <span className="text-xs text-gray-500 dark:text-slate-400">
+          <span className="text-[10px] text-gray-500 dark:text-slate-400">
             {description}
           </span>
         )}

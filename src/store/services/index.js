@@ -437,3 +437,68 @@ export const respondToEvent = async ({
     throw error;
   }
 };
+
+const fetchGoogleEventsInRange = async ({
+  calendarId = "primary",
+  timeMin,
+  timeMax,
+}) => {
+  const request = () =>
+    axios.get(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
+      {
+        headers: getRequestHeaders(),
+        params: { timeMin, timeMax, singleEvents: true, orderBy: "startTime" },
+      }
+    );
+
+  try {
+    const res = await request();
+    return res.data.items || [];
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      const res = await refreshAuthAndRetry(request);
+      return res.data.items || [];
+    }
+    throw error;
+  }
+};
+
+// Google has no single call for "update attendee status on this occurrence
+// and all following ones" — there's no range-exception concept for
+// recurring events, only individual instance exceptions. The only way to
+// do it is to fetch every future occurrence and PATCH each one's attendee
+// status. Capped at 12 months out so an open-ended series doesn't turn
+// into an unbounded number of requests.
+export const respondToFollowingEvents = async ({
+  seriesMasterId,
+  calendarId = "primary",
+  timeMin,
+  timeMax,
+  responseStatus,
+}) => {
+  const items = await fetchGoogleEventsInRange({ calendarId, timeMin, timeMax });
+  const occurrences = items.filter(
+    (item) => item.recurringEventId === seriesMasterId,
+  );
+
+  await Promise.all(
+    occurrences.map((occurrence) => {
+      const patchedAttendees = (occurrence.attendees || []).map((attendee) =>
+        attendee?.self ? { ...attendee, responseStatus } : attendee,
+      );
+
+      const request = () =>
+        axios.patch(
+          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${occurrence.id}`,
+          { attendees: patchedAttendees },
+          { headers: getRequestHeaders() },
+        );
+
+      return request().catch((error) => {
+        if (isUnauthorizedError(error)) return refreshAuthAndRetry(request);
+        throw error;
+      });
+    }),
+  );
+};

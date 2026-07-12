@@ -1,12 +1,9 @@
-import React from 'react';
-import { createPortal } from 'react-dom';
+import React from "react";
+import { createPortal } from "react-dom";
 
-import {
-  AnimatePresence,
-  motion,
-} from 'framer-motion';
+import { AnimatePresence, motion } from "framer-motion";
 
-import CloseSolidIcon from '../../assets/icons/CloseSolidIcon';
+import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 
 const AlertOverlay = ({
   isAlertOverlayOpen,
@@ -49,16 +46,16 @@ const AlertOverlay = ({
             <div className="p-4 flex flex-col items-center justify-center text-center">
               {icon && (
                 <div
-                  className={`mb-3 rounded-full p-3.5 bg-${iconBgColor}-100 dark:bg-${iconBgColor}-500/10`}
+                  className={`rounded-full p-3.5 bg-${iconBgColor}-100 dark:bg-${iconBgColor}-500/10`}
                 >
                   {icon}
                 </div>
               )}
-              <h3 className="mb-1 text-base font-semibold text-gray-900 dark:text-slate-50">
+              <h3 className="mb-1 text-sm font-semibold text-gray-900 dark:text-slate-50">
                 {title}
               </h3>
               {description && (
-                <p className="text-gray-500 font-light text-sm dark:text-slate-400">
+                <p className="text-gray-500 font-light text-xs dark:text-slate-400">
                   {description}
                 </p>
               )}
@@ -69,7 +66,7 @@ const AlertOverlay = ({
         </motion.div>
       ) : null}
     </AnimatePresence>,
-    document.querySelector(".app")
+    document.querySelector(".app"),
   );
 };
 

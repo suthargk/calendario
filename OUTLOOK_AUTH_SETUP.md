@@ -70,6 +70,7 @@ These are all standard delegated permissions and don't require admin consent for
 
 - Double check the redirect URI registered in Azure matches `https://<EXTENSION_ID>.chromiumapp.org/` exactly, including the trailing slash.
 - If you reload the unpacked extension, its ID can change — update the redirect URI in Azure if that happens.
+- **Works locally but fails once published to the Chrome Web Store**: this is the same problem at a bigger scale. Without a `"key"` field in `manifest.json`, Chrome assigns a *different* ID to the Store-published version than it does to your local unpacked build, so `chrome.identity.getRedirectURL()` returns a different `https://<id>.chromiumapp.org/` in production — one Azure has never seen. Fix: install the published version, copy its extension ID from `chrome://extensions` (or the Web Store listing URL), and add `https://<STORE_EXTENSION_ID>.chromiumapp.org/` as an *additional* redirect URI on the same SPA platform in Azure (you can register more than one). For a permanent fix so local dev and the Store build always share one ID, pin the extension's public key via `"key"` in `manifest.json` — Chrome Web Store's Developer Dashboard lets you retrieve the key already tied to your published listing.
 
 ### "AADSTS9002326" or CORS errors during token exchange
 
