@@ -61,7 +61,7 @@ const QuickActions = ({ htmlLink, provider, reminders }) => {
 
   return (
     <div>
-      <div className="flex items-stretch border border-gray-200 dark:border-slate-700 rounded-lg overflow-hidden">
+      <div className="flex items-stretch border border-gray-200 dark:border-slate-700 rounded-xl overflow-hidden">
         <a
           href={htmlLink}
           target="_blank"

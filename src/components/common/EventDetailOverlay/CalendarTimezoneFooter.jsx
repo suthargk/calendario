@@ -22,18 +22,20 @@ const CalendarTimezoneFooter = ({ calendarId, provider }) => {
   const calendar = useCalendarInfo(calendarId, provider);
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <div className="min-w-0 space-y-1.5 border border-gray-200 dark:border-slate-700 rounded-lg p-2.5">
+    <div className="grid grid-cols-2 divide-x divide-gray-200 dark:divide-slate-700">
+      <div className="min-w-0 space-y-1 pr-3">
         <div className="flex items-center gap-1.5">
           <CalendarSecondaryIcon
-            width={14}
-            height={14}
+            width={13}
+            height={13}
             className="shrink-0 text-gray-400 dark:text-slate-500"
           />
-          <p className="text-[11px] text-gray-500 dark:text-slate-400">{t("calendar")}</p>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
+            {t("calendar")}
+          </p>
         </div>
         {calendar ? (
-          <p className="text-xs text-gray-700 dark:text-slate-300 flex items-center gap-1 truncate">
+          <p className="text-xs text-gray-700 dark:text-slate-300 flex items-center gap-1.5 truncate">
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
               style={{ backgroundColor: calendar.backgroundColor || "#4285F4" }}
@@ -44,14 +46,16 @@ const CalendarTimezoneFooter = ({ calendarId, provider }) => {
           <p className="text-xs text-gray-400 dark:text-slate-500">—</p>
         )}
       </div>
-      <div className="min-w-0 space-y-1.5 border border-gray-200 dark:border-slate-700 rounded-lg p-2.5">
+      <div className="min-w-0 space-y-1 pl-3">
         <div className="flex items-center gap-1.5">
           <GlobeOutlineIcon
-            width={14}
-            height={14}
+            width={13}
+            height={13}
             className="shrink-0 text-gray-400 dark:text-slate-500"
           />
-          <p className="text-[11px] text-gray-500 dark:text-slate-400">{t("timeZone")}</p>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
+            {t("timeZone")}
+          </p>
         </div>
         <p className="text-xs text-gray-700 dark:text-slate-300">{getGmtLabel()}</p>
         <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">

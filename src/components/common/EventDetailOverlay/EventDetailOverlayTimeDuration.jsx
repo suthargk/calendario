@@ -47,15 +47,34 @@ const EventDetailOverlayTimeDuration = ({
   }, [meetingStatus, isOngoing, isFinished, startsAt, endsAt, now, t]);
 
   return (
-    <div className="space-y-1">
-      <h2 className="font-medium text-xs flex items-center gap-1.5">
-        <TimeClockOutlinedIcon
-          width={13}
-          height={13}
-          className="text-gray-500 dark:text-slate-400"
-        />
-        {t("duration")}
-      </h2>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-medium uppercase tracking-wide flex items-center gap-1.5 text-gray-500 dark:text-slate-400">
+          <TimeClockOutlinedIcon
+            width={13}
+            height={13}
+            className="text-gray-400 dark:text-slate-500"
+          />
+          {t("duration")}
+        </h2>
+
+        {countdownLabel && (
+          <span
+            className={`shrink-0 inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
+              isOngoing
+                ? "text-green-700 bg-green-50 dark:bg-green-500/10 dark:text-green-400"
+                : "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400"
+            }`}
+          >
+            <TimeClockOutlinedIcon
+              width={12}
+              height={12}
+              className="shrink-0"
+            />
+            {countdownLabel}
+          </span>
+        )}
+      </div>
 
       <div className="flex items-center gap-2">
         <h3 className="min-w-0 shrink-0">
@@ -89,23 +108,6 @@ const EventDetailOverlayTimeDuration = ({
             {endTimeFormat.fullDate}
           </div>
         </h3>
-
-        {countdownLabel && (
-          <span
-            className={`ml-auto shrink-0 self-start inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
-              isOngoing
-                ? "text-green-700 bg-green-50 dark:bg-green-500/10 dark:text-green-400"
-                : "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400"
-            }`}
-          >
-            <TimeClockOutlinedIcon
-              width={12}
-              height={12}
-              className="shrink-0"
-            />
-            {countdownLabel}
-          </span>
-        )}
       </div>
     </div>
   );

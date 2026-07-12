@@ -8,6 +8,7 @@ import {
 } from "../actions";
 import store from "../reducers";
 import { getOutlookRequestHeaders } from "./axios";
+import { extractGoogleMeetLink } from "./meetingLinks";
 import {
   clearStoredAuth,
   getUserInfo,
@@ -58,12 +59,25 @@ const toUtcIso = (graphDateTime) =>
 const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
   const attendees = (event.attendees || []).map((attendee) => {
     const email = attendee.emailAddress?.address;
+    const self =
+      !!email && !!selfEmail && email.toLowerCase() === selfEmail.toLowerCase();
+
+    // Graph only keeps each attendee's RSVP status reliably in sync inside
+    // `attendees[].status` on the *organizer's* copy of the event — a
+    // non-organizer's own copy doesn't get that array updated after calling
+    // /accept, /decline, or /tentativelyAccept. "My own" response is instead
+    // tracked on the event's top-level `responseStatus`, which is what those
+    // endpoints actually update — read from there for self, so responding
+    // still shows correctly after the next refetch.
+    const rawResponse = self
+      ? event.responseStatus?.response
+      : attendee.status?.response;
+
     return {
       email,
       displayName: attendee.emailAddress?.name,
-      responseStatus:
-        RESPONSE_STATUS_MAP[attendee.status?.response] || "needsAction",
-      self: !!email && !!selfEmail && email.toLowerCase() === selfEmail.toLowerCase(),
+      responseStatus: RESPONSE_STATUS_MAP[rawResponse] || "needsAction",
+      self,
     };
   });
 
@@ -90,7 +104,13 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
       email: event.organizer?.emailAddress?.address,
     },
     attendees,
-    hangoutLink: event.onlineMeeting?.joinUrl,
+    hangoutLink:
+      event.onlineMeeting?.joinUrl ||
+      extractGoogleMeetLink([
+        event.location?.displayName,
+        event.body?.content,
+        event.bodyPreview,
+      ]),
     htmlLink: event.webLink,
     hasAttachments: !!event.hasAttachments,
     reminders: event.isReminderOn

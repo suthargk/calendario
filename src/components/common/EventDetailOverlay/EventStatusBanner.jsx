@@ -132,7 +132,7 @@ const EventStatusBanner = ({
 
   return (
     <div
-      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 ${style.wrapClassName}`}
+      className={`flex items-center gap-2 rounded-xl px-3 py-2.5 ${style.wrapClassName}`}
     >
       <div className="flex-1 min-w-0 flex items-center gap-2">
         {state === "live" ? (

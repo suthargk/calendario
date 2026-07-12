@@ -35,7 +35,7 @@ const AlertOverlay = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`relative rounded-2xl ${width} divide-y dark:divide-slate-700 border-gray-100 border dark:border-slate-700 divide-gray-200 z-50 bg-white shadow-2xl dark:bg-slate-800`}
+            className={`relative flex max-h-[90%] flex-col rounded-2xl ${width} divide-y dark:divide-slate-700 border-gray-100 border dark:border-slate-700 divide-gray-200 z-50 bg-white shadow-2xl dark:bg-slate-800`}
           >
             {showCloseButton && (
               <button
@@ -45,7 +45,7 @@ const AlertOverlay = ({
                 <CloseSolidIcon width={16} height={16} />
               </button>
             )}
-            <div className="p-4 flex flex-col items-center justify-center text-center">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 flex flex-col items-center text-center">
               {icon && (
                 <div
                   className={`rounded-full p-3.5 ${iconBadge?.light ?? ""} ${iconBadge?.darkMode ?? ""}`}

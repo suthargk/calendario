@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-import dayjs from "dayjs";
 import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
@@ -28,10 +27,7 @@ import {
   textColor,
 } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
-import {
-  respondToEvent,
-  respondToFollowingEvents,
-} from "../../../../store/services";
+import { respondToEvent } from "../../../../store/services";
 import { fetchEventsAPI } from "../../../../store/services/utils";
 import { UPDATE_EVENT } from "../../../../store/actions";
 import Attendees from "./Attendees";
@@ -125,6 +121,7 @@ const CalendarEventCard = ({
 
   const eventDescription = truncateText(description);
 
+  const isAttendee = attendees.some((attendee) => attendee.self);
   const serverResponseStatus = attendees.find(
     (attendee) => attendee.self,
   )?.responseStatus;
@@ -144,54 +141,30 @@ const CalendarEventCard = ({
     if (isRsvpLoading) return;
 
     const isSeriesScope = scope === "all_events";
-    const isFollowingScope = scope === "this_and_following_events";
 
     setIsRsvpLoading(true);
     setOptimisticResponse(responseStatus);
     try {
-      if (isFollowingScope) {
-        // No single Google Calendar API call can update attendee status on
-        // "this occurrence and all following ones" — recurring events only
-        // support single-instance exceptions, not range exceptions. Fetch
-        // every future occurrence (capped 12 months out, so an open-ended
-        // series doesn't turn into an unbounded number of requests) and
-        // patch each one's attendee status individually.
-        const timeMin = dayjs(event.start.dateTime).toISOString();
-        const timeMax = dayjs(event.start.dateTime)
-          .add(12, "month")
-          .toISOString();
+      const res = await respondToEvent({
+        eventId: isSeriesScope ? event.recurringEventId : event.id,
+        calendarId: event.calendarId,
+        attendees,
+        responseStatus,
+        provider: event.provider || "google",
+      });
 
-        await respondToFollowingEvents({
-          seriesMasterId: event.recurringEventId,
-          calendarId: event.calendarId,
-          timeMin,
-          timeMax,
-          responseStatus,
-        });
-
+      if (isSeriesScope) {
+        // The response above targets the series master, whose id differs
+        // from this occurrence's — dispatching it as an UPDATE_EVENT would
+        // either miss the displayed card or insert a spurious duplicate.
+        // Refetch instead so every visible occurrence in this series picks
+        // up the new response.
         fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
       } else {
-        const res = await respondToEvent({
-          eventId: isSeriesScope ? event.recurringEventId : event.id,
-          calendarId: event.calendarId,
-          attendees,
-          responseStatus,
-          provider: event.provider || "google",
+        dispatch({
+          type: UPDATE_EVENT,
+          payload: { ...res.data, calendarId: event.calendarId },
         });
-
-        if (isSeriesScope) {
-          // The response above targets the series master, whose id differs
-          // from this occurrence's — dispatching it as an UPDATE_EVENT would
-          // either miss the displayed card or insert a spurious duplicate.
-          // Refetch instead so every visible occurrence in this series picks
-          // up the new response.
-          fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
-        } else {
-          dispatch({
-            type: UPDATE_EVENT,
-            payload: { ...res.data, calendarId: event.calendarId },
-          });
-        }
       }
 
       setIsRsvpOverlayOpen(false);
@@ -337,41 +310,45 @@ const CalendarEventCard = ({
           meetingStatus={status}
           setIsEventSectionLoading={setIsEventSectionLoading}
           rsvpSection={
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsRsvpOverlayOpen(true);
-              }}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors ${rsvpRowTheme.surface}`}
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${rsvpRowTheme.badge}`}
-                >
-                  <rsvpRowTheme.icon width={12} height={12} />
-                </span>
-                <span className="min-w-0">
-                  <span
-                    className={`block text-xs font-semibold ${rsvpRowTheme.text}`}
-                  >
-                    {hasResponded ? rsvpStatusLabel : t("respondToInvitation")}
-                  </span>
-                  <span
-                    className={`block truncate text-[10px] opacity-80 ${rsvpRowTheme.text}`}
-                  >
-                    {hasResponded
-                      ? rsvpStatusDescription
-                      : t("respondToInvitationDescription")}
-                  </span>
-                </span>
-              </div>
-              <span
-                className={`shrink-0 inline-flex items-center gap-1 rounded-full border bg-white/60 px-2.5 py-1 text-xs font-medium dark:bg-slate-900/30 ${rsvpRowTheme.chipBorder} ${rsvpRowTheme.text}`}
+            isAttendee && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsRsvpOverlayOpen(true);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors ${rsvpRowTheme.surface}`}
               >
-                {hasResponded ? t("edit") : t("rsvp")}
-                <DownChevronIcon width={10} height={10} />
-              </span>
-            </button>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${rsvpRowTheme.badge}`}
+                  >
+                    <rsvpRowTheme.icon width={12} height={12} />
+                  </span>
+                  <span className="min-w-0">
+                    <span
+                      className={`block text-xs font-semibold ${rsvpRowTheme.text}`}
+                    >
+                      {hasResponded
+                        ? rsvpStatusLabel
+                        : t("respondToInvitation")}
+                    </span>
+                    <span
+                      className={`block truncate text-[10px] opacity-80 ${rsvpRowTheme.text}`}
+                    >
+                      {hasResponded
+                        ? rsvpStatusDescription
+                        : t("respondToInvitationDescription")}
+                    </span>
+                  </span>
+                </div>
+                <span
+                  className={`shrink-0 inline-flex items-center gap-1 rounded-full border bg-white/60 px-2.5 py-1 text-xs font-medium dark:bg-slate-900/30 ${rsvpRowTheme.chipBorder} ${rsvpRowTheme.text}`}
+                >
+                  {hasResponded ? t("edit") : t("rsvp")}
+                  <DownChevronIcon width={10} height={10} />
+                </span>
+              </button>
+            )
           }
         />
       )}
@@ -380,7 +357,6 @@ const CalendarEventCard = ({
         isOpen={isRsvpOverlayOpen}
         setIsOpen={setIsRsvpOverlayOpen}
         isRecurringEvent={isRecurringEvent}
-        provider={event.provider}
         currentResponseStatus={userResponseStatus}
         isSaving={isRsvpLoading}
         onSave={handleRsvpSave}

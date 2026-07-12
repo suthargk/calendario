@@ -58,7 +58,7 @@ const EventDetailOverlayTitle = ({
         </div>
 
         <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="text-base font-semibold break-words dark:text-slate-50">
+          <h1 className="text-lg font-semibold leading-snug break-words dark:text-slate-50">
             {summary ? summary : t("noTitle")}
           </h1>
 

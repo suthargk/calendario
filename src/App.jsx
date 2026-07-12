@@ -124,7 +124,7 @@ function App({ isUserSignedIn, dispatch }) {
       <CalendarNetworkPopup />
 
       <div className="flex-1 min-h-0 flex flex-col">
-        {isAppLoading ? (
+        {true ? (
           <AppLoader
             title={t("settingThingsUp")}
             description={t("checkingSignInStatus")}

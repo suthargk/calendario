@@ -16,6 +16,7 @@ import store from '../reducers';
 import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
+import { extractTeamsMeetingLink } from './meetingLinks';
 import {
   deleteFollowingOutlookEvents,
   deleteOutlookEvent,
@@ -27,6 +28,45 @@ import { ENABLED_CALENDAR_IDS_KEY, getStorageValue, setStorageValue } from './st
 dayjs.extend(utc);
 
 const isUnauthorizedError = (error) => error.response && error.response.status === 401;
+
+const isRateLimitError = (error) => {
+  const status = error.response?.status;
+  if (status === 429) return true;
+  if (status !== 403) return false;
+  const reason = error.response?.data?.error?.errors?.[0]?.reason;
+  return reason === "rateLimitExceeded" || reason === "userRateLimitExceeded";
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Google's Calendar API only ever populates `conferenceData`/`hangoutLink`
+// for its own Meet integration — a Teams invite that lands on a Google
+// event (calendar interop, or a link pasted by hand) has no structured
+// field of its own, so it's recovered from the location/description text
+// instead, the same way a Meet link is recovered from an Outlook event.
+const normalizeGoogleEvent = (item, calendarId) => ({
+  ...item,
+  calendarId,
+  provider: "google",
+  hangoutLink:
+    item.hangoutLink || extractTeamsMeetingLink([item.location, item.description]),
+});
+
+// Google's Calendar API enforces a per-user QPS/burst limit that a batch of
+// concurrent requests (e.g. patching every occurrence of a recurring event)
+// can easily blow past. Retry those with exponential backoff instead of
+// letting the whole batch fail.
+const withRateLimitRetry = async (request, retries = 5, attempt = 0) => {
+  try {
+    return await request();
+  } catch (error) {
+    if (isRateLimitError(error) && attempt < retries) {
+      await sleep(500 * 2 ** attempt + Math.random() * 250);
+      return withRateLimitRetry(request, retries, attempt + 1);
+    }
+    throw error;
+  }
+};
 
 const signOutAfterAuthFailure = async () => {
   await clearStoredAuth();
@@ -94,20 +134,12 @@ const fetchGoogleEventItems = async ({ timeMin, timeMax }) => {
 
     try {
       const res = await request();
-      return (res.data.items || []).map((item) => ({
-        ...item,
-        calendarId,
-        provider: "google",
-      }));
+      return (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
     } catch (error) {
       if (isUnauthorizedError(error)) {
         await refreshOnce();
         const res = await request();
-        return (res.data.items || []).map((item) => ({
-          ...item,
-          calendarId,
-          provider: "google",
-        }));
+        return (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
       }
       throw error;
     }
@@ -422,7 +454,7 @@ export const respondToEvent = async ({
     );
 
   try {
-    return await request();
+    return await withRateLimitRetry(request);
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
@@ -438,67 +470,3 @@ export const respondToEvent = async ({
   }
 };
 
-const fetchGoogleEventsInRange = async ({
-  calendarId = "primary",
-  timeMin,
-  timeMax,
-}) => {
-  const request = () =>
-    axios.get(
-      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
-      {
-        headers: getRequestHeaders(),
-        params: { timeMin, timeMax, singleEvents: true, orderBy: "startTime" },
-      }
-    );
-
-  try {
-    const res = await request();
-    return res.data.items || [];
-  } catch (error) {
-    if (isUnauthorizedError(error)) {
-      const res = await refreshAuthAndRetry(request);
-      return res.data.items || [];
-    }
-    throw error;
-  }
-};
-
-// Google has no single call for "update attendee status on this occurrence
-// and all following ones" — there's no range-exception concept for
-// recurring events, only individual instance exceptions. The only way to
-// do it is to fetch every future occurrence and PATCH each one's attendee
-// status. Capped at 12 months out so an open-ended series doesn't turn
-// into an unbounded number of requests.
-export const respondToFollowingEvents = async ({
-  seriesMasterId,
-  calendarId = "primary",
-  timeMin,
-  timeMax,
-  responseStatus,
-}) => {
-  const items = await fetchGoogleEventsInRange({ calendarId, timeMin, timeMax });
-  const occurrences = items.filter(
-    (item) => item.recurringEventId === seriesMasterId,
-  );
-
-  await Promise.all(
-    occurrences.map((occurrence) => {
-      const patchedAttendees = (occurrence.attendees || []).map((attendee) =>
-        attendee?.self ? { ...attendee, responseStatus } : attendee,
-      );
-
-      const request = () =>
-        axios.patch(
-          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${occurrence.id}`,
-          { attendees: patchedAttendees },
-          { headers: getRequestHeaders() },
-        );
-
-      return request().catch((error) => {
-        if (isUnauthorizedError(error)) return refreshAuthAndRetry(request);
-        throw error;
-      });
-    }),
-  );
-};

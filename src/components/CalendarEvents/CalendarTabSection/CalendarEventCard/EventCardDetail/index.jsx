@@ -119,15 +119,23 @@ const EventCardDetail = ({
   const [isMeetingLinkCopied, setIsMeetingLinkCopied] = useState(false);
   const copiedTimeoutRef = useRef(null);
 
-  // Outlook events carry a Teams joinUrl in `hangoutLink` but have no
-  // Google-shaped `conferenceData.entryPoints` to pull a display label from
-  // — fall back to the URL itself in that case.
-  const meetingProviderLabel =
-    event.provider === "outlook" ? "Microsoft Teams" : "Google Meet";
-  const meetingLinkLabel =
-    event.provider === "outlook"
-      ? hangoutLink
-      : conferenceData?.entryPoints?.[0]?.label;
+  // A meeting link's actual provider isn't always the same as the calendar
+  // it lives on — a Google Meet invite can reach an Outlook mailbox and a
+  // Teams invite can reach Google Calendar, with neither API exposing a
+  // structured field for that foreign link — so it's identified from the
+  // URL itself rather than assumed from `event.provider`.
+  const meetingProviderLabel = hangoutLink?.includes("meet.google.com")
+    ? "Google Meet"
+    : hangoutLink?.includes("teams.microsoft.com") || hangoutLink?.includes("teams.live.com")
+      ? "Microsoft Teams"
+      : event.provider === "outlook"
+        ? "Microsoft Teams"
+        : "Google Meet";
+  // `conferenceData.entryPoints` only ever exists for a calendar's own
+  // native conferencing (Google's Meet integration) — any link recovered
+  // from foreign/forwarded invite text has no such entry, so fall back to
+  // the raw URL.
+  const meetingLinkLabel = conferenceData?.entryPoints?.[0]?.label || hangoutLink;
 
   const handleChange = (radioValue) => {
     setRadioButtonValue(radioValue);

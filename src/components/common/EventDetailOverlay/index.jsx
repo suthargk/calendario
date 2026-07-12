@@ -68,7 +68,7 @@ const EventDetailOverlay = ({
         onDeleteEvent={onDeleteEvent}
       />
 
-      <div className="p-4 space-y-4 overflow-auto flex-1 min-h-0 dark:bg-slate-800">
+      <div className="p-5 space-y-5 overflow-auto flex-1 min-h-0 dark:bg-slate-800">
         <EventDetailOverlayTitle
           summary={summary}
           organizer={organizer}
@@ -85,13 +85,30 @@ const EventDetailOverlay = ({
           startTimeFormat={startTimeFormat}
         />
 
-        <EventDetailOverlayTimeDuration
-          start={event.start}
-          end={event.end}
-          startTimeFormat={startTimeFormat}
-          endTimeFormat={endTimeFormat}
-          meetingStatus={meetingStatus}
-        />
+        <div className="rounded-xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-200 dark:divide-slate-700">
+          <div className="p-3">
+            <EventDetailOverlayTimeDuration
+              start={event.start}
+              end={event.end}
+              startTimeFormat={startTimeFormat}
+              endTimeFormat={endTimeFormat}
+              meetingStatus={meetingStatus}
+            />
+          </div>
+
+          {location && (
+            <div className="p-3">
+              <Location location={location} />
+            </div>
+          )}
+
+          <div className="p-3">
+            <CalendarTimezoneFooter
+              calendarId={event.calendarId}
+              provider={event.provider || "google"}
+            />
+          </div>
+        </div>
 
         <QuickActions
           htmlLink={event.htmlLink}
@@ -105,12 +122,6 @@ const EventDetailOverlay = ({
           <Attachments attachments={resolvedAttachments} />
         ) : null}
         {joinByPhone && <JoinByPhone joinByPhone={joinByPhone} />}
-        {location && <Location location={location} />}
-
-        <CalendarTimezoneFooter
-          calendarId={event.calendarId}
-          provider={event.provider || "google"}
-        />
       </div>
 
       {hangoutLink ? (
