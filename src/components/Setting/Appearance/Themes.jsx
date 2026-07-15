@@ -13,7 +13,7 @@ const getChildren = ({ icon, label, value }) => {
   return (
     <>
       <div
-        className={` border-[2.5px] overflow-hidden cursor-pointer rounded-xl h-[70px] ${
+        className={` border-[2.5px] overflow-hidden cursor-pointer rounded-xl aspect-[10/7] ${
           value
             ? `${borderColor[accentColor].dark} ${borderColor[accentColor].darkMode.dark}`
             : "border-gray-100 dark:border-slate-800"

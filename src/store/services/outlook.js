@@ -25,8 +25,8 @@ const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
 const isUnauthorizedError = (error) =>
   error.response && error.response.status === 401;
 
-const signOutAfterAuthFailure = async () => {
-  await clearStoredAuth();
+const signOutAfterAuthFailure = async (reason = "auth-failure") => {
+  await clearStoredAuth(reason);
   store.dispatch({
     type: SET_OUTLOOK_USER_AUTH,
     payload: { isSignedIn: false, access_token: null },
@@ -114,7 +114,10 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
     htmlLink: event.webLink,
     hasAttachments: !!event.hasAttachments,
     reminders: event.isReminderOn
-      ? { useDefault: false, overrides: [{ minutes: event.reminderMinutesBeforeStart }] }
+      ? {
+          useDefault: false,
+          overrides: [{ minutes: event.reminderMinutesBeforeStart }],
+        }
       : { useDefault: false, overrides: [] },
   };
 };
@@ -158,7 +161,7 @@ export const fetchOutlookEventAttachments = async (eventId) => {
       } catch (refreshError) {
         console.log(
           "Unable to refresh Outlook token while fetching attachments:",
-          refreshError
+          refreshError,
         );
         return [];
       }
@@ -218,14 +221,14 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
     try {
       const res = await request();
       return (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail)
+        normalizeOutlookEvent(item, calendarId, selfEmail),
       );
     } catch (error) {
       if (isUnauthorizedError(error)) {
         await refreshOnce();
         const res = await request();
         return (res.data.value || []).map((item) =>
-          normalizeOutlookEvent(item, calendarId, selfEmail)
+          normalizeOutlookEvent(item, calendarId, selfEmail),
         );
       }
       throw error;
@@ -238,7 +241,7 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
   } catch (error) {
     if (isUnauthorizedError(error)) {
       console.log("Unable to refresh Outlook token, clearing authentication");
-      await signOutAfterAuthFailure();
+      await signOutAfterAuthFailure("events-range-401-after-refresh");
     }
     throw error;
   }
@@ -255,10 +258,10 @@ export const fetchOutlookCalendarList = async () => {
 
     const storedEnabledIds = await getStorageValue(
       OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
-      null
+      null,
     );
     const validStoredIds = (storedEnabledIds || []).filter((id) =>
-      calendars.some((calendar) => calendar.id === id)
+      calendars.some((calendar) => calendar.id === id),
     );
 
     const enabledIds = validStoredIds.length
@@ -295,10 +298,17 @@ export const fetchOutlookCalendarList = async () => {
         }));
         return await applyCalendars(calendars);
       } catch (refreshError) {
-        console.log(
-          "Unable to refresh Outlook token, clearing authentication"
-        );
-        await signOutAfterAuthFailure();
+        if (refreshError.signedOut) {
+          console.log(
+            "Outlook refresh token rejected, clearing authentication",
+          );
+          await signOutAfterAuthFailure("calendar-list-refresh-rejected");
+        } else {
+          console.log(
+            "Unable to refresh Outlook token (transient), keeping session:",
+            refreshError,
+          );
+        }
         throw refreshError;
       }
     }
@@ -359,10 +369,17 @@ const fetchOutlookEventById = async (eventId) => {
         const res = await refreshAuthAndRetry(request);
         return res.data;
       } catch (refreshError) {
-        console.log(
-          "Unable to refresh Outlook token, clearing authentication"
-        );
-        await signOutAfterAuthFailure();
+        if (refreshError.signedOut) {
+          console.log(
+            "Outlook refresh token rejected, clearing authentication",
+          );
+          await signOutAfterAuthFailure("event-by-id-refresh-rejected");
+        } else {
+          console.log(
+            "Unable to refresh Outlook token (transient), keeping session:",
+            refreshError,
+          );
+        }
         throw refreshError;
       }
     }
@@ -399,7 +416,7 @@ export const deleteFollowingOutlookEvents = ({
               },
             },
           },
-          { headers: getOutlookRequestHeaders() }
+          { headers: getOutlookRequestHeaders() },
         );
 
       return request().catch((error) => {
@@ -435,14 +452,14 @@ export const respondToOutlookEvent = async ({
     axios.post(
       `${GRAPH_BASE}/me/events/${eventId}/${action}`,
       { sendResponse: true },
-      { headers: getOutlookRequestHeaders() }
+      { headers: getOutlookRequestHeaders() },
     );
 
   const buildResult = () => ({
     data: {
       id: eventId,
       attendees: attendees.map((attendee) =>
-        attendee?.self ? { ...attendee, responseStatus } : attendee
+        attendee?.self ? { ...attendee, responseStatus } : attendee,
       ),
     },
   });
@@ -456,10 +473,17 @@ export const respondToOutlookEvent = async ({
         await refreshAuthAndRetry(request);
         return buildResult();
       } catch (refreshError) {
-        console.log(
-          "Unable to refresh Outlook token, clearing authentication"
-        );
-        await signOutAfterAuthFailure();
+        if (refreshError.signedOut) {
+          console.log(
+            "Outlook refresh token rejected, clearing authentication",
+          );
+          await signOutAfterAuthFailure("respond-event-refresh-rejected");
+        } else {
+          console.log(
+            "Unable to refresh Outlook token (transient), keeping session:",
+            refreshError,
+          );
+        }
         throw refreshError;
       }
     }

@@ -16,6 +16,42 @@ html.dark,
 html.dark body {
   background-color: #0f172a;
 }
+
+/* Side-panel-only layout overrides. main.jsx adds the `sidepanel` class when
+   index.html is loaded with ?view=sidepanel (see applyOpenMode in
+   background.js); the popup keeps the untouched base styles above. */
+
+/* React mounts the app inside #root, which would otherwise be body's flex
+   item: unstyled, it sizes to the app content's intrinsic width (~430px from
+   the date strip) and drags the app past a narrow side panel. display:
+   contents removes #root's box so .app is laid out (and shrunk) by the body
+   flexbox directly. */
+html.sidepanel #root {
+  display: contents;
+}
+
+html.sidepanel,
+html.sidepanel body {
+  /* When the panel is narrower than the app's content, plain `center`
+     overflows on BOTH edges and the left side becomes unreachable. `safe
+     center` falls back to flex-start so the app stays anchored to the left
+     edge (browsers without `safe` support ignore this line and keep the
+     base `center`). */
+  justify-content: safe center;
+  /* The app shrinks with the viewport (min-w-0), so nothing should ever be
+     wider than the panel — this just guarantees no horizontal scrolling. */
+  overflow-x: hidden;
+}
+
+html.sidepanel body {
+  /* body is a flex item of html, so its width is shrink-to-fit around its
+     content — and .app's w-full resolves against body, making the panel only
+     as wide as the current screen's intrinsic content (Settings tabs visibly
+     resized the whole app when switching). Pin body to the viewport so w-full
+     is stable; .app's max-w still caps it on wide panels. */
+  width: 100%;
+}
+
 ::-webkit-scrollbar {
   display: none;
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 
-const ToolTip = ({ direction = "top", text, parentDivClass }) => {
+const ToolTip = ({ direction = "top", text, parentDivClass, icon }) => {
   let parentDiv = parentDivClass || "left-1/2 -translate-x-1/2";
   let motionDiv = "";
   let chevronPostion = "";
@@ -58,9 +58,10 @@ const ToolTip = ({ direction = "top", text, parentDivClass }) => {
         ></div>
         <div
           style={{ fontSize: "10px" }}
-          className={`px-1 py-0.5 w-max rounded font-light bg-black text-white`}
+          className={`px-1 py-0.5 w-max rounded font-light bg-black text-white flex items-center gap-1`}
         >
-          {text}
+          <span>{text}</span>
+          {icon}
         </div>
       </motion.div>
     </div>

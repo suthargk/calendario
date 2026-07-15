@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import AccentColor from "./AccentColor";
 import ExpandMultipleEvents from "./ExpandMultipleEvents";
 import Languages from "./Languages";
+import OpenMode from "./OpenMode";
 import ScrollWithTime from "./ScrollWithTime";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
@@ -25,6 +26,7 @@ const Appearance = ({ tabActive }) => {
       <ScrollWithTime />
       <ShowCurrentTime />
       <ExpandMultipleEvents />
+      <OpenMode />
 
       <Languages />
     </motion.div>

@@ -29,6 +29,7 @@ const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
 const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";
 const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
 const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
+const OPEN_MODE_KEY = "open_mode"; // "popup" | "sidepanel" — mirrors src/components/Setting/Appearance/OpenMode.jsx
 const OUTLOOK_AUTHORIZE_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const OUTLOOK_TOKEN_ENDPOINT =
@@ -37,6 +38,8 @@ const OUTLOOK_SCOPES =
   "openid profile email offline_access User.Read Calendars.ReadWrite";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
+const OUTLOOK_PROBE_ALARM_2MIN = "calendario-outlook-probe-2min";
+const OUTLOOK_PROBE_ALARM_30MIN = "calendario-outlook-probe-30min";
 const BADGE_BG_COLOR = "#524cfc"; // matches the Calendario icon's blue-violet face
 const BADGE_TEXT_COLOR = "#ffffff";
 
@@ -50,6 +53,31 @@ const getStorageValue = (key, fallback) =>
       );
     });
   });
+
+// Temporary diagnostics for the recurring hourly Outlook logout: a capped
+// ring buffer in chrome.storage.local that survives service-worker restarts
+// and popup closes, so we can see *why* a session died after the fact.
+// Dump it from any extension console with:
+//   chrome.storage.local.get("outlook_debug_log", (r) => console.table(r.outlook_debug_log))
+const OUTLOOK_DEBUG_LOG_KEY = "outlook_debug_log";
+
+const logOutlookDebug = (event, detail = {}) =>
+  new Promise((resolve) => {
+    chrome.storage.local.get([OUTLOOK_DEBUG_LOG_KEY], (result) => {
+      const log = Array.isArray(result[OUTLOOK_DEBUG_LOG_KEY])
+        ? result[OUTLOOK_DEBUG_LOG_KEY]
+        : [];
+      log.push({ at: new Date().toISOString(), src: "background", event, ...detail });
+      chrome.storage.local.set(
+        { [OUTLOOK_DEBUG_LOG_KEY]: log.slice(-100) },
+        () => resolve(),
+      );
+    });
+  });
+
+// Last 6 chars only — enough to tell two rotations apart in the log without
+// writing whole tokens into it.
+const tokenTail = (token) => (token ? `…${token.slice(-6)}` : null);
 
 const getStoredToken = () =>
   new Promise((resolve) => {
@@ -191,7 +219,15 @@ const refreshOutlookToken = async () => {
   const refreshToken = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
   const clientId = getOutlookClientId();
 
-  if (!refreshToken || !clientId) return null;
+  if (!refreshToken || !clientId) {
+    await logOutlookDebug("refresh-skipped", {
+      hasRefreshToken: !!refreshToken,
+      hasClientId: !!clientId,
+    });
+    return null;
+  }
+
+  await logOutlookDebug("refresh-attempt", { rt: tokenTail(refreshToken) });
 
   let response;
   try {
@@ -205,22 +241,57 @@ const refreshOutlookToken = async () => {
         scope: OUTLOOK_SCOPES,
       }).toString(),
     });
-  } catch {
+  } catch (error) {
     // Network error reaching Microsoft — transient, leave stored tokens alone.
+    await logOutlookDebug("refresh-network-error", { message: error?.message });
     return null;
   }
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null);
     if (errorBody?.error === "invalid_grant") {
+      // Microsoft rotates the refresh token on every use, and MV3 tears
+      // down and respawns this service worker constantly (~30s idle
+      // timeout), so `outlookRefreshPromise` only dedupes calls that land
+      // in the same worker instance. Two refreshes triggered moments apart
+      // (e.g. the badge alarm and a popup open, right at the ~1hr expiry
+      // boundary) routinely run in separate instances, both read the same
+      // still-valid refresh token, and race Microsoft: the first rotates it
+      // successfully, the second gets invalid_grant for the now-consumed
+      // token. If the token in storage has already changed since we read
+      // it, that's what happened here — we just lost the race, the session
+      // is fine, don't wipe the token the winner just saved.
+      const currentRefreshToken = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
+      if (currentRefreshToken !== refreshToken) {
+        await logOutlookDebug("refresh-invalid-grant-lost-race", {
+          rt: tokenTail(refreshToken),
+          currentRt: tokenTail(currentRefreshToken),
+        });
+        return null;
+      }
+      await logOutlookDebug("refresh-invalid-grant-fatal", {
+        rt: tokenTail(refreshToken),
+        description: errorBody.error_description,
+      });
       throw new OutlookRefreshTokenInvalidError(errorBody.error_description || "invalid_grant");
     }
     // Anything else (429, 5xx, malformed response, ...) is transient.
+    await logOutlookDebug("refresh-http-error", {
+      status: response.status,
+      error: errorBody?.error,
+      description: errorBody?.error_description,
+    });
     return null;
   }
 
   const body = await response.json();
   await setOutlookTokens(body.access_token, body.refresh_token || refreshToken, body.expires_in);
+  await logOutlookDebug("refresh-success", {
+    oldRt: tokenTail(refreshToken),
+    newRt: tokenTail(body.refresh_token || refreshToken),
+    rotated: !!body.refresh_token && body.refresh_token !== refreshToken,
+    expiresIn: body.expires_in,
+  });
   return body.access_token;
 };
 
@@ -247,28 +318,68 @@ const refreshOutlookTokenDeduped = () => {
 // CALENDARIO_OUTLOOK_GET_TOKEN listener below) instead of talking to
 // Microsoft's token endpoint itself, so this is the only place refreshes
 // happen.
+// Returns { accessToken, signedOut }. `signedOut` is only ever true when
+// Microsoft explicitly rejected the refresh token (or there was none to
+// begin with) — callers (the popup, in particular) must use it to decide
+// whether to clear the user's session, rather than treating any null
+// accessToken as "sign the user out." A transient failure (network error,
+// 429, 5xx) also yields a null accessToken but signedOut: false, since the
+// refresh token in storage is still perfectly good and the next attempt
+// (alarm tick, popup reopen, manual retry) should just try again.
 const getValidOutlookAccessToken = async ({ forceRefresh = false } = {}) => {
   const accessToken = await getStorageValue(OUTLOOK_ACCESS_TOKEN_KEY, null);
-  if (!accessToken) return null;
+  if (!accessToken) {
+    // Distinguish "signed out" from "session intact but access token
+    // missing" — the latter would mean something cleared the access token
+    // while leaving the refresh token behind, which shouldn't happen.
+    const orphanedRt = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
+    await logOutlookDebug("get-token-no-access-token", {
+      hasRefreshToken: !!orphanedRt,
+      forceRefresh,
+    });
+    return { accessToken: null, signedOut: true };
+  }
 
   const expiresAt = await getStorageValue(OUTLOOK_TOKEN_EXPIRES_AT_KEY, null);
   const isExpired = !expiresAt || Date.now() > Number(expiresAt) - 60000;
 
-  if (!forceRefresh && !isExpired) return accessToken;
+  if (!forceRefresh && !isExpired) return { accessToken, signedOut: false };
 
   try {
-    return await refreshOutlookTokenDeduped();
+    const freshToken = await refreshOutlookTokenDeduped();
+    return { accessToken: freshToken, signedOut: false };
   } catch (error) {
     if (error instanceof OutlookRefreshTokenInvalidError) {
-      // Microsoft explicitly rejected the refresh token (revoked/expired) —
-      // clear it so the popup shows the sign-in screen instead of silently
-      // retrying a doomed refresh forever.
+      // Microsoft explicitly rejected the refresh token. Before giving up
+      // on the session, try to mint a whole new token set silently off the
+      // browser's Microsoft login cookie (prompt=none, no UI). This is the
+      // documented recovery when refresh tokens hit a fixed lifetime or a
+      // Conditional Access sign-in-frequency policy — the login session
+      // usually outlives the refresh token.
+      const silent = await silentOutlookReauth();
+      if (silent.accessToken) {
+        return { accessToken: silent.accessToken, signedOut: false };
+      }
+      if (!silent.definitive) {
+        // The silent attempt failed for a non-definitive reason (network
+        // dropped mid-attempt, endpoint unreachable) — don't destroy the
+        // session over connectivity; retry on the next tick.
+        return { accessToken: null, signedOut: false };
+      }
+
+      // Microsoft definitively refused the silent re-auth — the session
+      // really is over. Clear the tokens so the popup shows the sign-in
+      // screen instead of silently retrying a doomed refresh forever.
+      await logOutlookDebug("tokens-wiped-invalid-grant", {
+        forceRefresh,
+        description: error.message,
+      });
       await setOutlookTokens(null, null, 0);
+      return { accessToken: null, signedOut: true };
     }
-    // Transient failures (network, 429, 5xx) fall through here too: leave
-    // the existing tokens in storage untouched and let the next alarm tick
-    // or manual retry try again.
-    return null;
+    // Transient failures (network, 429, 5xx): leave the existing tokens in
+    // storage untouched and let the next alarm tick or manual retry try again.
+    return { accessToken: null, signedOut: false };
   }
 };
 
@@ -303,7 +414,16 @@ const generateCodeChallenge = async (codeVerifier) => {
   return base64UrlEncode(digest);
 };
 
-const performOutlookSignIn = async () => {
+// Runs the full Authorization Code + PKCE flow. With
+// `{ interactive: true, prompt: "select_account" }` this is the normal
+// user-visible sign-in. With `{ interactive: false, prompt: "none" }` it
+// runs invisibly: Microsoft's login session cookie in the browser is used
+// to mint a fresh authorization code with no UI at all, which is
+// Microsoft's own prescribed remedy when a refresh token hits a fixed
+// lifetime or a Conditional Access sign-in-frequency policy. If the silent
+// variant does need user interaction (session gone, consent required),
+// launchWebAuthFlow rejects instead of flashing a window.
+const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
   const clientId = getOutlookClientId();
   if (!clientId || clientId === "YOUR_AZURE_CLIENT_ID") {
     throw new Error(
@@ -323,12 +443,23 @@ const performOutlookSignIn = async () => {
     scope: OUTLOOK_SCOPES,
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
-    prompt: "select_account",
+    prompt,
   });
 
   const redirectURL = await new Promise((resolve, reject) => {
     chrome.identity.launchWebAuthFlow(
-      { url: `${OUTLOOK_AUTHORIZE_ENDPOINT}?${authParams.toString()}`, interactive: true },
+      {
+        url: `${OUTLOOK_AUTHORIZE_ENDPOINT}?${authParams.toString()}`,
+        interactive,
+        // For the silent (prompt=none) flow: Microsoft's page may load and
+        // run a few JS redirects before landing on the redirect URI. By
+        // default Chrome aborts a non-interactive flow as soon as a page
+        // renders ("User interaction required...") — give it a grace
+        // window to finish redirecting instead. Both options are ignored
+        // when interactive is true.
+        abortOnLoadForNonInteractive: false,
+        timeoutMsForNonInteractive: 30000,
+      },
       (redirectURL) => {
         if (chrome.runtime.lastError || !redirectURL) {
           reject(new Error(chrome.runtime.lastError?.message || "Authentication cancelled or failed"));
@@ -344,7 +475,14 @@ const performOutlookSignIn = async () => {
   const error = url.searchParams.get("error");
 
   if (error) {
-    throw new Error(`OAuth error: ${error} - ${url.searchParams.get("error_description") || ""}`);
+    // `oauthError` marks failures where Microsoft itself answered (e.g.
+    // login_required, consent_required) — a definitive "no", as opposed to
+    // a network problem where retrying later could still succeed.
+    const err = new Error(
+      `OAuth error: ${error} - ${url.searchParams.get("error_description") || ""}`,
+    );
+    err.oauthError = error;
+    throw err;
   }
   if (!code) {
     throw new Error("Authorization code not found in redirect URL");
@@ -364,11 +502,79 @@ const performOutlookSignIn = async () => {
   }).then((res) => res.json());
 
   if (tokenResponse.error) {
-    throw new Error(tokenResponse.error_description || tokenResponse.error);
+    const err = new Error(tokenResponse.error_description || tokenResponse.error);
+    err.oauthError = tokenResponse.error;
+    throw err;
   }
 
   await setOutlookTokens(tokenResponse.access_token, tokenResponse.refresh_token, tokenResponse.expires_in);
+  await logOutlookDebug("auth-code-flow-success", {
+    interactive,
+    rt: tokenTail(tokenResponse.refresh_token),
+    hasRefreshToken: !!tokenResponse.refresh_token,
+    expiresIn: tokenResponse.expires_in,
+    grantedScope: tokenResponse.scope,
+  });
   return tokenResponse.access_token;
+};
+
+const performOutlookSignIn = async () => {
+  // prompt=consent (not select_account): the debug log showed Microsoft
+  // granting every requested scope EXCEPT offline_access, which meant no
+  // durable refresh token — the one returned died within 2 minutes
+  // (AADSTS70000 "grant is expired") and forced a re-login every hour.
+  // offline_access is only granted through the consent dialog; an earlier
+  // consent to this app that predates the offline_access scope is never
+  // upgraded silently, so force the dialog to get it actually granted.
+  const accessToken = await runOutlookAuthCodeFlow({
+    interactive: true,
+    prompt: "consent",
+  });
+  // Diagnostic probes: exercise the brand-new refresh token at +2min and
+  // +30min so the debug log shows whether it dies on a fixed clock
+  // (policy-based expiry) or was never usable at all — without waiting for
+  // the natural ~1hr expiry.
+  chrome.alarms.create(OUTLOOK_PROBE_ALARM_2MIN, { delayInMinutes: 2 });
+  chrome.alarms.create(OUTLOOK_PROBE_ALARM_30MIN, { delayInMinutes: 30 });
+  return accessToken;
+};
+
+// Single-flight guard for silent re-auth, for the same reason as
+// outlookRefreshPromise above: the badge alarm and a popup request can both
+// hit an invalid_grant at the same moment.
+let outlookSilentReauthPromise = null;
+
+// Resolves to { accessToken, definitive }. `definitive` is only true when
+// Microsoft itself refused (login_required, consent_required, ...) or
+// Chrome reported that user interaction is required — the session is
+// really over. A network failure (offline, DNS, timeout) resolves with
+// definitive: false so callers keep the stored tokens and retry later.
+const silentOutlookReauth = () => {
+  if (!outlookSilentReauthPromise) {
+    outlookSilentReauthPromise = (async () => {
+      await logOutlookDebug("silent-reauth-attempt");
+      try {
+        const accessToken = await runOutlookAuthCodeFlow({
+          interactive: false,
+          prompt: "none",
+        });
+        await logOutlookDebug("silent-reauth-success");
+        return { accessToken, definitive: false };
+      } catch (error) {
+        const definitive =
+          !!error?.oauthError ||
+          /interaction required/i.test(error?.message || "");
+        await logOutlookDebug("silent-reauth-failed", {
+          message: error?.message,
+          definitive,
+        });
+        return { accessToken: null, definitive };
+      }
+    })().finally(() => {
+      outlookSilentReauthPromise = null;
+    });
+  }
+  return outlookSilentReauthPromise;
 };
 
 const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
@@ -420,7 +626,9 @@ const fetchTodayOutlookEvents = async (accessToken) => {
 };
 
 const fetchTodayOutlookEventsWithAuth = async () => {
-  const accessToken = await getValidOutlookAccessToken().catch(() => null);
+  const { accessToken } = await getValidOutlookAccessToken().catch(() => ({
+    accessToken: null,
+  }));
   if (!accessToken) return null;
 
   try {
@@ -451,17 +659,17 @@ const formatStartTime = (date, timeFormat) => {
   return `${hours12}:${minutes}`;
 };
 
-const isSameLocalDay = (a, b) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-
 // Computes both the badge text *and* the exact timestamp the badge next
 // needs to change, so callers can schedule a precise alarm instead of
-// relying solely on the 1-minute poll. Events are scoped to "today" so this
-// behaves the same whether it's fed today-only events from our own poll or
-// a whole month's worth forwarded by the popup.
+// relying solely on the 1-minute poll. Events are scoped to overlap "today"
+// (rather than requiring event.start to be today) so multi-day events still
+// register as ongoing on days after the one they started on.
 const getBadgeState = (events, now = new Date(), timeFormat = "12") => {
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+
   const timedEvents = events
     .filter(
       (event) =>
@@ -471,7 +679,7 @@ const getBadgeState = (events, now = new Date(), timeFormat = "12") => {
       start: new Date(event.start.dateTime),
       end: new Date(event.end.dateTime),
     }))
-    .filter((event) => isSameLocalDay(event.start, now))
+    .filter((event) => event.end > startOfToday && event.start < endOfToday)
     .sort((a, b) => a.start - b.start);
 
   const ongoing = timedEvents.find((event) => now >= event.start && now < event.end);
@@ -539,18 +747,77 @@ const refreshBadge = async () => {
   }
 };
 
+// A toolbar click can open either the action popup or the side panel, but
+// Chrome decides between them *before* any extension code runs: if a popup
+// is set it always wins, and the side panel only opens when
+// openPanelOnActionClick is true. So "where does the extension open" is
+// implemented by flipping those two switches here whenever the stored
+// preference changes, rather than by intercepting the click.
+const applyOpenMode = async () => {
+  // chrome.sidePanel requires Chrome 114+; on older versions stay a popup.
+  if (!chrome.sidePanel) return;
+
+  const mode = await getStorageValue(OPEN_MODE_KEY, "popup");
+
+  // The manifest is the single source of truth for where index.html lives:
+  // "./dist/index.html" when the repo root is loaded unpacked during dev,
+  // plain "index.html" inside the packaged dist/ build (the build script
+  // rewrites it — see scripts/build-extension.js).
+  const popupPath = chrome.runtime.getManifest().action?.default_popup;
+
+  try {
+    // The ?view=sidepanel param is how the (shared) index.html knows to fill
+    // the panel instead of rendering at the fixed 350x600 popup size.
+    await chrome.sidePanel.setOptions({ path: `${popupPath}?view=sidepanel` });
+
+    if (mode === "sidepanel") {
+      await chrome.action.setPopup({ popup: "" });
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    } else {
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+      await chrome.action.setPopup({ popup: popupPath });
+    }
+  } catch (error) {
+    console.error("Calendario: failed to apply open mode", error);
+  }
+};
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
   refreshBadge();
+  applyOpenMode();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   refreshBadge();
+  applyOpenMode();
 });
+
+// Diagnostic-only: exercises the current refresh token and records the
+// outcome without ever wiping tokens — losing a probe must not cost the
+// user their session.
+const runOutlookRefreshProbe = async (name) => {
+  try {
+    const token = await refreshOutlookTokenDeduped();
+    await logOutlookDebug("probe-result", { name, ok: !!token });
+  } catch (error) {
+    await logOutlookDebug("probe-result", {
+      name,
+      ok: false,
+      invalidGrant: error instanceof OutlookRefreshTokenInvalidError,
+      message: error?.message,
+    });
+  }
+};
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === BADGE_ALARM_NAME || alarm.name === TRANSITION_ALARM_NAME) {
     refreshBadge();
+  } else if (
+    alarm.name === OUTLOOK_PROBE_ALARM_2MIN ||
+    alarm.name === OUTLOOK_PROBE_ALARM_30MIN
+  ) {
+    runOutlookRefreshProbe(alarm.name);
   }
 });
 
@@ -564,6 +831,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       TIME_FORMAT_KEY in changes)
   ) {
     refreshBadge();
+  }
+  if (areaName === "local" && OPEN_MODE_KEY in changes) {
+    applyOpenMode();
   }
 });
 
@@ -595,7 +865,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CALENDARIO_OUTLOOK_GET_TOKEN") {
     getValidOutlookAccessToken({ forceRefresh: !!message.forceRefresh })
-      .then((accessToken) => sendResponse({ accessToken }))
+      .then(({ accessToken, signedOut }) =>
+        sendResponse({ accessToken, signedOut }),
+      )
       .catch((error) => sendResponse({ error: error.message }));
     return true;
   }

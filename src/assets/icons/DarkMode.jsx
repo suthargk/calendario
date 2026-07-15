@@ -4,8 +4,9 @@ const DarkMode = () => {
   return (
     <svg
       fill="none"
-      height="70"
-      viewBox="165 10 100 320"
+      height="100%"
+      viewBox="0 10 430 320"
+      preserveAspectRatio="xMidYMid slice"
       width="100%"
       xmlns="http://www.w3.org/2000/svg"
     >

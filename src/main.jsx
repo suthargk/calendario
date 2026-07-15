@@ -20,6 +20,13 @@ if (
   document.documentElement.classList.remove("dark");
 }
 
+// The background worker loads the side panel as index.html?view=sidepanel.
+// This class scopes the side-panel-only layout rules in index.css so the
+// popup renders with the untouched original styles.
+if (new URLSearchParams(window.location.search).get("view") === "sidepanel") {
+  document.documentElement.classList.add("sidepanel");
+}
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <Provider store={store}>
     <App />

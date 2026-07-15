@@ -23,6 +23,12 @@ import { checkAuthStatus as checkOutlookAuthStatus } from "./store/services/outl
 
 export const AccentColorContext = createContext({});
 
+// Set by the background worker on the side panel's path (see applyOpenMode in
+// background.js). The popup keeps its fixed 350x600 size; the side panel is
+// user-resizable, so there the app fills the viewport instead.
+const isSidePanelView =
+  new URLSearchParams(window.location.search).get("view") === "sidepanel";
+
 function App({ isUserSignedIn, dispatch }) {
   const { t } = useTranslation();
   const [isAppLoading, setIsAppLoading] = useState(true);
@@ -120,7 +126,13 @@ function App({ isUserSignedIn, dispatch }) {
   }, []);
 
   return (
-    <div className="app bg-white relative shadow overflow-hidden h-[600px] p-[13px] w-[350px] dark:bg-slate-900 dark:text-slate-50 flex flex-col">
+    <div
+      className={`app bg-white relative shadow overflow-hidden p-[13px] dark:bg-slate-900 dark:text-slate-50 flex flex-col ${
+        isSidePanelView
+          ? "h-screen w-full min-w-0 max-w-[500px]"
+          : "h-[600px] w-[350px]"
+      }`}
+    >
       <CalendarNetworkPopup />
 
       <div className="flex-1 min-h-0 flex flex-col">

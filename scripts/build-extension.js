@@ -16,6 +16,10 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 // Update manifest paths for dist folder
 manifest.action.default_popup = "index.html";
 
+if (manifest.side_panel) {
+  manifest.side_panel.default_path = "index.html";
+}
+
 // Update icon paths
 if (manifest.icons) {
   // Icons will be copied, so paths stay relative
