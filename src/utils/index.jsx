@@ -115,6 +115,25 @@ export const getNormalizeRecurrenceStatusListInString = (
   return recurrenceStatusListString;
 };
 
+// All-day events carry date-only strings (`start.date`/`end.date`) instead
+// of `dateTime`. Parse those with dayjs so they land on LOCAL midnight —
+// `new Date("YYYY-MM-DD")` parses as UTC midnight, which shifts the event to
+// the previous day in timezones west of UTC.
+export const getEventStartAt = (event) =>
+  event.start?.dateTime
+    ? new Date(event.start.dateTime)
+    : dayjs(event.start?.date).toDate();
+
+export const getEventEndAt = (event) => {
+  if (event.end?.dateTime) return new Date(event.end.dateTime);
+  if (event.end?.date) {
+    // An all-day `end.date` is EXCLUSIVE (the day after the event ends) —
+    // pull it back a tick so a one-day event doesn't also match the next day.
+    return dayjs(event.end.date).subtract(1, "millisecond").toDate();
+  }
+  return getEventStartAt(event);
+};
+
 export const getSelectedDateEvents = (
   confirmedEventList,
   cancelledEventList,
@@ -129,12 +148,15 @@ export const getSelectedDateEvents = (
       (cancelledEvent) =>
         cancelledEvent.recurringEventId === event.id &&
         userSelected.format("YYYY-MM-DD") ===
-          dayjs(cancelledEvent.originalStartTime.dateTime).format("YYYY-MM-DD")
+          dayjs(
+            cancelledEvent.originalStartTime.dateTime ||
+              cancelledEvent.originalStartTime.date
+          ).format("YYYY-MM-DD")
     );
 
     if (hasUserSelectedDateEventCancelled) return;
 
-    const eventStartAt = new Date(event.start.dateTime);
+    const eventStartAt = getEventStartAt(event);
     if (event.recurrence) {
       const recurrenceStatusList = getRecurrenceStatusList(event);
       const dayDifference = dayjs(userSelected).diff(
@@ -186,8 +208,7 @@ export const getSelectedDateEvents = (
 
         case "YEARLY": {
           const yearDifference =
-            userSelected.getFullYear() -
-            new Date(event.start.dateTime).getFullYear();
+            userSelected.getFullYear() - eventStartAt.getFullYear();
 
           return getYearlyRruleEvents({
             event,
@@ -199,11 +220,13 @@ export const getSelectedDateEvents = (
       }
     }
 
-    const eventEndAt = new Date(event.end?.dateTime || event.start.dateTime);
+    const eventEndAt = getEventEndAt(event);
     const selectedDayStart = dayjs(userSelected).startOf("day").toDate();
     const selectedDayEnd = dayjs(userSelected).endOf("day").toDate();
 
-    if (eventStartAt <= selectedDayEnd && eventEndAt >= selectedDayStart)
+    // Exclusive end: an event that ends exactly at midnight has already
+    // ended by the time the next day starts, so it must not also match it.
+    if (eventStartAt <= selectedDayEnd && eventEndAt > selectedDayStart)
       return event;
   });
 
@@ -289,7 +312,11 @@ export const getEventSortByTime = (eventList, isSortByAsc) => {
     // (+HH:MM) while Outlook events are normalized to UTC (Z), so string
     // comparison mixes incomparable bases once multiple calendars/providers
     // are combined.
-    const diff = dayjs(a.start.dateTime).valueOf() - dayjs(b.start.dateTime).valueOf();
+    // Fall back to the date-only field so all-day events (no dateTime) sort
+    // at local midnight, ahead of the day's timed events.
+    const diff =
+      dayjs(a.start.dateTime || a.start.date).valueOf() -
+      dayjs(b.start.dateTime || b.start.date).valueOf();
     return isSortByAsc ? diff : -diff;
   });
 };

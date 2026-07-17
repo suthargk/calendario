@@ -4,6 +4,7 @@ import {
   PREV_MONTH,
   RESET_CURRENT_TIME,
   SEARCH_VALUE,
+  SET_CALENDAR_DATE,
   USER_SELECTED_DATE,
 } from "../actions";
 
@@ -75,6 +76,26 @@ const calendarReducer = (state = INITIAL_STATE, action) => {
     case SEARCH_VALUE: {
       const value = action.payload;
       return { ...state, searchValue: value };
+    }
+
+    // Unlike USER_SELECTED_DATE (same-month day picks) or PREV/NEXT_MONTH
+    // (single-month steps), this jumps to an arbitrary date — e.g. a search
+    // result in another month — so the whole month context is recomputed.
+    case SET_CALENDAR_DATE: {
+      const selected = action.payload; // dayjs instance
+      currentDateObj = selected;
+
+      return {
+        ...state,
+        firstDayOfMonth: Number(selected.startOf("month").format("d")),
+        date: selected.date(),
+        month: selected.month(),
+        year: selected.year(),
+        day: selected.day(),
+        daysInMonth: selected.daysInMonth(),
+        daysInPreviousMonth: selected.subtract(1, "month").daysInMonth(),
+        searchValue: "",
+      };
     }
 
     case USER_SELECTED_DATE: {

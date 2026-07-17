@@ -7,6 +7,9 @@ import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
 import GmailIcon from "../../../../assets/icons/GmailIcon";
 import OutlookIcon from "../../../../assets/icons/OutlookIcon";
 import VideoCameraIcon from "../../../../assets/icons/VideoCameraIcon";
+import useCalendarInfo, {
+  getCalendarDisplayName,
+} from "../../../../hooks/useCalendarInfo";
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import {
   formatDurationShort,
@@ -31,6 +34,7 @@ import { respondToEvent } from "../../../../store/services";
 import { fetchEventsAPI } from "../../../../store/services/utils";
 import { UPDATE_EVENT } from "../../../../store/actions";
 import Attendees from "./Attendees";
+import CalendarInfoSection from "./CalendarInfoSection";
 import EventCardDetail from "./EventCardDetail";
 import { RSVP_ROW_THEME } from "./rsvpConfig";
 import RsvpOverlay from "./RsvpOverlay";
@@ -65,6 +69,7 @@ const CalendarEventCard = ({
     status,
     provider,
   } = event;
+  const calendar = useCalendarInfo(event.calendarId, provider);
   // Google's events.list (singleEvents=true) and Graph's calendarView both
   // expand recurring series into per-occurrence items carrying a
   // `recurringEventId` pointing at the series. RSVPing on that id (instead
@@ -255,7 +260,9 @@ const CalendarEventCard = ({
           <p
             className={`text-xs opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400`}
           >
-            {startTimeFormat.time} - {endTimeFormat.time}
+            {start.dateTime
+              ? `${startTimeFormat.time} - ${endTimeFormat.time}`
+              : t("allDay")}
           </p>
           {isOpen && (
             <p
@@ -275,6 +282,19 @@ const CalendarEventCard = ({
           <DownChevronIcon width={16} height={16} />
         </div>
       </div>
+      {calendar && !isOpen && (
+        <div className="flex">
+          <span className="max-w-full inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-700 shadow-sm text-[10px] font-medium text-gray-700 dark:text-slate-200">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: calendar.backgroundColor || "#4285F4" }}
+            />
+            <span className="min-w-0 truncate">
+              {getCalendarDisplayName(calendar, t)}
+            </span>
+          </span>
+        </div>
+      )}
       {attendees && !isOpen && (
         <div className="flex items-center gap-2 justify-between">
           <Attendees attendees={attendees} className="shadow" />
@@ -292,6 +312,7 @@ const CalendarEventCard = ({
           )}
         </div>
       )}
+      {isOpen && <CalendarInfoSection event={event} />}
       {isOpen && (
         <EventCardDetail
           event={event}

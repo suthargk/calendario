@@ -7,7 +7,6 @@ import {
 import dayjs from 'dayjs';
 import { connect } from 'react-redux';
 
-import { SEARCH_VALUE } from '../../store/actions';
 import {
   getEventSortByTime,
   getSelectedDateEvents,
@@ -30,9 +29,10 @@ const CalendarEvents = ({
   currentFullDate,
   confirmedEventList,
   cancelledEventList,
-  searchValue,
-  dispatch,
   setIsEventSectionLoading,
+  onOpenSearch,
+  pendingOpenEventId,
+  onPendingEventOpened,
 }) => {
   const [tabActive, setTabActive] = useState("Meetings");
   const [isSortByAsc, setIsSortByAsc] = useState(true);
@@ -66,13 +66,6 @@ const CalendarEvents = ({
     setTabActive(tabName);
   };
 
-  const handleChange = (value) => {
-    dispatch({
-      type: SEARCH_VALUE,
-      payload: value,
-    });
-  };
-
   const currentFullDateFormat = dayjs(
     new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date)
   ).format("YYYY-MM-DD");
@@ -84,20 +77,15 @@ const CalendarEvents = ({
       currentFullDate
     );
 
-    const searchList = list.filter((item) =>
-      item.summary.toLowerCase().includes(searchValue.toLowerCase())
-    );
-
-    return getEventSortByTime(searchList, isSortByAsc);
-  }, [confirmedEventList, currentFullDateFormat, searchValue, isSortByAsc]);
+    return getEventSortByTime(list, isSortByAsc);
+  }, [confirmedEventList, currentFullDateFormat, isSortByAsc]);
 
   return (
     <div className="space-y-3 flex flex-col flex-1 min-h-0">
       <CalendarSearchBar
-        searchValue={searchValue}
-        handleChange={handleChange}
         handleSortEvent={handleSortEvent}
         isSortByAsc={isSortByAsc}
+        onOpenSearch={onOpenSearch}
       />
       <CalendarTabSection tabActive={tabActive} handleTab={handleTab} />
       <CalendarListSection
@@ -108,6 +96,8 @@ const CalendarEvents = ({
         currentFullDate={currentFullDate}
         shouldScrollWithTime={shouldScrollWithTime}
         setIsEventSectionLoading={setIsEventSectionLoading}
+        pendingOpenEventId={pendingOpenEventId}
+        onPendingEventOpened={onPendingEventOpened}
       />
     </div>
   );
@@ -118,12 +108,7 @@ const mapStateToProps = (state) => {
     currentFullDate: state.calendar,
     confirmedEventList: state.events.confirmedEventList,
     cancelledEventList: state.events.cancelledEventList,
-    searchValue: state.calendar.searchValue,
   };
 };
 
-const mapDispatchToProps = (dispatch) => {
-  return { dispatch };
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(CalendarEvents);
+export default connect(mapStateToProps, null)(CalendarEvents);

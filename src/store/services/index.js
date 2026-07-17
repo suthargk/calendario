@@ -22,6 +22,8 @@ import {
   deleteOutlookEvent,
   fetchOutlookEventsForRange,
   respondToOutlookEvent,
+  searchOutlookEventOccurrences,
+  searchOutlookEvents,
 } from './outlook';
 import { ENABLED_CALENDAR_IDS_KEY, getStorageValue, setStorageValue } from './storage';
 
@@ -98,7 +100,48 @@ export const getEnabledCalendarIds = () => {
   return enabledIds.length ? enabledIds : ["primary"];
 };
 
-const fetchGoogleEventItems = async ({ timeMin, timeMax }) => {
+// Built as URLSearchParams (not a plain object) because `eventTypes` must be
+// a repeated bare key (eventTypes=a&eventTypes=b) — axios' default array
+// serialization produces `eventTypes[]=`, which Google silently ignores like
+// any unknown parameter.
+const buildGoogleEventParams = ({
+  timeMin,
+  timeMax,
+  q,
+  maxResults,
+  eventTypes,
+  expandRecurring,
+}) => {
+  const params = new URLSearchParams();
+
+  // With expansion off, recurring series come back as one master record
+  // instead of per-occurrence items. orderBy=startTime is only valid
+  // together with singleEvents=true; results are re-sorted client-side
+  // anyway where it matters.
+  if (expandRecurring) {
+    params.set("singleEvents", "true");
+    params.set("orderBy", "startTime");
+  }
+
+  if (timeMin) params.set("timeMin", timeMin);
+  if (timeMax) params.set("timeMax", timeMax);
+  // Free-text search (matches title, description, location, attendees, ...
+  // server-side). Only set by event search.
+  if (q) params.set("q", q);
+  if (maxResults) params.set("maxResults", maxResults);
+  (eventTypes || []).forEach((type) => params.append("eventTypes", type));
+
+  return params;
+};
+
+const fetchGoogleEventItems = async ({
+  timeMin,
+  timeMax,
+  q,
+  maxResults,
+  eventTypes,
+  expandRecurring = true,
+}) => {
   const calendarIds = getEnabledCalendarIds();
 
   // Multiple calendars may 401 at once (e.g. an expired token); make sure we
@@ -123,12 +166,14 @@ const fetchGoogleEventItems = async ({ timeMin, timeMax }) => {
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
         {
           headers: getRequestHeaders(),
-          params: {
+          params: buildGoogleEventParams({
             timeMin,
             timeMax,
-            singleEvents: true,
-            orderBy: "startTime",
-          },
+            q,
+            maxResults,
+            eventTypes,
+            expandRecurring,
+          }),
         }
       );
 
@@ -155,6 +200,216 @@ const fetchGoogleEventItems = async ({ timeMin, timeMax }) => {
     }
     throw error;
   }
+};
+
+// Server-side event search: the query is pushed down to each provider's API
+// (Google `q`, Graph `$filter`) instead of bulk-fetching events to filter
+// locally. Returns matches WITHOUT touching the store — the store only ever
+// holds the displayed month, and search must not clobber the main view.
+//
+// Skip focusTime/outOfOffice/workingLocation noise; birthdays and
+// Gmail-created events (flights, reservations, ...) are welcome.
+const GOOGLE_SEARCH_EVENT_TYPES = ["default", "birthday", "fromGmail"];
+
+// Size of one occurrence-expansion window; the search UI loads further
+// windows of this size on demand.
+export const SEARCH_OCCURRENCE_WINDOW_MONTHS = 6;
+
+// Google half of the event search, same two-source shape as
+// searchOutlookEvents:
+//  - unbounded, non-expanded → series masters and one-off events across the
+//    whole calendar (a 5-year daily series is one item, not ~1800, so the
+//    result cap stays meaningful);
+//  - expanded (singleEvents) over [timeMin, timeMax] → concrete occurrences,
+//    so a recurring match surfaces on a useful upcoming date.
+// If one source fails the other's results still come back.
+const searchGoogleEvents = async ({ query, timeMin, timeMax }) => {
+  const [expandedResult, mastersResult] = await Promise.allSettled([
+    fetchGoogleEventItems({
+      q: query,
+      timeMin,
+      timeMax,
+      maxResults: 1000,
+      eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+    }),
+    fetchGoogleEventItems({
+      q: query,
+      maxResults: 1000,
+      eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+      expandRecurring: false,
+    }),
+  ]);
+
+  if (expandedResult.status === "rejected") {
+    console.log("Google occurrence search failed:", expandedResult.reason);
+  }
+  if (mastersResult.status === "rejected") {
+    console.log("Google masters search failed:", mastersResult.reason);
+  }
+  if (expandedResult.status === "rejected" && mastersResult.status === "rejected") {
+    throw expandedResult.reason;
+  }
+
+  return [
+    ...(expandedResult.status === "fulfilled" ? expandedResult.value : []),
+    ...(mastersResult.status === "fulfilled" ? mastersResult.value : []),
+  ];
+};
+
+// Merge the per-provider search sources: drop exact duplicates (a one-off
+// event inside the occurrence window is returned by both sources) and drop
+// series masters already represented by an expanded occurrence, so a
+// recurring match surfaces as its concrete occurrence rather than the
+// series' original start date. Masters survive only for series with no
+// occurrence inside the window (e.g. a series that already ended).
+// Exported because the search UI re-applies it after loading more months of
+// occurrences on demand — a master shown initially may only then get its
+// first occurrence.
+export const dedupeSearchResults = (events) => {
+  const seen = new Set();
+  const deduped = events.filter((event) => {
+    const key = `${event.id}-${event.calendarId || ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const seriesWithOccurrences = new Set(
+    deduped
+      .filter((event) => event.recurringEventId)
+      .map((event) => `${event.recurringEventId}-${event.calendarId || ""}`)
+  );
+
+  return deduped.filter(
+    (event) => !seriesWithOccurrences.has(`${event.id}-${event.calendarId || ""}`)
+  );
+};
+
+// Occurrence-expanding search only, over an explicit window — used by the
+// search UI's "show more months" to extend a recurring match beyond the
+// initial window without refetching the unbounded masters half.
+export const searchEventOccurrenceItems = async ({ query, timeMin, timeMax }) => {
+  const isGoogleSignedIn = store.getState().user.isSignedIn;
+  const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+
+  const [googleResult, outlookResult] = await Promise.allSettled([
+    isGoogleSignedIn
+      ? fetchGoogleEventItems({
+          q: query,
+          timeMin,
+          timeMax,
+          maxResults: 1000,
+          eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+        })
+      : Promise.resolve([]),
+    isOutlookSignedIn
+      ? searchOutlookEventOccurrences({ searchText: query, timeMin, timeMax })
+      : Promise.resolve([]),
+  ]);
+
+  if (googleResult.status === "rejected") {
+    console.log("Google occurrence search failed:", googleResult.reason);
+  }
+  if (outlookResult.status === "rejected") {
+    console.log("Outlook occurrence search failed:", outlookResult.reason);
+  }
+  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+    throw googleResult.reason;
+  }
+
+  return [
+    ...(googleResult.status === "fulfilled" ? googleResult.value : []),
+    ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+  ];
+};
+
+// Server-side event search across the whole calendar for both providers.
+// Each provider fires two requests: an unbounded one for one-off events and
+// recurring series masters, and a bounded occurrence-expanding one (next 6
+// months) so recurring matches show up as their next concrete occurrence.
+export const searchEventItems = async ({ query }) => {
+  const isGoogleSignedIn = store.getState().user.isSignedIn;
+  const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+
+  // Expansion window for recurring occurrences only — full-calendar coverage
+  // comes from the unbounded requests.
+  const occurrenceTimeMin = dayjs().startOf("day").utc().format();
+  const occurrenceTimeMax = dayjs()
+    .add(SEARCH_OCCURRENCE_WINDOW_MONTHS, "month")
+    .endOf("day")
+    .utc()
+    .format();
+
+  const [googleResult, outlookResult] = await Promise.allSettled([
+    isGoogleSignedIn
+      ? searchGoogleEvents({
+          query,
+          timeMin: occurrenceTimeMin,
+          timeMax: occurrenceTimeMax,
+        })
+      : Promise.resolve([]),
+    isOutlookSignedIn
+      ? searchOutlookEvents({
+          searchText: query,
+          timeMin: occurrenceTimeMin,
+          timeMax: occurrenceTimeMax,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  if (googleResult.status === "rejected") {
+    console.log("Unable to fetch Google events for search:", googleResult.reason);
+  }
+  if (outlookResult.status === "rejected") {
+    console.log("Unable to fetch Outlook events for search:", outlookResult.reason);
+  }
+
+  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+    throw googleResult.reason;
+  }
+
+  return dedupeSearchResults([
+    ...(googleResult.status === "fulfilled" ? googleResult.value : []),
+    ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+  ]);
+};
+
+// Every event (both providers) inside an explicit range, expanded to
+// concrete occurrences — used by date-scoped smart search terms ("today",
+// "next week", ...), where the range itself is the filter and a server-side
+// text query wouldn't apply. Returns WITHOUT touching the store, same
+// contract as searchEventItems.
+export const fetchEventsInRange = async ({ timeMin, timeMax }) => {
+  const isGoogleSignedIn = store.getState().user.isSignedIn;
+  const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+
+  const [googleResult, outlookResult] = await Promise.allSettled([
+    isGoogleSignedIn
+      ? fetchGoogleEventItems({
+          timeMin,
+          timeMax,
+          eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+        })
+      : Promise.resolve([]),
+    isOutlookSignedIn
+      ? fetchOutlookEventsForRange({ timeMin, timeMax })
+      : Promise.resolve([]),
+  ]);
+
+  if (googleResult.status === "rejected") {
+    console.log("Unable to fetch Google events for range search:", googleResult.reason);
+  }
+  if (outlookResult.status === "rejected") {
+    console.log("Unable to fetch Outlook events for range search:", outlookResult.reason);
+  }
+  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+    throw googleResult.reason;
+  }
+
+  return [
+    ...(googleResult.status === "fulfilled" ? googleResult.value : []),
+    ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+  ];
 };
 
 export const fetchEvents = async ({

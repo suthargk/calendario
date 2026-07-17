@@ -82,7 +82,8 @@ export const getIsDateOnEveryMonth = ({ event, userSelected }) => {
     ) + 1;
 
   return (
-    dayDifferenceFromStartOfMonth === new Date(event.start.dateTime).getDate()
+    dayDifferenceFromStartOfMonth ===
+    dayjs(event.start.dateTime || event.start.date).date()
   );
 };
 
@@ -167,7 +168,7 @@ export const getYearlyRruleEvents = ({
     dateDifference >= 0
   ) {
     if (
-      dayjs(event.start.dateTime.split("T")[0])
+      dayjs((event.start.dateTime || event.start.date).split("T")[0])
         .add(dateDifference, "year")
         .diff(userSelected, "days") === 0
     )

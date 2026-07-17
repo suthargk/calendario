@@ -197,8 +197,10 @@ const EventCardDetail = ({
     setIsButtonLoading(true);
 
     if (radioButtonValue === "this_and_following_events") {
+      // All-day occurrences have no dateTime — anchor them to midnight.
+      const startTimePart = event.start.dateTime?.split("T")[1] || "00:00:00";
       const userSelectedDateTime = dayjs(
-        `${userSelectedFullDate}T${event.start.dateTime.split("T")[1]}`,
+        `${userSelectedFullDate}T${startTimePart}`,
       );
       const dayBeforeSelected = userSelectedDateTime.subtract(1, "day");
 

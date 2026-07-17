@@ -3,6 +3,11 @@ import { useSelector } from "react-redux";
 import { fetchCalendarList } from "../store/services";
 import { fetchOutlookCalendarList } from "../store/services/outlook";
 
+// Many consumers of this hook can mount in the same render (one per event
+// card) before the list has loaded; share a single in-flight fetch per
+// provider instead of firing one request per consumer.
+const inflightFetch = { google: null, outlook: null };
+
 // Looks up the display name/color for a specific calendar. The calendar
 // list is normally only fetched when visiting the Connected Calendars
 // settings screen, so it's often empty here — fetch it lazily rather than
@@ -16,10 +21,15 @@ const useCalendarInfo = (calendarId, provider) => {
 
   useEffect(() => {
     if (isLoaded) return;
-    if (provider === "outlook") {
-      fetchOutlookCalendarList().catch(() => {});
-    } else {
-      fetchCalendarList().catch(() => {});
+    const key = provider === "outlook" ? "outlook" : "google";
+    if (!inflightFetch[key]) {
+      const fetchList =
+        key === "outlook" ? fetchOutlookCalendarList : fetchCalendarList;
+      inflightFetch[key] = fetchList()
+        .catch(() => {})
+        .finally(() => {
+          inflightFetch[key] = null;
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, isLoaded]);

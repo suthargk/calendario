@@ -185,12 +185,30 @@ const calendarViewUrl = (calendarId) =>
     ? `${GRAPH_BASE}/me/calendars/${encodeURIComponent(calendarId)}/calendarView`
     : `${GRAPH_BASE}/me/calendarView`;
 
-export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
-  const calendarIds = getEnabledOutlookCalendarIds();
-  const selfEmail = store.getState().outlookUser.profile?.email;
+// The non-expanded events collection: single events + recurring series
+// masters. Unlike calendarView it has no required time window, which is what
+// makes whole-calendar search possible.
+const eventsCollectionUrl = (calendarId) =>
+  calendarId
+    ? `${GRAPH_BASE}/me/calendars/${encodeURIComponent(calendarId)}/events`
+    : `${GRAPH_BASE}/me/events`;
 
+// Graph's calendar endpoints have no free-text `$search` support (that's
+// messages/people only), so event search pushes a `$filter` down instead.
+// Subject only: filtering on other fields like location/displayName (a
+// complex property) makes Graph return 500 Internal Server Error, and body
+// text isn't filterable either. Location/description matching still happens
+// client-side for events already in the store.
+const buildEventSearchFilter = (searchText) => {
+  const escaped = searchText.replace(/'/g, "''"); // OData single-quote escape
+  return `contains(subject,'${escaped}')`;
+};
+
+// One token refresh shared by a batch of concurrent requests — several may
+// 401 at once on an expired token, and racing refreshes must be avoided.
+const makeRefreshOnce = () => {
   let refreshPromise = null;
-  const refreshOnce = () => {
+  return () => {
     if (!refreshPromise) {
       refreshPromise = refreshAccessToken().then((accessToken) => {
         store.dispatch({
@@ -202,6 +220,12 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
     }
     return refreshPromise;
   };
+};
+
+export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
+  const calendarIds = getEnabledOutlookCalendarIds();
+  const selfEmail = store.getState().outlookUser.profile?.email;
+  const refreshOnce = makeRefreshOnce();
 
   const fetchForCalendar = async (calendarId) => {
     const request = () =>
@@ -247,6 +271,112 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
   }
 };
 
+// Runs one filtered request per enabled calendar (against whatever endpoint
+// `urlFor` picks) and returns the normalized, flattened results.
+const searchOutlookCalendars = async ({ urlFor, params }) => {
+  const calendarIds = getEnabledOutlookCalendarIds();
+  const selfEmail = store.getState().outlookUser.profile?.email;
+  const refreshOnce = makeRefreshOnce();
+
+  const fetchForCalendar = async (calendarId) => {
+    const request = () =>
+      axios.get(urlFor(calendarId), {
+        headers: {
+          ...getOutlookRequestHeaders(),
+          Prefer: 'outlook.timezone="UTC"',
+        },
+        params,
+      });
+
+    try {
+      const res = await request();
+      return (res.data.value || []).map((item) =>
+        normalizeOutlookEvent(item, calendarId, selfEmail),
+      );
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        await refreshOnce();
+        const res = await request();
+        return (res.data.value || []).map((item) =>
+          normalizeOutlookEvent(item, calendarId, selfEmail),
+        );
+      }
+      throw error;
+    }
+  };
+
+  try {
+    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    return results.flat();
+  } catch (error) {
+    if (isUnauthorizedError(error)) {
+      console.log("Unable to refresh Outlook token, clearing authentication");
+      await signOutAfterAuthFailure("event-search-401-after-refresh");
+    }
+    throw error;
+  }
+};
+
+// Neither search request uses $orderby: Graph can reject it combined with
+// $filter as "too complex", and results get re-sorted client-side anyway.
+
+// Expanded occurrences matching the query inside [timeMin, timeMax] — also
+// called on its own when the user asks for more months of a recurring match.
+export const searchOutlookEventOccurrences = ({
+  searchText,
+  timeMin,
+  timeMax,
+  top = 250,
+}) =>
+  searchOutlookCalendars({
+    urlFor: calendarViewUrl,
+    params: {
+      startDateTime: timeMin,
+      endDateTime: timeMax,
+      $filter: buildEventSearchFilter(searchText),
+      $top: top,
+    },
+  });
+
+// Single events and series masters matching the query with no date bounds —
+// the whole-calendar half of the search.
+export const searchOutlookEventMasters = ({ searchText, top = 250 }) =>
+  searchOutlookCalendars({
+    urlFor: eventsCollectionUrl,
+    params: {
+      $filter: buildEventSearchFilter(searchText),
+      $top: top,
+    },
+  });
+
+// Whole-calendar Outlook search: windowed occurrence expansion + unbounded
+// masters. The two sources are independent — if one endpoint chokes on the
+// filter (Graph is touchy about $filter and can 500), still return whatever
+// the other one found. Duplicates across the sources (and masters superseded
+// by an expanded occurrence) are dropped provider-agnostically in
+// searchEventItems.
+export const searchOutlookEvents = async ({ searchText, timeMin, timeMax }) => {
+  const [viewResult, mastersResult] = await Promise.allSettled([
+    searchOutlookEventOccurrences({ searchText, timeMin, timeMax }),
+    searchOutlookEventMasters({ searchText }),
+  ]);
+
+  if (viewResult.status === "rejected") {
+    console.log("Outlook calendarView search failed:", viewResult.reason);
+  }
+  if (mastersResult.status === "rejected") {
+    console.log("Outlook events search failed:", mastersResult.reason);
+  }
+  if (viewResult.status === "rejected" && mastersResult.status === "rejected") {
+    throw viewResult.reason;
+  }
+
+  return [
+    ...(viewResult.status === "fulfilled" ? viewResult.value : []),
+    ...(mastersResult.status === "fulfilled" ? mastersResult.value : []),
+  ];
+};
+
 export const fetchOutlookCalendarList = async () => {
   const request = () =>
     axios.get(`${GRAPH_BASE}/me/calendars`, {
@@ -277,25 +407,34 @@ export const fetchOutlookCalendarList = async () => {
     return calendars;
   };
 
+  // Normalized to the same shape as Google's calendarList entries so
+  // consumers (calendar pills, the calendar info panel) don't branch on
+  // provider: Graph's `owner`/`canEdit` become an `accessRole`, and its
+  // per-calendar `hexColor` (empty when the mailbox uses the "auto" preset)
+  // falls back to Outlook's brand blue.
+  const normalizeOutlookCalendar = (calendar) => ({
+    id: calendar.id,
+    summary: calendar.name,
+    backgroundColor: calendar.hexColor || "#0078D4",
+    primary: !!calendar.isDefaultCalendar,
+    accessRole:
+      calendar.isDefaultCalendar || calendar.canShare
+        ? "owner"
+        : calendar.canEdit
+          ? "writer"
+          : "reader",
+    ownerName: calendar.owner?.name || calendar.owner?.address || "",
+  });
+
   try {
     const res = await request();
-    const calendars = (res.data.value || []).map((calendar) => ({
-      id: calendar.id,
-      summary: calendar.name,
-      backgroundColor: "#0078D4",
-      primary: !!calendar.isDefaultCalendar,
-    }));
+    const calendars = (res.data.value || []).map(normalizeOutlookCalendar);
     return await applyCalendars(calendars);
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
         const res = await refreshAuthAndRetry(request);
-        const calendars = (res.data.value || []).map((calendar) => ({
-          id: calendar.id,
-          summary: calendar.name,
-          backgroundColor: "#0078D4",
-          primary: !!calendar.isDefaultCalendar,
-        }));
+        const calendars = (res.data.value || []).map(normalizeOutlookCalendar);
         return await applyCalendars(calendars);
       } catch (refreshError) {
         if (refreshError.signedOut) {
