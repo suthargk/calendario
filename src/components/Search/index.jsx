@@ -5,15 +5,23 @@ import { AnimatePresence, motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import { AccentColorContext } from "../../App";
+import AttendeeOutlineIcon from "../../assets/icons/AttendeeOutlineIcon";
+import CalendarCheckIcon from "../../assets/icons/CalendarCheckIcon";
 import CalendarIcon from "../../assets/icons/CalendarIcon";
+import CalendarSecondaryIcon from "../../assets/icons/CalendarSecondaryIcon";
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
-import PrevChevron from "../../assets/icons/PrevChevron";
+import GmailIcon from "../../assets/icons/GmailIcon";
+import OutlookIcon from "../../assets/icons/OutlookIcon";
+import PaperclipIcon from "../../assets/icons/PaperclipIcon";
 import SearchIcon from "../../assets/icons/SearchIcon";
+import SparkleIcon from "../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
+import SunIcon from "../../assets/icons/SunIcon";
 import TimeClockOutlinedIcon from "../../assets/icons/TimeClockOutlinedIcon";
-import { borderColor, subtleBgColor, textColor } from "../../color";
+import { borderColor, outlineColor, subtleBgColor, textColor } from "../../color";
 import { useTranslation } from "../../i18n";
 import { SET_CALENDAR_DATE } from "../../store/actions";
+import BackButton from "../common/BackButton";
 import CalendarEventCard from "../CalendarEvents/CalendarTabSection/CalendarEventCard";
 import {
   dedupeSearchResults,
@@ -22,7 +30,9 @@ import {
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
 import SearchEventRow from "./SearchEventRow";
 import SearchEventRowSkeleton from "./SearchEventRowSkeleton";
+import SearchProgressPanel from "./SearchProgressPanel";
 import {
+  buildSearchSources,
   clearRecentSearches,
   fetchMoreEventOccurrences,
   getEventStart,
@@ -30,11 +40,13 @@ import {
   getSearchSuggestions,
   getSmartFilter,
   getUpcomingEvents,
+  isSearchResultPast,
   mergeEventLists,
   removeRecentSearch,
   saveRecentSearch,
   searchEvents,
   searchProviderEvents,
+  searchSourceKey,
   sortSearchResults,
 } from "./searchUtils";
 
@@ -45,33 +57,64 @@ const SKELETON_ROW_COUNT = 5;
 // (getSmartFilter): the query set here is the canonical English phrase the
 // filter matches on, independent of `labelKey`'s translated display text, so
 // the chip works the same in every language regardless of the UI locale.
+// Only "today" carries the full accent treatment (border/bg/text) — it's the
+// default/most-used filter. The rest are neutral bordered buttons, each with
+// its own fixed icon color for quick visual scanning instead of borrowing the
+// user's accent color.
 const QUICK_FILTERS = [
-  { labelKey: "today", query: "today" },
-  { labelKey: "tomorrow", query: "tomorrow" },
-  { labelKey: "thisWeek", query: "this week" },
-  { labelKey: "nextWeek", query: "next week" },
-  { labelKey: "meetings", query: "meeting" },
-  { labelKey: "attachments", query: "attachments" },
+  { labelKey: "today", query: "today", Icon: CalendarCheckIcon, isPrimary: true },
+  {
+    labelKey: "tomorrow",
+    query: "tomorrow",
+    Icon: SunIcon,
+    iconColorClass: "text-amber-500 dark:text-amber-400",
+  },
+  {
+    labelKey: "thisWeek",
+    query: "this week",
+    Icon: CalendarSecondaryIcon,
+    iconColorClass: "text-violet-500 dark:text-violet-400",
+  },
+  {
+    labelKey: "nextWeek",
+    query: "next week",
+    Icon: CalendarIcon,
+    iconColorClass: "text-emerald-500 dark:text-emerald-400",
+  },
+  {
+    labelKey: "meetings",
+    query: "meeting",
+    Icon: AttendeeOutlineIcon,
+    iconColorClass: "text-gray-500 dark:text-slate-400",
+  },
+  {
+    labelKey: "attachments",
+    query: "attachments",
+    Icon: PaperclipIcon,
+    iconColorClass: "text-gray-500 dark:text-slate-400",
+  },
 ];
 
 // border/bg/text below reuse color.js's per-color maps (already fully
 // spelled out there, so Tailwind's scanner picks them up regardless of
-// which color is chosen at runtime). There's no existing hover/focus-variant
-// export to reuse for the last bit, and concatenating a "hover:"/"focus:"
-// prefix onto a map value at runtime wouldn't work — Tailwind only emits CSS
-// for class names it finds spelled out literally in scanned source, and a
-// template-built string like `hover:${bgColor[accentColor].light}` never
-// appears as such anywhere. So those two stay as complete literal strings
-// here, one full string per accent color option (matching AccentColor.jsx's
-// choices).
+// which color is chosen at runtime). There's no existing hover-variant export
+// to reuse for the last bit, and concatenating a "hover:" prefix onto a map
+// value at runtime wouldn't work — Tailwind only emits CSS for class names it
+// finds spelled out literally in scanned source, and a template-built string
+// like `hover:${bgColor[accentColor].light}` never appears as such anywhere.
+// So this stays a complete literal string here, one full string per accent
+// color option (matching AccentColor.jsx's choices). Focus rings deliberately
+// stay out of this map — every focusable element on this page shares the
+// same accent-colored ring via focusRingClass instead (see its definition),
+// so this chip doesn't need its own entry here.
 const QUICK_FILTER_ACCENT_INTERACTIVE = {
-  blue: "hover:bg-blue-100/60 dark:hover:bg-blue-500/20 focus:outline-blue-500 dark:focus:outline-blue-300",
-  rose: "hover:bg-rose-100/60 dark:hover:bg-rose-500/20 focus:outline-rose-500 dark:focus:outline-rose-300",
-  green: "hover:bg-green-100/60 dark:hover:bg-green-500/20 focus:outline-green-500 dark:focus:outline-green-300",
-  teal: "hover:bg-teal-100/60 dark:hover:bg-teal-500/20 focus:outline-teal-500 dark:focus:outline-teal-300",
-  yellow: "hover:bg-yellow-100/60 dark:hover:bg-yellow-500/20 focus:outline-yellow-500 dark:focus:outline-yellow-300",
-  violet: "hover:bg-violet-100/60 dark:hover:bg-violet-500/20 focus:outline-violet-500 dark:focus:outline-violet-300",
-  orange: "hover:bg-orange-100/60 dark:hover:bg-orange-500/20 focus:outline-orange-500 dark:focus:outline-orange-300",
+  blue: "hover:bg-blue-100/60 dark:hover:bg-blue-500/20",
+  rose: "hover:bg-rose-100/60 dark:hover:bg-rose-500/20",
+  green: "hover:bg-green-100/60 dark:hover:bg-green-500/20",
+  teal: "hover:bg-teal-100/60 dark:hover:bg-teal-500/20",
+  indigo: "hover:bg-indigo-100/60 dark:hover:bg-indigo-500/20",
+  violet: "hover:bg-violet-100/60 dark:hover:bg-violet-500/20",
+  orange: "hover:bg-orange-100/60 dark:hover:bg-orange-500/20",
 };
 
 // An expanded occurrence points back to its series via `recurringEventId`.
@@ -90,14 +133,28 @@ const seriesKeyOf = (event) => {
 
 const eventKeyOf = (event) => `${event.id}-${event.calendarId || "primary"}`;
 
-const SectionTitle = ({ children, action }) => (
-  <div className="flex items-center justify-between px-2.5">
-    <h3 className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-slate-400">
-      {children}
-    </h3>
-    {action}
-  </div>
-);
+// `accent` distinguishes a search result's date-group headers (Today,
+// Tomorrow, month names) from the browse page's plain gray section titles
+// (Quick filters, Recent searches, ...) — only the former pick up the user's
+// accent color.
+const SectionTitle = ({ children, action, accent }) => {
+  const { accentColor } = useContext(AccentColorContext);
+
+  return (
+    <div className="flex items-center justify-between px-2.5">
+      <h3
+        className={`text-xs font-medium uppercase tracking-wide ${
+          accent
+            ? `${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
+            : "text-gray-400 dark:text-slate-400"
+        }`}
+      >
+        {children}
+      </h3>
+      {action}
+    </div>
+  );
+};
 
 const SearchPage = ({
   onClose,
@@ -107,14 +164,32 @@ const SearchPage = ({
   dispatch,
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
+  isGoogleSignedIn,
+  googleCalendarList,
+  googleCalendarEnabledIds,
+  isOutlookSignedIn,
+  outlookCalendarList,
+  outlookCalendarEnabledIds,
 }) => {
   const { t, language } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
+  // Shared focus-ring classes for every focusable element on this page —
+  // outlineColor's classes are plain (non-focus-prefixed) literal strings
+  // pre-written in color.js (so Tailwind's static scanner picks them up);
+  // pairing them with the fixed focus-visible:outline-2 width utility is
+  // what makes the ring only show up for keyboard focus (not a mouse click),
+  // in the user's chosen accent color, same trick BackButton already relies
+  // on.
+  const focusRingClass = `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`;
   const [query, setQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState(getRecentSearches);
   const [activeIndex, setActiveIndex] = useState(0);
   const [remoteResults, setRemoteResults] = useState([]);
   const [isRemoteLoading, setIsRemoteLoading] = useState(false);
+  // Live per-calendar status for the in-flight remote search — one entry per
+  // calendar buildSearchSources found enabled, filled in as
+  // searchProviderEvents' onCalendarProgress callback reports each one done.
+  const [searchSources, setSearchSources] = useState([]);
   // Number of occurrence windows loaded for the current query; the base
   // search covers the first one, "show more months" appends the next.
   const [loadedWindowCount, setLoadedWindowCount] = useState(1);
@@ -155,31 +230,102 @@ const SearchPage = ({
     if (!trimmedQuery) {
       setRemoteResults([]);
       setIsRemoteLoading(false);
+      setSearchSources([]);
       return;
     }
 
-    let cancelled = false;
     setRemoteResults([]);
     setIsRemoteLoading(true);
+    setSearchSources(
+      buildSearchSources({
+        isGoogleSignedIn,
+        googleCalendarList,
+        googleEnabledIds: googleCalendarEnabledIds,
+        isOutlookSignedIn,
+        outlookCalendarList,
+        outlookEnabledIds: outlookCalendarEnabledIds,
+      })
+    );
 
     const timer = setTimeout(() => {
-      searchProviderEvents(trimmedQuery)
-        .then((items) => {
-          if (!cancelled) setRemoteResults(items);
-        })
-        .catch((error) => {
-          console.log("Unable to search provider events:", error);
-        })
-        .finally(() => {
-          if (!cancelled) setIsRemoteLoading(false);
-        });
+      runRemoteSearch(trimmedQuery);
     }, REMOTE_SEARCH_DEBOUNCE_MS);
 
     return () => {
-      cancelled = true;
       clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trimmedQuery]);
+
+  // Fires the actual remote search for `queryToRun` and wires its per-
+  // calendar progress into searchSources/remoteResults. Shared by the
+  // debounced query-driven search above and handleRetryFailedSources below.
+  // `calendarIds` (per-provider arrays), when passed, scopes the request to
+  // just those calendars instead of every enabled one — used by a "retry
+  // failed" rerun so it doesn't refetch calendars that already succeeded.
+  // latestQueryRef guards every state update against a stale response: it's
+  // updated synchronously the instant a newer query effect starts, so a
+  // response for an old/superseded query landing late is simply dropped
+  // instead of clobbering the newer query's state.
+  const runRemoteSearch = (queryToRun, calendarIds) => {
+    const handleCalendarProgress = ({ provider, calendarId, items, error }) => {
+      if (latestQueryRef.current !== queryToRun) return;
+      const key = searchSourceKey(provider, calendarId);
+      setSearchSources((prev) =>
+        prev.map((source) =>
+          source.key === key
+            ? { ...source, status: error ? "error" : "done", count: items.length }
+            : source
+        )
+      );
+      if (items.length) {
+        setRemoteResults((prev) => [...prev, ...items]);
+      }
+    };
+
+    setIsRemoteLoading(true);
+    searchProviderEvents(queryToRun, { onCalendarProgress: handleCalendarProgress, calendarIds })
+      .then((items) => {
+        if (latestQueryRef.current !== queryToRun) return;
+        // A scoped retry's `items` only covers the retried calendars, not
+        // the whole query — the per-calendar appends above already merged
+        // those in, so overwriting with just this subset here would drop
+        // every other calendar's results. Only a full (unscoped) run's list
+        // is authoritative over the complete result set.
+        if (!calendarIds) setRemoteResults(items);
+      })
+      .catch((error) => {
+        console.log("Unable to search provider events:", error);
+      })
+      .finally(() => {
+        if (latestQueryRef.current === queryToRun) setIsRemoteLoading(false);
+      });
+  };
+
+  // "Retry failed" banner action: flips just the errored sources back to
+  // "searching" and reruns the query scoped to only those calendars —
+  // calendars that already succeeded are left untouched.
+  const handleRetryFailedSources = () => {
+    if (!trimmedQuery) return;
+    const failedSources = searchSources.filter((source) => source.status === "error");
+    if (!failedSources.length) return;
+
+    const calendarIds = {
+      google: failedSources
+        .filter((source) => source.provider === "google")
+        .map((source) => source.calendarId),
+      outlook: failedSources
+        .filter((source) => source.provider === "outlook")
+        .map((source) => source.calendarId),
+    };
+
+    setSearchSources((prev) =>
+      prev.map((source) =>
+        source.status === "error" ? { ...source, status: "pending" } : source
+      )
+    );
+    runRemoteSearch(trimmedQuery, calendarIds);
+  };
 
   // Loads the next 6-month occurrence window for the current query and
   // appends it to the existing results. Only the occurrence-expanding
@@ -284,19 +430,22 @@ const SearchPage = ({
     );
   }, [searchResults]);
 
-  // Date sections for the top-level list: Today, Tomorrow, then one section
-  // per month (same shape as the opened-series view). `labelKey` marks the
-  // translatable sections so they re-label on language change without being
-  // a memo dependency; the `index` carried per item stays aligned with the
-  // flat topLevelResults order that arrow-key navigation runs over. The same
-  // month can legitimately reappear (e.g. earlier-this-month results before
-  // the Today section), so React keys carry the group's position too.
+  // Date sections for the top-level list: Today and Tomorrow always lead,
+  // regardless of where they fall chronologically among the matches (a "this
+  // week" search sorts oldest-first, so Today would otherwise land at the
+  // bottom), then one section per month in chronological order. `labelKey`
+  // marks the translatable sections so they re-label on language change
+  // without being a memo dependency; the `index` carried per item stays
+  // aligned with the flat topLevelResults order that arrow-key navigation
+  // runs over. Grouping by a key map (rather than a contiguous scan) also
+  // merges a month's matches into one section even when Today/Tomorrow used
+  // to split them.
   const groupedTopLevelResults = useMemo(() => {
     const today = dayjs();
     const tomorrow = today.add(1, "day");
     const thisYear = today.year();
-    const groups = [];
-    let currentGroup = null;
+    const groupsByKey = new Map();
+    const keyOrder = [];
 
     topLevelResults.forEach((item, index) => {
       const start = dayjs(getEventStart(item.event));
@@ -307,6 +456,13 @@ const SearchPage = ({
       if (start.isSame(today, "day")) {
         groupKey = "today";
         labelKey = "today";
+        // Today's header spells out the actual date alongside the relative
+        // label — the only group that does, matching the reference design.
+        label = new Intl.DateTimeFormat(language, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }).format(start.toDate());
       } else if (start.isSame(tomorrow, "day")) {
         groupKey = "tomorrow";
         labelKey = "tomorrow";
@@ -318,21 +474,24 @@ const SearchPage = ({
         }).format(start.toDate());
       }
 
-      if (!currentGroup || currentGroup.groupKey !== groupKey) {
-        currentGroup = {
-          groupKey,
-          key: `${groupKey}-${groups.length}`,
-          labelKey,
-          label,
-          items: [],
-        };
-        groups.push(currentGroup);
+      let group = groupsByKey.get(groupKey);
+      if (!group) {
+        group = { groupKey, key: groupKey, labelKey, label, items: [] };
+        groupsByKey.set(groupKey, group);
+        keyOrder.push(groupKey);
       }
 
-      currentGroup.items.push({ item, index });
+      group.items.push({ item, index });
     });
 
-    return groups;
+    const leadingKeys = ["today", "tomorrow"].filter((key) =>
+      groupsByKey.has(key)
+    );
+    const remainingKeys = keyOrder.filter(
+      (key) => key !== "today" && key !== "tomorrow"
+    );
+
+    return [...leadingKeys, ...remainingKeys].map((key) => groupsByKey.get(key));
   }, [topLevelResults, language]);
 
   const seriesOccurrences = useMemo(() => {
@@ -432,13 +591,69 @@ const SearchPage = ({
     };
   }, [isSearching, onClose, openEventKey, openSeries]);
 
+  // Collapsing or closing an expanded card — via Enter on it, a plain
+  // click, the detail overlay's own Back button, clicking outside an
+  // AlertOverlay-based popup (e.g. RsvpOverlay's backdrop), anything —
+  // unmounts whatever inside it currently holds focus. Chasing every
+  // individual trigger for that one by one is whack-a-mole (each has its
+  // own close handler, several layers deep), so this reacts to the symptom
+  // directly: `focusout` bubbles even across removed descendants, and a
+  // null relatedTarget means nothing else claimed focus — i.e. it fell
+  // through to <body>, which is exactly what silently breaks arrow-key
+  // navigation (only live while the input itself is focused). This is on
+  // `document` rather than the page's own container because overlays like
+  // AlertOverlay render via a portal to `.app` — a DOM sibling subtree, not
+  // a descendant of this page — so their focusout wouldn't otherwise bubble
+  // through it. The rAF lets whatever unmount/remount is in flight settle
+  // first so this doesn't fight a focus call that's already headed
+  // somewhere on purpose (e.g. the expand-to-detail-card one below).
+  useEffect(() => {
+    const onFocusOut = (e) => {
+      if (e.relatedTarget !== null) return;
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          inputRef.current?.focus();
+        }
+      });
+    };
+
+    document.addEventListener("focusout", onFocusOut);
+    return () => document.removeEventListener("focusout", onFocusOut);
+  }, []);
+
   useEffect(() => {
     setActiveIndex(0);
     setOpenEventKey(null);
   }, [trimmedQuery, openSeries]);
 
+  const isInitialActiveIndexRef = useRef(true);
   useEffect(() => {
+    // Skip on mount: activeIndex starts at 0, and the page should open
+    // scrolled to its own top (Quick filters / the first result), not
+    // jump straight to wherever the first navigable row happens to sit —
+    // scrollIntoView below only makes sense once the user has actually
+    // navigated.
+    if (isInitialActiveIndexRef.current) {
+      isInitialActiveIndexRef.current = false;
+      return;
+    }
+
     activeRowRef.current?.scrollIntoView({ block: "nearest" });
+    // Arrow-key navigation can be driven from two places: the search input
+    // (focus deliberately stays there so the user can keep typing while
+    // browsing via the highlight) or a row itself once focus has landed on
+    // one via Tab or a click. Only the latter case needs focus actively
+    // moved along — detected here (rather than at keydown time) by checking
+    // whether whatever currently holds focus is a nav row (see
+    // SearchEventRow's data-nav-row) other than the new active one, since
+    // the row this effect targets (activeRowRef) only exists once React has
+    // re-rendered with the updated activeIndex.
+    if (
+      document.activeElement?.getAttribute?.("data-nav-row") &&
+      document.activeElement !== activeRowRef.current
+    ) {
+      activeRowRef.current?.focus({ preventScroll: true });
+    }
   }, [activeIndex]);
 
   // navigableItems can shrink for reasons other than a query/series change
@@ -509,6 +724,15 @@ const SearchPage = ({
       setRecentSearches(saveRecentSearch(trimmedQuery));
     }
     setOpenEventKey(isOpening ? key : null);
+    // Collapsing unmounts the expanded card, taking whatever inside it held
+    // focus down with it — the browser drops focus to <body> rather than
+    // handing it anywhere useful, silently breaking arrow-key navigation
+    // (which only engages while the input itself is focused). The Escape
+    // path already refocuses the input after collapsing; this path (Enter
+    // on the expanded card, or a plain click) needs the same.
+    if (!isOpening) {
+      inputRef.current?.focus();
+    }
     if (typeof index === "number") {
       setActiveIndex(index);
     }
@@ -536,31 +760,38 @@ const SearchPage = ({
     handleToggleEventDetail(item.event, index);
   };
 
-  // List navigation only engages while the search input itself has focus
-  // (the intended "type, then arrow through results" flow) — this handler
-  // sits on the page's outermost wrapper, so without this check it would
-  // also catch Enter/Up/Down bubbling up from *any* other focused button
-  // on the page (a quick filter chip, "Clear all", a Back button, a result
-  // row reached via Tab instead of arrow keys, ...). Since it calls
-  // preventDefault() on Enter, that would silently swallow the browser's
-  // native "activate the focused button" behavior and fire whatever
-  // navigableItems[activeIndex] happens to be instead — e.g. tabbing to
-  // "Clear all" and pressing Enter would expand an unrelated event instead
-  // of clearing recent searches. Elements reached via Tab handle their own
-  // Enter/Space natively once this gets out of their way.
+  // Up/Down always walk the list, no matter what on the page currently
+  // holds focus (the input, a result row, a quick filter chip, "Clear
+  // all", a Back button, ...) — nothing else on this page gives those two
+  // keys any other meaning, so there's nothing to lose by not gating them.
+  // Enter is narrower — only intercepted while the input itself is focused,
+  // since a focused row's own Enter already activates it natively via the
+  // browser's default button behavior. A focused chip/button (reached via
+  // Tab rather than a row) is different: once Up/Down has been pressed
+  // it's no longer the thing the user is navigating, so it shouldn't keep
+  // eating Enter for itself. The block below sends focus back to the input
+  // whenever Up/Down fires while some other control (not a row, which the
+  // activeIndex effect below already keeps focus in sync with) holds
+  // focus, so that control's own focus ring clears and the Enter branch's
+  // `e.target === inputRef.current` check goes on to activate the
+  // highlighted item instead.
   const handleKeyDown = (e) => {
-    if (e.target !== inputRef.current) return;
     if (!navigableItems.length) return;
 
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (
+        e.target !== inputRef.current &&
+        !e.target?.getAttribute?.("data-nav-row")
+      ) {
+        inputRef.current?.focus();
+      }
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % navigableItems.length);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActiveIndex(
-        (prev) => (prev - 1 + navigableItems.length) % navigableItems.length
+      setActiveIndex((prev) =>
+        e.key === "ArrowDown"
+          ? (prev + 1) % navigableItems.length
+          : (prev - 1 + navigableItems.length) % navigableItems.length
       );
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && e.target === inputRef.current) {
       e.preventDefault();
       // Already at this index — handleToggleEventDetail's setActiveIndex
       // call below is a same-value no-op here, only doing real work for
@@ -628,12 +859,12 @@ const SearchPage = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="space-y-1.5 rounded-xl focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+            className={`space-y-1.5 rounded-xl ${focusRingClass}`}
           >
             <button
               type="button"
               onClick={() => handleSelectEvent(event)}
-              className="w-full flex items-center justify-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+              className={`w-full flex items-center justify-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 ${focusRingClass}`}
             >
               <CalendarIcon width={12} height={12} className="shrink-0" />
               {t("goToDateInCalendar")}
@@ -644,6 +875,7 @@ const SearchPage = ({
               handleEventOpen={() => handleToggleEventDetail(event, index)}
               isNextUpcoming={false}
               setIsEventSectionLoading={setIsEventSectionLoading}
+              onEventDetailOverlayClose={() => inputRef.current?.focus()}
             />
           </motion.div>
         ) : (
@@ -658,6 +890,7 @@ const SearchPage = ({
               event={event}
               query={isSearching ? trimmedQuery : ""}
               isActive={index === activeIndex}
+              isPast={isSearchResultPast(event)}
               onSelect={() => handleToggleEventDetail(event, index)}
               rowRef={index === activeIndex ? activeRowRef : null}
             />
@@ -668,7 +901,13 @@ const SearchPage = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-col" onKeyDown={handleKeyDown}>
+    <motion.div
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.15 }}
+      className="w-full h-full flex flex-col"
+      onKeyDown={handleKeyDown}
+    >
       <div className="flex items-center gap-2">
         <label htmlFor="search-events-input" className="relative flex-1">
           <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
@@ -679,7 +918,7 @@ const SearchPage = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ borderWidth: 1, paddingBottom: "5px", paddingTop: "5px" }}
-            className="pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 dark:bg-slate-800 transition-shadow duration-150"
+            className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
             placeholder={t("searchEventsPlaceholder")}
           />
           <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
@@ -693,7 +932,7 @@ const SearchPage = ({
                   inputRef.current?.focus();
                 }}
                 aria-label={t("clearSearch")}
-                className="p-0.5 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+                className={`p-0.5 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
               >
                 <CloseSolidIcon className="w-3.5 h-3.5" />
               </button>
@@ -702,13 +941,34 @@ const SearchPage = ({
         </label>
         <button
           onClick={onClose}
-          className="p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+          className={`p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg ${focusRingClass}`}
         >
           <CloseSolidIcon className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto mt-3 space-y-4">
+      {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
+          regions — see Setting/index.jsx's identical comment. It's still
+          click-focusable (so arrow-key scrolling after a click works), which
+          without focus:outline-none paints the browser's plain default
+          outline — a big blue box around the whole panel — any time a click
+          lands on empty space here rather than one of the focusable rows/
+          buttons inside; those already carry their own accent-colored focus
+          ring via focusRingClass, so this container needs none of its own.
+          onFocus (only reacting when the container itself, not a descendant,
+          is the direct target) sends focus straight back to the input for
+          the same reason: handleKeyDown's Enter branch only activates the
+          highlighted row while the input itself is focused, so leaving focus
+          stranded here after an empty-space click let ArrowUp/Down keep
+          working (that branch doesn't check target) while Enter silently
+          did nothing. */}
+      <div
+        className="flex-1 min-h-0 overflow-y-auto mt-3 space-y-4 focus:outline-none"
+        tabIndex={-1}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) inputRef.current?.focus();
+        }}
+      >
         <AnimatePresence mode="wait" initial={false}>
         {isSearching ? (
           <motion.div
@@ -729,27 +989,32 @@ const SearchPage = ({
                 screen. */}
             {!openSeries && (
               <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
-                <button
+                <BackButton
+                  accent
                   onClick={() => {
                     setQuery("");
                     inputRef.current?.focus();
                   }}
-                  className="shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
-                >
-                  <PrevChevron width={9} height={9} />
-                  {t("back")}
-                </button>
+                />
               </div>
             )}
 
-            {/* Local matches render instantly; this banner tells the user the
-                provider APIs are still being queried for matches beyond the
-                current month, so the list may still grow. */}
-            {isRemoteLoading && searchResults.length > 0 && (
-              <div className="flex items-center gap-1.5 px-2.5 text-xs text-gray-400 dark:text-slate-400">
-                <SpinnerIcon className="w-3 h-3 animate-spin shrink-0" />
-                {t("searchingFullCalendar")}
-              </div>
+            {/* Per-calendar status for the current query. Stays mounted for
+                the whole query (not just while isRemoteLoading is true) so
+                each account/calendar's final count is still visible once
+                the search has finished, not just while it's in flight.
+                Only relevant to the top-level results — hidden once drilled
+                into a series' occurrence list, which is just that list. */}
+            {!openSeries && searchSources.length > 0 && (
+              <SearchProgressPanel
+                sources={searchSources}
+                onRetry={handleRetryFailedSources}
+              />
+            )}
+            {!openSeries && isRemoteLoading && searchResults.length > 0 && (
+              <SectionTitle>
+                {t("resultsSoFar")} ({searchResults.length})
+              </SectionTitle>
             )}
             {searchResults.length ? (
               <AnimatePresence mode="wait" initial={false}>
@@ -766,16 +1031,13 @@ const SearchPage = ({
                       button: an expanded occurrence's detail card can push
                       this well past one screen. */}
                   <div className="sticky top-0 z-10 flex items-center gap-2 bg-white dark:bg-slate-900">
-                    <button
+                    <BackButton
+                      accent
                       onClick={() => {
                         setOpenSeries(null);
                         inputRef.current?.focus();
                       }}
-                      className="shrink-0 flex items-center gap-1 text-xs px-2 py-1 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
-                    >
-                      <PrevChevron width={9} height={9} />
-                      {t("back")}
-                    </button>
+                    />
                     <span
                       title={openSeries.summary}
                       className="text-sm text-gray-700 dark:text-slate-50 whitespace-nowrap overflow-hidden text-ellipsis"
@@ -786,7 +1048,7 @@ const SearchPage = ({
 
                   {groupedSeriesOccurrences.map((group) => (
                     <div key={group.key} className="space-y-1">
-                      <SectionTitle>{group.label}</SectionTitle>
+                      <SectionTitle accent>{group.label}</SectionTitle>
                       <div className="space-y-0.5">
                         {group.items.map(({ event, index }) =>
                           renderEventRow(event, index)
@@ -808,7 +1070,7 @@ const SearchPage = ({
                   <button
                     onClick={handleShowMoreMonths}
                     disabled={isLoadingMore}
-                    className="w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 disabled:opacity-60 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+                    className={`w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 disabled:opacity-60 ${focusRingClass}`}
                   >
                     {isLoadingMore && (
                       <SpinnerIcon className="w-3.5 h-3.5 animate-spin" />
@@ -832,8 +1094,9 @@ const SearchPage = ({
                 >
                   {groupedTopLevelResults.map((group) => (
                     <div key={group.key} className="space-y-1">
-                      <SectionTitle>
+                      <SectionTitle accent>
                         {group.labelKey ? t(group.labelKey) : group.label}
+                        {group.labelKey === "today" && group.label ? ` · ${group.label}` : ""}
                       </SectionTitle>
                       <div className="space-y-0.5">
                         {group.items.map(({ item, index }) =>
@@ -843,6 +1106,7 @@ const SearchPage = ({
                               event={item.event}
                               query={trimmedQuery}
                               isActive={index === activeIndex}
+                              isPast={isSearchResultPast(item.event)}
                               seriesCount={item.count}
                               onSelect={() => handleActivateItem(item)}
                               rowRef={index === activeIndex ? activeRowRef : null}
@@ -858,11 +1122,18 @@ const SearchPage = ({
               )}
               </AnimatePresence>
             ) : isRemoteLoading ? (
-              <div className="space-y-0.5">
-                {Array.from({ length: SKELETON_ROW_COUNT }).map((_, index) => (
-                  <SearchEventRowSkeleton key={index} />
-                ))}
-              </div>
+              // Once searchSources is populated, the progress panel above
+              // already communicates the loading state per calendar — these
+              // generic skeleton rows are only needed as a fallback for the
+              // brief moment before that list is built (or if signed into no
+              // provider at all, where sources never appear).
+              searchSources.length === 0 && (
+                <div className="space-y-0.5">
+                  {Array.from({ length: SKELETON_ROW_COUNT }).map((_, index) => (
+                    <SearchEventRowSkeleton key={index} />
+                  ))}
+                </div>
+              )
             ) : (
               <motion.div
                 initial={{ opacity: 0, y: 4 }}
@@ -901,13 +1172,18 @@ const SearchPage = ({
                 className="flex flex-wrap gap-1.5 px-2.5"
                 onKeyDown={handleChipRowKeyDown}
               >
-                {QUICK_FILTERS.map(({ labelKey, query: filterQuery }) => (
+                {QUICK_FILTERS.map(({ labelKey, query: filterQuery, Icon, isPrimary, iconColorClass }) => (
                   <button
                     key={labelKey}
                     onClick={() => applyQuickQuery(filterQuery)}
-                    className={`max-w-full text-xs px-2.5 py-1 rounded-full border whitespace-nowrap overflow-hidden text-ellipsis focus:outline-2 ${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} ${QUICK_FILTER_ACCENT_INTERACTIVE[accentColor]}`}
+                    className={`flex items-center gap-2 text-xs font-medium px-2.5 py-2 rounded-xl border whitespace-nowrap ${focusRingClass} ${
+                      isPrimary
+                        ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} ${QUICK_FILTER_ACCENT_INTERACTIVE[accentColor]}`
+                        : "border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800"
+                    }`}
                   >
-                    {t(labelKey)}
+                    <Icon width={14} height={14} className={`shrink-0 ${isPrimary ? "" : iconColorClass}`} />
+                    <span>{t(labelKey)}</span>
                   </button>
                 ))}
               </div>
@@ -921,7 +1197,7 @@ const SearchPage = ({
                       onClick={() =>
                         setRecentSearches(clearRecentSearches())
                       }
-                      className="text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 rounded"
+                      className={`text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 rounded ${focusRingClass}`}
                     >
                       {t("clearAll")}
                     </button>
@@ -937,7 +1213,7 @@ const SearchPage = ({
                     >
                       <button
                         onClick={() => applyQuickQuery(recentQuery)}
-                        className="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 text-left focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 rounded-lg"
+                        className={`flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg ${focusRingClass}`}
                       >
                         <TimeClockOutlinedIcon
                           width={14}
@@ -952,7 +1228,7 @@ const SearchPage = ({
                         onClick={() =>
                           setRecentSearches(removeRecentSearch(recentQuery))
                         }
-                        className="shrink-0 px-2 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 rounded"
+                        className={`shrink-0 px-2 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 rounded ${focusRingClass}`}
                         aria-label={`${t("cancel")} ${recentQuery}`}
                       >
                         <CloseSolidIcon className="w-3.5 h-3.5" />
@@ -970,13 +1246,22 @@ const SearchPage = ({
                   className="flex flex-wrap gap-1.5 px-2.5"
                   onKeyDown={handleChipRowKeyDown}
                 >
-                  {suggestions.map((suggestion) => (
+                  {suggestions.map(({ title, provider }, index) => (
                     <button
-                      key={suggestion}
-                      onClick={() => applyQuickQuery(suggestion)}
-                      className="max-w-full text-xs px-2.5 py-1 rounded-full border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 whitespace-nowrap overflow-hidden text-ellipsis focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+                      key={title}
+                      onClick={() => applyQuickQuery(title)}
+                      className={`flex items-center gap-2 max-w-full text-xs px-2.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 ${focusRingClass}`}
                     >
-                      {suggestion}
+                      {index === 0 ? (
+                        <SparkleIcon width={13} height={13} className="shrink-0 text-amber-500 dark:text-amber-400" />
+                      ) : provider === "outlook" ? (
+                        <OutlookIcon width={13} height={13} className="shrink-0" />
+                      ) : (
+                        <GmailIcon width={13} height={10} className="shrink-0" />
+                      )}
+                      <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+                        {title}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -987,7 +1272,7 @@ const SearchPage = ({
               <SectionTitle>{t("upcomingEvents")}</SectionTitle>
               {upcomingEvents.length ? (
                 <div className="space-y-0.5">
-                  {upcomingEvents.map(renderEventRow)}
+                  {upcomingEvents.map((event, index) => renderEventRow(event, index))}
                 </div>
               ) : (
                 <p className="text-xs text-gray-400 dark:text-slate-400 px-2.5 py-1">
@@ -1022,7 +1307,7 @@ const SearchPage = ({
           </span>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 };
 
@@ -1031,6 +1316,12 @@ const mapStateToProps = (state) => {
     confirmedEventList: state.events.confirmedEventList,
     currentMonth: state.calendar.month,
     currentYear: state.calendar.year,
+    isGoogleSignedIn: state.user.isSignedIn,
+    googleCalendarList: state.calendars.list,
+    googleCalendarEnabledIds: state.calendars.enabledIds,
+    isOutlookSignedIn: state.outlookUser.isSignedIn,
+    outlookCalendarList: state.outlookCalendars.list,
+    outlookCalendarEnabledIds: state.outlookCalendars.enabledIds,
   };
 };
 
