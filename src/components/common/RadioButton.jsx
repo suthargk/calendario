@@ -6,6 +6,7 @@ import { AccentColorContext } from "../../App";
 import {
   bgColor,
   borderColor,
+  outlineColor,
   shadowRadientColor,
   subtleBgColor,
 } from "../../color";
@@ -23,10 +24,16 @@ const RadioButton = ({
 }) => {
   const { accentColor } = useContext(AccentColorContext);
 
+  // :has(:focus-visible) (rather than peer-focus-visible) since the hidden
+  // radio input sits between two visual siblings here (the dot indicator
+  // before it, the label text after) — this covers the whole tile regardless
+  // of where the input falls in the DOM order, while still only showing the
+  // ring for keyboard focus, not a mouse click.
+  const focusRingClass = `[&:has(:focus-visible)]:outline [&:has(:focus-visible)]:outline-2 [&:has(:focus-visible)]:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`;
   const wrapperClassName =
     variant === "plain"
-      ? "flex items-start gap-2.5 cursor-pointer text-left"
-      : `relative flex items-start gap-2.5 cursor-pointer overflow-hidden rounded-xl border p-3 text-left transition-colors ${
+      ? `flex items-start gap-2.5 cursor-pointer text-left rounded-md ${focusRingClass}`
+      : `relative flex items-start gap-2.5 cursor-pointer overflow-hidden rounded-xl border p-3 text-left transition-colors ${focusRingClass} ${
           value
             ? `${borderColor[accentColor].dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`
             : "border-gray-200 hover:border-gray-300 dark:border-slate-700 dark:hover:border-slate-600"
@@ -59,8 +66,11 @@ const RadioButton = ({
             : "bg-white border border-gray-300 dark:bg-slate-800 dark:border-slate-600"
         }`}
       />
+      {/* sr-only (not hidden/display:none) keeps this reachable via Tab —
+          a display:none input can never receive focus, which was silently
+          dropping this control from the keyboard nav order entirely. */}
       <input
-        className="hidden"
+        className="sr-only"
         id={id}
         type="radio"
         checked={value}

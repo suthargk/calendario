@@ -1,25 +1,16 @@
-import React, { useContext, useState } from "react";
-import { AccentColorContext } from "../../../App";
+import React, { useState } from "react";
 import MoreIcon from "../../../assets/icons/MoreIcon";
-import PrevChevron from "../../../assets/icons/PrevChevron";
 import TrashIcon from "../../../assets/icons/TrashIcon";
-import { textColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
+import BackButton from "../BackButton";
 
 const PageHeader = ({ setIsEventDetailOverlayOpen, onDeleteEvent }) => {
   const { t } = useTranslation();
-  const { accentColor } = useContext(AccentColorContext);
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
 
   return (
     <div className="relative p-2.5 border-b border-gray-200 flex items-center justify-between dark:bg-slate-800 dark:border-slate-700">
-      <button
-        className={`flex items-center gap-1.5 -ml-1 pl-1.5 pr-2.5 py-1 rounded-md duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 ${textColor[accentColor].dark}`}
-        onClick={() => setIsEventDetailOverlayOpen(false)}
-      >
-        <PrevChevron width={12} height={12} />
-        <span className="text-sm font-medium">{t("back")}</span>
-      </button>
+      <BackButton onClick={() => setIsEventDetailOverlayOpen(false)} />
 
       {onDeleteEvent && (
         <div>

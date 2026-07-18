@@ -61,6 +61,28 @@ const EventDetailOverlay = ({
   const resolvedAttachments =
     event.provider === "outlook" ? outlookAttachments : attachments;
 
+  // Capture phase + stopPropagation: Search (and anywhere else that stacks
+  // its own window-level Escape handler underneath this overlay, e.g. to
+  // collapse the expanded row) registers its listener as soon as it mounts,
+  // well before this overlay ever opens — on a plain bubble-phase listener
+  // that earlier registration would always run first and collapse the row
+  // out from under this overlay. Capture-phase listeners on `window` all run
+  // before any bubble-phase ones regardless of registration order, so this
+  // one goes first and stopPropagation keeps the key from reaching that
+  // other handler at all.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setIsEventDetailOverlayOpen(false);
+    };
+    window.addEventListener("keydown", onEscape, true);
+
+    return () => {
+      window.removeEventListener("keydown", onEscape, true);
+    };
+  }, [setIsEventDetailOverlayOpen]);
+
   return (
     <div className="h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
       <PageHeader
@@ -68,7 +90,9 @@ const EventDetailOverlay = ({
         onDeleteEvent={onDeleteEvent}
       />
 
-      <div className="p-5 space-y-5 overflow-auto flex-1 min-h-0 dark:bg-slate-800">
+      {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
+          regions — see Setting/index.jsx's identical comment. */}
+      <div className="p-5 space-y-5 overflow-auto flex-1 min-h-0 dark:bg-slate-800" tabIndex={-1}>
         <EventDetailOverlayTitle
           summary={summary}
           organizer={organizer}

@@ -36,6 +36,7 @@ const OUTLOOK_TOKEN_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const OUTLOOK_SCOPES =
   "openid profile email offline_access User.Read Calendars.ReadWrite";
+const POLL_TICK_MESSAGE_TYPE = "CALENDARIO_POLL_TICK";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
 const OUTLOOK_PROBE_ALARM_2MIN = "calendario-outlook-probe-2min";
@@ -724,6 +725,26 @@ const applyEventsToBadge = async (events) => {
   scheduleTransitionAlarm(nextTransitionAt);
 };
 
+// Tells an already-open popup that this tick just re-fetched from the
+// Calendar APIs, so it can silently pull the same fresh data into its own
+// Redux store instead of only ever refreshing on mount. This badge poll
+// only covers *today* with a couple of trimmed fields (see
+// fetchTodayEventsForCalendar/fetchTodayEventsForOutlookCalendar) — nowhere
+// near the full event shape the popup's UI needs — so it can't just forward
+// the events it fetched; the popup re-runs its own richer fetch instead.
+// sendMessage rejects with "Could not establish connection" when no popup
+// is listening, which is the normal case — swallow it same as
+// notifyBackgroundOfEvents does for the reverse direction.
+const notifyPopupOfPollTick = () => {
+  try {
+    chrome.runtime.sendMessage({ type: POLL_TICK_MESSAGE_TYPE }, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch {
+    // No popup open — nothing to notify.
+  }
+};
+
 const refreshBadge = async () => {
   try {
     // Google and Outlook are fetched independently — one provider failing
@@ -742,6 +763,8 @@ const refreshBadge = async () => {
       setBadge("");
       chrome.alarms.clear(TRANSITION_ALARM_NAME);
     }
+
+    notifyPopupOfPollTick();
   } catch (error) {
     console.error("Calendario: failed to refresh badge", error);
   }

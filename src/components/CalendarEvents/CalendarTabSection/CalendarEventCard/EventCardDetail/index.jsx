@@ -92,6 +92,7 @@ const EventCardDetail = ({
   currentYear,
   currentMonth,
   rsvpSection,
+  onEventDetailOverlayClose,
 }) => {
   const { t } = useTranslation();
   const totalAttendeesResponse = attendees.filter(
@@ -114,6 +115,17 @@ const EventCardDetail = ({
   const [isEventDetailOverlayOpen, setIsEventDetailOverlayOpen] =
     useState(false);
   const meetingLinkRef = useRef(null);
+
+  // Closing the overlay (Back button or Escape) unmounts whatever inside it
+  // currently holds focus, so the browser drops focus back to <body> — in
+  // Search that silently breaks arrow-key list navigation, which only
+  // engages while the search input itself is focused. Restore focus
+  // wherever the caller considers appropriate (Search refocuses its input;
+  // the main day list doesn't pass this, so it's a no-op there).
+  const closeEventDetailOverlay = () => {
+    setIsEventDetailOverlayOpen(false);
+    onEventDetailOverlayClose?.();
+  };
 
   const [radioButtonValue, setRadioButtonValue] = useState("this_event");
   const [isMeetingLinkCopied, setIsMeetingLinkCopied] = useState(false);
@@ -517,7 +529,7 @@ const EventCardDetail = ({
                 description={description}
                 location={location}
                 attachments={attachments}
-                setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen}
+                setIsEventDetailOverlayOpen={closeEventDetailOverlay}
                 meetingStatus={meetingStatus}
                 onDeleteEvent={() => {
                   setIsEventDetailOverlayOpen(false);

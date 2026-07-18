@@ -1,7 +1,9 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useContext, useEffect, useState } from "react";
 import CalendarTop from "../Calendar/CalendarTop";
+import { AccentColorContext } from "../../App";
 import PrevChevron from "../../assets/icons/PrevChevron";
 import NextChevron from "../../assets/icons/NextChevron";
+import { outlineColor } from "../../color";
 import MinimalisticCalendarBody from "./MinimalisticCalendarBody";
 import ToolTip from "../common/ToolTip";
 import { useTranslation } from "../../i18n";
@@ -12,6 +14,7 @@ const MinimalisticCalendarTop = ({
   handleNextMonth,
 }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const [onPrevMonthMouseOver, setOnPrevMonthMouseOver] = useState(false);
   const [onNextMonthMouseOver, setOnNextMonthMouseOver] = useState(false);
 
@@ -31,7 +34,7 @@ const MinimalisticCalendarTop = ({
     >
       <button
         onClick={handlePrevMonth}
-        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+        className={`relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         onMouseEnter={() => setOnPrevMonthMouseOver(true)}
         onMouseLeave={() => setOnPrevMonthMouseOver(false)}
         onFocus={() => setOnPrevMonthMouseOver(true)}
@@ -47,7 +50,7 @@ const MinimalisticCalendarTop = ({
       </div>
       <button
         onClick={handleNextMonth}
-        className="relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+        className={`relative p-1.5 rounded-full shadow bg-white dark:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         onMouseEnter={() => setOnNextMonthMouseOver(true)}
         onMouseLeave={() => setOnNextMonthMouseOver(false)}
         onFocus={() => setOnNextMonthMouseOver(true)}

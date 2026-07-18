@@ -3,7 +3,7 @@ import React, { useContext } from 'react';
 import { motion } from 'framer-motion';
 
 import { AccentColorContext } from '../../../App';
-import { textColor } from '../../../color';
+import { outlineColor, textColor } from '../../../color';
 
 const Tab = ({
   icon,
@@ -29,7 +29,7 @@ const Tab = ({
       style={{
         WebkitTapHighlightColor: "transparent",
       }}
-      className={`relative flex items-center w-full justify-center focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 ${
+      className={`relative flex items-center w-full justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
         tabActive === tabValue
           ? "text-gray-900 dark:text-slate-50"
           : "text-gray-500 dark:text-slate-400"

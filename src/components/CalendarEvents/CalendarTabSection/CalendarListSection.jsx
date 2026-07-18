@@ -280,6 +280,9 @@ const CalendarListSection = ({
       exit={{ y: -10, opacity: 0 }}
       transition={{ duration: 0.2 }}
       className="space-y-2 overflow-auto flex-1 min-h-0"
+      // Opt out of Chrome's implicit Tab stop for scrollable regions — see
+      // Setting/index.jsx's identical comment.
+      tabIndex={-1}
     >
       {getEventCards()}
     </motion.div>

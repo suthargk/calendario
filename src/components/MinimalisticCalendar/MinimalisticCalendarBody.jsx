@@ -10,7 +10,7 @@ import { connect } from 'react-redux';
 import { AccentColorContext } from '../../App';
 import NextChevron from '../../assets/icons/NextChevron';
 import PrevChevron from '../../assets/icons/PrevChevron';
-import { bgColor } from '../../color';
+import { bgColor, outlineColor } from '../../color';
 import { useTranslation } from '../../i18n';
 import {
   NEXT_MONTH,
@@ -127,7 +127,7 @@ const MinimalisticCalendarBody = ({
       >
         <button
           onClick={() => handleUserSelectDate(prevNextFiveDates[2])}
-          className="relative p-1.5 rounded-full border border-gray-200 dark:border-slate-600 dark:bg-slate-700 bg-white focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+          className={`relative p-1.5 rounded-full border border-gray-200 dark:border-slate-600 dark:bg-slate-700 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
           onMouseEnter={() => setOnPrevDateMouseOver(true)}
           onMouseLeave={() => setOnPrevDateMouseOver(false)}
           onFocus={() => setOnPrevDateMouseOver(true)}
@@ -178,7 +178,7 @@ const MinimalisticCalendarBody = ({
         className="flex items-center bg-white w-[32px] justify-end dark:bg-slate-900"
       >
         <button
-          className="relative p-1.5 rounded-full border border-gray-200 dark:bg-slate-700 dark:border-slate-600 bg-white focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+          className={`relative p-1.5 rounded-full border border-gray-200 dark:bg-slate-700 dark:border-slate-600 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
           onClick={() => {
             handleUserSelectDate(prevNextFiveDates[4]);
           }}

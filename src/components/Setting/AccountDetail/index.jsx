@@ -1,20 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 
 import { connect } from "react-redux";
 
+import { AccentColorContext } from "../../../App";
 import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
 import CalendarIcon from "../../../assets/icons/CalendarIcon";
-import PrevChevron from "../../../assets/icons/PrevChevron";
 import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import ShieldIcon from "../../../assets/icons/ShieldIcon";
 import CloseSolidIcon from "../../../assets/icons/CloseSolidIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
+import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
 import { signOut } from "../../../store/services/googleAuth";
 import { signOut as signOutOutlook } from "../../../store/services/outlookAuth";
+import BackButton from "../../common/BackButton";
 import { formatRelativeTime, getInitials } from "../accountUtils";
 import ConnectedCalendars from "./ConnectedCalendars";
 
@@ -52,6 +54,7 @@ const AccountDetail = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [, setTick] = useState(0);
@@ -111,26 +114,22 @@ const AccountDetail = ({
   return (
     <div className="w-full h-full flex flex-col">
       <div className="flex items-center justify-between mb-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="p-[7px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
-        >
-          <PrevChevron className="w-3 h-3" />
-        </button>
+        <BackButton onClick={onBack} />
         <h2 className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
           {t("account")}
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="p-[3px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          className={`p-[3px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           <CloseSolidIcon className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
+      {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
+          regions — see Setting/index.jsx's identical comment. */}
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3" tabIndex={-1}>
         <div className="flex items-center space-x-2.5">
           <div className="relative shrink-0">
             {profile.picture ? (
@@ -198,7 +197,7 @@ const AccountDetail = ({
           type="button"
           onClick={handleSyncNow}
           disabled={isSyncing}
-          className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-blue-500 py-2 rounded-md duration-300 hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className={`w-full flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-blue-500 py-2 rounded-md duration-300 hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           <RefreshIcon
             className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`}
@@ -210,7 +209,7 @@ const AccountDetail = ({
           type="button"
           onClick={handleDisconnect}
           disabled={isDisconnecting}
-          className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 py-2 rounded-md duration-300 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10"
+          className={`w-full flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 py-2 rounded-md duration-300 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           <Icon width={14} height={14} />
           {isDisconnecting ? t("disconnecting") : t(config.disconnectLabelKey)}

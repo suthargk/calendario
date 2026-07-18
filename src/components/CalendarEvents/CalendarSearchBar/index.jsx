@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 
+import { AccentColorContext } from '../../../App';
 import CommandIcon from '../../../assets/icons/CommandIcon';
 import SearchIcon from '../../../assets/icons/SearchIcon';
 import SortIcon from '../../../assets/icons/SortIcon';
+import { outlineColor } from '../../../color';
 import { useTranslation } from '../../../i18n';
 import ToolTip from '../../common/ToolTip';
 
 const CalendarSearchBar = ({ isSortByAsc, handleSortEvent, onOpenSearch }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const [onSortMouseOver, setOnSortMouseOver] = useState(false);
 
   return (
@@ -17,7 +20,7 @@ const CalendarSearchBar = ({ isSortByAsc, handleSortEvent, onOpenSearch }) => {
       <button
         onClick={onOpenSearch}
         style={{ borderWidth: 1, paddingBottom: "5px", paddingTop: "5px" }}
-        className="pl-9 pr-10 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-left cursor-text text-gray-400 dark:text-slate-400 font-light text-sm focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 dark:bg-slate-800"
+        className={`pl-9 pr-10 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-left cursor-text text-gray-400 dark:text-slate-400 font-light text-sm dark:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
       >
         <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
         {t("search")}
@@ -32,7 +35,7 @@ const CalendarSearchBar = ({ isSortByAsc, handleSortEvent, onOpenSearch }) => {
       </button>
 
       <button
-        className="z-10 w-9 absolute right-0 pl-1 h-full focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+        className={`z-10 w-9 absolute right-0 pl-1 h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         onMouseEnter={() => setOnSortMouseOver(true)}
         onMouseLeave={() => setOnSortMouseOver(false)}
         onFocus={() => setOnSortMouseOver(true)}

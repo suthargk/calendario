@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import SettingIcon from "../../assets/icons/SettingIcon";
 import FullCalendarIcon from "../../assets/icons/FullCalendarIcon";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
@@ -6,8 +6,10 @@ import { connect } from "react-redux";
 import { RESET_CURRENT_TIME } from "../../store/actions";
 import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
+import { AccentColorContext } from "../../App";
 import Calendar from "../Calendar";
 import { createPortal } from "react-dom";
+import { outlineColor } from "../../color";
 import ToolTip from "../common/ToolTip";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import { useTranslation } from "../../i18n";
@@ -27,6 +29,7 @@ const CalendarHeader = ({
   handleSettingPage,
 }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const { month: currentMonth, year: currentYear } = currentFullDate;
   const [isFullCalendar, setIsFullCalendar] = useState(false);
   const [onFullCalendarMoveOver, setOnFullCalendarMoveOver] = useState(false);
@@ -82,7 +85,7 @@ const CalendarHeader = ({
         <button
           onClick={handleToday}
           style={{ fontSize: "13px" }}
-          className="focus:outline-2 dark:border-slate-700 focus:outline-blue-500 dark:focus:outline-blue-400 border border-gray-150 font-medium px-2 rounded-lg flex justify-center items-center"
+          className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] dark:border-slate-700 border border-gray-150 font-medium px-2 rounded-lg flex justify-center items-center ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           {t("today")}
         </button>
@@ -92,7 +95,7 @@ const CalendarHeader = ({
           </span>
         )}
         <button
-          className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 ${
+          className={`full-calendar-btn relative p-0.5 duration-300 hover:bg-gray-100 dark:hover:bg-slate-700 dark:hover:text-slate-50 rounded-md hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
             isFullCalendar
               ? "bg-gray-100 text-gray-600 dark:text-slate-50 dark:bg-slate-700"
               : ""
@@ -164,7 +167,7 @@ const CalendarHeader = ({
           onMouseLeave={() => setOnSettingMouseOver(false)}
           onFocus={() => setOnSettingMouseOver(true)}
           onBlur={() => setOnSettingMouseOver(false)}
-          className="relative p-0.5 duration-300 dark:hover:text-slate-50 dark:hover:bg-slate-700 hover:bg-gray-100 rounded-md hover:text-gray-600 focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400"
+          className={`relative p-0.5 duration-300 dark:hover:text-slate-50 dark:hover:bg-slate-700 hover:bg-gray-100 rounded-md hover:text-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           <SettingIcon width={23} height={23} />
           {onSettingMouseOver && (

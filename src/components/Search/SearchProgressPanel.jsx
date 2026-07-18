@@ -39,14 +39,14 @@ const SearchProgressPanel = ({ sources, onRetry }) => {
 
   return (
     <div className="space-y-2">
-      <div className="space-y-2.5 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/60 dark:bg-slate-800/40 dark:shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset] px-2.5 py-2.5">
+      <div className="space-y-2.5 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/60 dark:bg-slate-800/40 px-2.5 py-2.5">
         <div
-          className={`flex items-start gap-2 px-1.5 py-1.5 rounded-lg border-b ${
+          className={`flex items-start gap-2 px-1.5 py-1.5 rounded-lg border-b dark:border-slate-800 ${
             isLoading
-              ? "border-gray-100 dark:border-slate-800"
+              ? "border-gray-100"
               : hasFailures
-                ? "bg-amber-50/70 dark:bg-amber-500/10 border-amber-100 dark:border-amber-400/30 dark:shadow-[0_0_20px_-6px_rgba(245,158,11,0.35)]"
-                : "bg-green-50/70 dark:bg-green-500/10 border-green-100 dark:border-green-400/30 dark:shadow-[0_0_20px_-6px_rgba(34,197,94,0.35)]"
+                ? "bg-amber-50/70 dark:bg-transparent border-amber-100"
+                : "bg-green-50/70 dark:bg-transparent border-green-100"
           }`}
         >
           <span
@@ -54,8 +54,8 @@ const SearchProgressPanel = ({ sources, onRetry }) => {
               isLoading
                 ? "bg-gray-100 dark:bg-slate-700"
                 : hasFailures
-                  ? "bg-amber-100 dark:bg-amber-500/20 dark:ring-1 dark:ring-amber-400/40 dark:shadow-[0_0_10px_0_rgba(251,191,36,0.5)]"
-                  : "bg-green-100 dark:bg-green-500/20 dark:ring-1 dark:ring-green-400/40 dark:shadow-[0_0_10px_0_rgba(74,222,128,0.5)]"
+                  ? "bg-amber-100 dark:bg-amber-500/20 dark:ring-1 dark:ring-amber-400/40"
+                  : "bg-green-100 dark:bg-green-500/20 dark:ring-1 dark:ring-green-400/40"
             }`}
           >
             {isLoading ? (

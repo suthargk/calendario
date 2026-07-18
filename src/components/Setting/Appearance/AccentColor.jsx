@@ -1,14 +1,14 @@
 import React, { useContext, useState } from "react";
 
 import { AccentColorContext } from "../../../App";
-import { bgColor, ringColor } from "../../../color";
+import { bgColor, outlineColor, ringColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import Theme from "./Theme";
 
 const getChildren = ({ value, label, accentColor }) => {
   return (
     <div
-      className={`h-4 w-4 rounded-full cursor-pointer p-[1px] ${
+      className={`h-4 w-4 rounded-full cursor-pointer p-[1px] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
         value
           ? `ring-[2.5px] ${ringColor[accentColor].dark} ${ringColor[accentColor].darkMode.dark} ring-blue-500 dark:ring-blue-400`
           : ""
@@ -86,13 +86,13 @@ const AccentColor = () => {
           })}
         </Theme>
         <Theme
-          value={"yellow" === radioButtonValue}
-          label="yellow"
-          onChange={() => handleChange("yellow")}
+          value={"indigo" === radioButtonValue}
+          label="indigo"
+          onChange={() => handleChange("indigo")}
         >
           {getChildren({
-            value: "yellow" === radioButtonValue,
-            label: "yellow",
+            value: "indigo" === radioButtonValue,
+            label: "indigo",
             accentColor,
           })}
         </Theme>

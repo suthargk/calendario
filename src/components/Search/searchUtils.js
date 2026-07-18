@@ -7,8 +7,66 @@ import {
   searchEventOccurrenceItems,
 } from "../../store/services";
 
+// The calendars a search is about to run against — computed up front (before
+// any request resolves) so the progress UI can render every row immediately
+// in a "searching" state, then fill in as searchProviderEvents' onCalendarProgress
+// callback reports each one done. Mirrors the same enabled-ids-with-fallback
+// logic services/index.js's getEnabledCalendarIds and services/outlook.js's
+// getEnabledOutlookCalendarIds use server-side, so the rows shown here match
+// the calendars actually queried.
+export const buildSearchSources = ({
+  isGoogleSignedIn,
+  googleCalendarList,
+  googleEnabledIds,
+  isOutlookSignedIn,
+  outlookCalendarList,
+  outlookEnabledIds,
+}) => {
+  const sources = [];
+
+  if (isGoogleSignedIn) {
+    (googleEnabledIds.length ? googleEnabledIds : ["primary"]).forEach((calendarId) => {
+      sources.push({
+        key: `google-${calendarId}`,
+        provider: "google",
+        calendarId,
+        calendar:
+          googleCalendarList.find((cal) => cal.id === calendarId) ||
+          googleCalendarList.find((cal) => cal.primary) ||
+          null,
+        status: "pending",
+        count: 0,
+      });
+    });
+  }
+
+  if (isOutlookSignedIn) {
+    (outlookEnabledIds.length ? outlookEnabledIds : [null]).forEach((calendarId) => {
+      sources.push({
+        key: `outlook-${calendarId ?? "default"}`,
+        provider: "outlook",
+        calendarId,
+        calendar:
+          outlookCalendarList.find((cal) => cal.id === calendarId) ||
+          outlookCalendarList.find((cal) => cal.primary) ||
+          null,
+        status: "pending",
+        count: 0,
+      });
+    });
+  }
+
+  return sources;
+};
+
+// The same key scheme buildSearchSources uses, applied to a single
+// onCalendarProgress event — lets the search UI find which source row a
+// progress update belongs to.
+export const searchSourceKey = (provider, calendarId) =>
+  provider === "outlook" ? `outlook-${calendarId ?? "default"}` : `google-${calendarId}`;
+
 export const RECENT_SEARCHES_STORAGE_KEY = "recent_searches";
-const MAX_RECENT_SEARCHES = 6;
+const MAX_RECENT_SEARCHES = 4;
 const MAX_SUGGESTIONS = 6;
 
 // "Smart" search terms: typing one of these exact phrases filters by date
@@ -65,16 +123,21 @@ export const getSmartFilter = (normalizedQuery) => {
   return null;
 };
 
-export const searchProviderEvents = async (query) => {
+export const searchProviderEvents = async (query, { onCalendarProgress, calendarIds } = {}) => {
   const normalizedQuery = query.trim().toLowerCase();
   const smartFilter = getSmartFilter(normalizedQuery);
 
-  // A date-scoped term ("today", "next week", ...) needs every event in that
-  // range, not a text match — the range itself is the filter.
+  // A date-scoped term ("today", "next week", ...) fetches just that range —
+  // unioning in a literal text search for the term itself let any event whose
+  // title/description happened to mention e.g. "this week" surface regardless
+  // of its actual date, which was more confusing (unrelated events from years
+  // ago) than the edge case it covered (an event literally named "Today").
   if (smartFilter?.kind === "dateRange") {
     const items = await fetchEventsInRange({
       timeMin: smartFilter.from.utc().format(),
       timeMax: smartFilter.to.utc().format(),
+      onCalendarProgress,
+      calendarIds,
     });
     return getColorOnEventCard({ items }).filter(
       (event) => event.status !== "cancelled"
@@ -84,7 +147,11 @@ export const searchProviderEvents = async (query) => {
   // A property term ("meeting", "attachments", ...) can't be expressed as a
   // provider text query either, so fetch the normal broad candidate set
   // (no `q`) and let the property check happen locally in searchEvents.
-  const items = await searchEventItems({ query: smartFilter ? "" : query });
+  const items = await searchEventItems({
+    query: smartFilter ? "" : query,
+    onCalendarProgress,
+    calendarIds,
+  });
   return getColorOnEventCard({ items }).filter(
     (event) => event.status !== "cancelled"
   );
@@ -159,6 +226,11 @@ export const getEventStart = (event) =>
 const getEventEnd = (event) =>
   event.end?.dateTime || event.end?.date || getEventStart(event);
 
+// Whether a matched event has already ended — used to fade finished events
+// out in the results list instead of hiding them outright.
+export const isSearchResultPast = (event, now = dayjs()) =>
+  dayjs(getEventEnd(event)).valueOf() <= dayjs(now).valueOf();
+
 const stripHtml = (html = "") => html.replace(/<[^>]*>/g, " ");
 
 const eventMatchesQuery = (event, query) => {
@@ -222,6 +294,8 @@ export const getUpcomingEvents = (events, limit = 5) => {
     .slice(0, limit);
 };
 
+// Each suggestion carries its source event's provider along with the title
+// so the browse page can show the matching Gmail/Outlook icon on its chip.
 export const getSearchSuggestions = (events) => {
   const orderedByRelevance = getUpcomingEvents(events, events.length).concat(
     events
@@ -233,7 +307,7 @@ export const getSearchSuggestions = (events) => {
     const title = event.summary?.trim();
     if (!title || seen.has(title.toLowerCase())) continue;
     seen.add(title.toLowerCase());
-    suggestions.push(title);
+    suggestions.push({ title, provider: event.provider });
     if (suggestions.length >= MAX_SUGGESTIONS) break;
   }
 

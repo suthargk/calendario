@@ -17,6 +17,7 @@ import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
 import { extractTeamsMeetingLink } from './meetingLinks';
+import { mergeCalendarProgress } from './progress';
 import {
   deleteFollowingOutlookEvents,
   deleteOutlookEvent,
@@ -141,8 +142,10 @@ const fetchGoogleEventItems = async ({
   maxResults,
   eventTypes,
   expandRecurring = true,
+  calendarIds,
+  onCalendarProgress,
 }) => {
-  const calendarIds = getEnabledCalendarIds();
+  const ids = calendarIds || getEnabledCalendarIds();
 
   // Multiple calendars may 401 at once (e.g. an expired token); make sure we
   // only refresh the token once instead of racing several refreshes.
@@ -178,20 +181,35 @@ const fetchGoogleEventItems = async ({
       );
 
     try {
-      const res = await request();
-      return (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
-    } catch (error) {
-      if (isUnauthorizedError(error)) {
+      let res;
+      try {
+        res = await request();
+      } catch (error) {
+        if (!isUnauthorizedError(error)) throw error;
         await refreshOnce();
-        const res = await request();
-        return (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
+        res = await request();
       }
+      const items = (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
+      // Google always includes cancelled/deleted tombstones in a
+      // singleEvents=false (masters) response regardless of `q` — it can't
+      // text-match a stub that carries no summary, so it just sends every
+      // one. Left in `items` (searchGoogleEvents' own top-level filter still
+      // needs them for dedup), but a progress watcher only cares about
+      // matches a user would actually see.
+      onCalendarProgress?.({
+        provider: "google",
+        calendarId,
+        items: items.filter((item) => item.status !== "cancelled"),
+      });
+      return items;
+    } catch (error) {
+      onCalendarProgress?.({ provider: "google", calendarId, items: [], error: true });
       throw error;
     }
   };
 
   try {
-    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    const results = await Promise.all(ids.map(fetchForCalendar));
     return results.flat();
   } catch (error) {
     if (isUnauthorizedError(error)) {
@@ -223,7 +241,11 @@ export const SEARCH_OCCURRENCE_WINDOW_MONTHS = 6;
 //  - expanded (singleEvents) over [timeMin, timeMax] → concrete occurrences,
 //    so a recurring match surfaces on a useful upcoming date.
 // If one source fails the other's results still come back.
-const searchGoogleEvents = async ({ query, timeMin, timeMax }) => {
+const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+  // Both halves below hit the same calendars, so a caller watching per-
+  // calendar progress should only be told "done" once, not twice.
+  const mergedProgress = mergeCalendarProgress(onCalendarProgress, 2);
+
   const [expandedResult, mastersResult] = await Promise.allSettled([
     fetchGoogleEventItems({
       q: query,
@@ -231,12 +253,16 @@ const searchGoogleEvents = async ({ query, timeMin, timeMax }) => {
       timeMax,
       maxResults: 1000,
       eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+      calendarIds,
+      onCalendarProgress: mergedProgress,
     }),
     fetchGoogleEventItems({
       q: query,
       maxResults: 1000,
       eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
       expandRecurring: false,
+      calendarIds,
+      onCalendarProgress: mergedProgress,
     }),
   ]);
 
@@ -327,9 +353,17 @@ export const searchEventOccurrenceItems = async ({ query, timeMin, timeMax }) =>
 // Each provider fires two requests: an unbounded one for one-off events and
 // recurring series masters, and a bounded occurrence-expanding one (next 6
 // months) so recurring matches show up as their next concrete occurrence.
-export const searchEventItems = async ({ query }) => {
+export const searchEventItems = async ({ query, onCalendarProgress, calendarIds }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+
+  // calendarIds, when passed (e.g. a "retry failed calendars" rerun), scopes
+  // each provider to just its listed ids instead of every enabled calendar —
+  // an explicit empty list for a provider means "nothing of this provider
+  // needs retrying", skipping it entirely rather than refetching calendars
+  // that already succeeded.
+  const shouldSearchGoogle = isGoogleSignedIn && (!calendarIds || calendarIds.google?.length > 0);
+  const shouldSearchOutlook = isOutlookSignedIn && (!calendarIds || calendarIds.outlook?.length > 0);
 
   // Expansion window for recurring occurrences only — full-calendar coverage
   // comes from the unbounded requests.
@@ -341,18 +375,22 @@ export const searchEventItems = async ({ query }) => {
     .format();
 
   const [googleResult, outlookResult] = await Promise.allSettled([
-    isGoogleSignedIn
+    shouldSearchGoogle
       ? searchGoogleEvents({
           query,
           timeMin: occurrenceTimeMin,
           timeMax: occurrenceTimeMax,
+          calendarIds: calendarIds?.google,
+          onCalendarProgress,
         })
       : Promise.resolve([]),
-    isOutlookSignedIn
+    shouldSearchOutlook
       ? searchOutlookEvents({
           searchText: query,
           timeMin: occurrenceTimeMin,
           timeMax: occurrenceTimeMax,
+          calendarIds: calendarIds?.outlook,
+          onCalendarProgress,
         })
       : Promise.resolve([]),
   ]);
@@ -379,20 +417,25 @@ export const searchEventItems = async ({ query }) => {
 // "next week", ...), where the range itself is the filter and a server-side
 // text query wouldn't apply. Returns WITHOUT touching the store, same
 // contract as searchEventItems.
-export const fetchEventsInRange = async ({ timeMin, timeMax }) => {
+export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress, calendarIds }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
 
+  const shouldSearchGoogle = isGoogleSignedIn && (!calendarIds || calendarIds.google?.length > 0);
+  const shouldSearchOutlook = isOutlookSignedIn && (!calendarIds || calendarIds.outlook?.length > 0);
+
   const [googleResult, outlookResult] = await Promise.allSettled([
-    isGoogleSignedIn
+    shouldSearchGoogle
       ? fetchGoogleEventItems({
           timeMin,
           timeMax,
           eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
+          calendarIds: calendarIds?.google,
+          onCalendarProgress,
         })
       : Promise.resolve([]),
-    isOutlookSignedIn
-      ? fetchOutlookEventsForRange({ timeMin, timeMax })
+    shouldSearchOutlook
+      ? fetchOutlookEventsForRange({ timeMin, timeMax, calendarIds: calendarIds?.outlook, onCalendarProgress })
       : Promise.resolve([]),
   ]);
 

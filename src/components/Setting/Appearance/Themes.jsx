@@ -4,7 +4,7 @@ import { AccentColorContext } from "../../../App";
 import DarkMode from "../../../assets/icons/DarkMode";
 import LightDarkMode from "../../../assets/icons/LightDarkMode";
 import LightMode from "../../../assets/icons/LightMode";
-import { borderColor, textColor } from "../../../color";
+import { borderColor, outlineColor, textColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import Theme from "./Theme";
 
@@ -13,7 +13,7 @@ const getChildren = ({ icon, label, value }) => {
   return (
     <>
       <div
-        className={` border-[2.5px] overflow-hidden cursor-pointer rounded-xl aspect-[10/7] ${
+        className={` border-[2.5px] overflow-hidden cursor-pointer rounded-xl aspect-[10/7] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
           value
             ? `${borderColor[accentColor].dark} ${borderColor[accentColor].darkMode.dark}`
             : "border-gray-100 dark:border-slate-800"

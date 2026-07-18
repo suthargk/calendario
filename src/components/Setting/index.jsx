@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 import { useTranslation } from "../../i18n";
@@ -41,6 +41,24 @@ const Setting = ({ setIsSettingPageOpen }) => {
   const handleTab = (tabName) => {
     setTabActive(tabName);
   };
+
+  // Escape backs out one level at a time: an opened account detail first,
+  // then the settings page itself.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== "Escape") return;
+      if (openAccountProvider) {
+        setOpenAccountProvider(null);
+      } else {
+        setIsSettingPageOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+
+    return () => {
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [openAccountProvider, setIsSettingPageOpen]);
 
   if (openAccountProvider) {
     return (
@@ -87,7 +105,21 @@ const Setting = ({ setIsSettingPageOpen }) => {
         </div>
       </div>
 
-      <div className="h-[92%] overflow-y-auto pb-10">
+      {/* tabIndex={-1}: Chrome auto-adds a scrollable region like this to
+          the Tab sequence (so it can be arrow-key-scrolled once clicked),
+          which shows the browser's plain default outline — a big blue box
+          around the whole panel that doesn't match the accent-colored focus
+          ring the rest of the app uses, and is a confusing stop since every
+          actual control inside is already independently focusable. Opting
+          out of sequential Tab order removes that stray box from the Tab
+          flow; the div stays click-focusable so scrolling via arrow keys
+          after a click still works, and focus:outline-none suppresses that
+          same default outline when a click lands on empty space here rather
+          than one of the focusable controls inside. */}
+      <div
+        className="h-[92%] overflow-y-auto pb-10 focus:outline-none"
+        tabIndex={-1}
+      >
         {tabSection[tabActive]}
       </div>
     </div>

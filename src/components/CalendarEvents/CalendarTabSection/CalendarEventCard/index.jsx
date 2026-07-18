@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 
 import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
+import { AccentColorContext } from "../../../../App";
 import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
 import GmailIcon from "../../../../assets/icons/GmailIcon";
 import OutlookIcon from "../../../../assets/icons/OutlookIcon";
@@ -27,6 +28,7 @@ import {
   borderColor,
   getEventLeftBorderColorClass,
   HeadingTextColor,
+  outlineColor,
   textColor,
 } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
@@ -45,11 +47,13 @@ const CalendarEventCard = ({
   handleEventOpen,
   isOpen,
   isNextUpcoming,
+  onEventDetailOverlayClose,
   currentYear,
   currentMonth,
   dispatch,
 }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const [isRsvpLoading, setIsRsvpLoading] = useState(false);
   const [optimisticResponse, setOptimisticResponse] = useState(null);
   const [isRsvpOverlayOpen, setIsRsvpOverlayOpen] = useState(false);
@@ -199,7 +203,7 @@ const CalendarEventCard = ({
   return (
     <motion.button
       onClick={() => handleEventOpen(event.id)}
-      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer  focus:outline-2 focus:outline-blue-500 dark:focus:outline-blue-400 bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${
+      className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${
         isFinished ? "opacity-50" : ""
       }`}
     >
@@ -316,6 +320,7 @@ const CalendarEventCard = ({
       {isOpen && (
         <EventCardDetail
           event={event}
+          onEventDetailOverlayClose={onEventDetailOverlayClose}
           startTimeFormat={startTimeFormat}
           endTimeFormat={endTimeFormat}
           attendees={attendees}

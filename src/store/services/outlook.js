@@ -14,6 +14,7 @@ import {
   getUserInfo,
   refreshAccessToken,
 } from "./outlookAuth";
+import { mergeCalendarProgress } from "./progress";
 import {
   OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
   getStorageValue,
@@ -222,8 +223,8 @@ const makeRefreshOnce = () => {
   };
 };
 
-export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
-  const calendarIds = getEnabledOutlookCalendarIds();
+export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+  const ids = calendarIds || getEnabledOutlookCalendarIds();
   const selfEmail = store.getState().outlookUser.profile?.email;
   const refreshOnce = makeRefreshOnce();
 
@@ -243,24 +244,34 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
       });
 
     try {
-      const res = await request();
-      return (res.data.value || []).map((item) =>
+      let res;
+      try {
+        res = await request();
+      } catch (error) {
+        if (!isUnauthorizedError(error)) throw error;
+        await refreshOnce();
+        res = await request();
+      }
+      const items = (res.data.value || []).map((item) =>
         normalizeOutlookEvent(item, calendarId, selfEmail),
       );
+      // Kept in `items` for callers that need the full set, but a progress
+      // watcher only cares about matches a user would actually see — same
+      // reasoning as the Google half in services/index.js.
+      onCalendarProgress?.({
+        provider: "outlook",
+        calendarId,
+        items: items.filter((item) => item.status !== "cancelled"),
+      });
+      return items;
     } catch (error) {
-      if (isUnauthorizedError(error)) {
-        await refreshOnce();
-        const res = await request();
-        return (res.data.value || []).map((item) =>
-          normalizeOutlookEvent(item, calendarId, selfEmail),
-        );
-      }
+      onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
       throw error;
     }
   };
 
   try {
-    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    const results = await Promise.all(ids.map(fetchForCalendar));
     return results.flat();
   } catch (error) {
     if (isUnauthorizedError(error)) {
@@ -273,8 +284,8 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax }) => {
 
 // Runs one filtered request per enabled calendar (against whatever endpoint
 // `urlFor` picks) and returns the normalized, flattened results.
-const searchOutlookCalendars = async ({ urlFor, params }) => {
-  const calendarIds = getEnabledOutlookCalendarIds();
+const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarProgress }) => {
+  const ids = calendarIds || getEnabledOutlookCalendarIds();
   const selfEmail = store.getState().outlookUser.profile?.email;
   const refreshOnce = makeRefreshOnce();
 
@@ -289,24 +300,34 @@ const searchOutlookCalendars = async ({ urlFor, params }) => {
       });
 
     try {
-      const res = await request();
-      return (res.data.value || []).map((item) =>
+      let res;
+      try {
+        res = await request();
+      } catch (error) {
+        if (!isUnauthorizedError(error)) throw error;
+        await refreshOnce();
+        res = await request();
+      }
+      const items = (res.data.value || []).map((item) =>
         normalizeOutlookEvent(item, calendarId, selfEmail),
       );
+      // Kept in `items` for callers that need the full set, but a progress
+      // watcher only cares about matches a user would actually see — same
+      // reasoning as the Google half in services/index.js.
+      onCalendarProgress?.({
+        provider: "outlook",
+        calendarId,
+        items: items.filter((item) => item.status !== "cancelled"),
+      });
+      return items;
     } catch (error) {
-      if (isUnauthorizedError(error)) {
-        await refreshOnce();
-        const res = await request();
-        return (res.data.value || []).map((item) =>
-          normalizeOutlookEvent(item, calendarId, selfEmail),
-        );
-      }
+      onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
       throw error;
     }
   };
 
   try {
-    const results = await Promise.all(calendarIds.map(fetchForCalendar));
+    const results = await Promise.all(ids.map(fetchForCalendar));
     return results.flat();
   } catch (error) {
     if (isUnauthorizedError(error)) {
@@ -327,6 +348,8 @@ export const searchOutlookEventOccurrences = ({
   timeMin,
   timeMax,
   top = 250,
+  calendarIds,
+  onCalendarProgress,
 }) =>
   searchOutlookCalendars({
     urlFor: calendarViewUrl,
@@ -336,17 +359,21 @@ export const searchOutlookEventOccurrences = ({
       $filter: buildEventSearchFilter(searchText),
       $top: top,
     },
+    calendarIds,
+    onCalendarProgress,
   });
 
 // Single events and series masters matching the query with no date bounds —
 // the whole-calendar half of the search.
-export const searchOutlookEventMasters = ({ searchText, top = 250 }) =>
+export const searchOutlookEventMasters = ({ searchText, top = 250, calendarIds, onCalendarProgress }) =>
   searchOutlookCalendars({
     urlFor: eventsCollectionUrl,
     params: {
       $filter: buildEventSearchFilter(searchText),
       $top: top,
     },
+    calendarIds,
+    onCalendarProgress,
   });
 
 // Whole-calendar Outlook search: windowed occurrence expansion + unbounded
@@ -355,10 +382,20 @@ export const searchOutlookEventMasters = ({ searchText, top = 250 }) =>
 // the other one found. Duplicates across the sources (and masters superseded
 // by an expanded occurrence) are dropped provider-agnostically in
 // searchEventItems.
-export const searchOutlookEvents = async ({ searchText, timeMin, timeMax }) => {
+export const searchOutlookEvents = async ({ searchText, timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+  // Both halves below hit the same calendars, so a caller watching per-
+  // calendar progress should only be told "done" once, not twice.
+  const mergedProgress = mergeCalendarProgress(onCalendarProgress, 2);
+
   const [viewResult, mastersResult] = await Promise.allSettled([
-    searchOutlookEventOccurrences({ searchText, timeMin, timeMax }),
-    searchOutlookEventMasters({ searchText }),
+    searchOutlookEventOccurrences({
+      searchText,
+      timeMin,
+      timeMax,
+      calendarIds,
+      onCalendarProgress: mergedProgress,
+    }),
+    searchOutlookEventMasters({ searchText, calendarIds, onCalendarProgress: mergedProgress }),
   ]);
 
   if (viewResult.status === "rejected") {

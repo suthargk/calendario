@@ -2,9 +2,9 @@ import React, { useEffect, useState } from "react";
 
 import CalendarCheckIcon from "../../../../assets/icons/CalendarCheckIcon";
 import LockIcon from "../../../../assets/icons/LockIcon";
-import PrevChevron from "../../../../assets/icons/PrevChevron";
 import { useTranslation } from "../../../../i18n";
 import AlertOverlay from "../../../common/AlertOverlay";
+import BackButton from "../../../common/BackButton";
 import RadioButton from "../../../common/RadioButton";
 import { RSVP_STYLES } from "./rsvpConfig";
 
@@ -142,14 +142,11 @@ const RsvpOverlay = ({
           </>
         ) : (
           <div className="text-left">
-            <button
+            <BackButton
               onClick={() => setStep("status")}
               disabled={isSaving}
-              className="mb-2 flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              <PrevChevron width={8} height={11} />
-              {t("back")}
-            </button>
+              className="mb-2"
+            />
             <div className="space-y-2">
               <RadioButton
                 value={selectedScope === "this_event"}

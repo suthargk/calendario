@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 
 import { connect } from "react-redux";
 
+import { AccentColorContext } from "../../../App";
 import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
 import NextChevron from "../../../assets/icons/NextChevron";
 import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
+import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
 import { formatRelativeTime, getInitials } from "../accountUtils";
@@ -23,6 +25,7 @@ const PROVIDER_LABEL_KEYS = {
 
 const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
   const { t } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
   const [isSyncing, setIsSyncing] = useState(false);
   const [, setTick] = useState(0);
 
@@ -59,7 +62,7 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
       <button
         type="button"
         onClick={() => onOpenDetail(provider)}
-        className="w-full border border-gray-200 p-2 rounded-md flex items-center justify-between duration-300 hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800"
+        className={`w-full border border-gray-200 p-2 rounded-md flex items-center justify-between duration-300 hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
       >
         <div className="flex items-center space-x-2.5 min-w-0">
           <div className="relative shrink-0">
@@ -110,7 +113,7 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
           type="button"
           onClick={handleSyncNow}
           disabled={isSyncing}
-          className="shrink-0 text-[11px] font-medium text-blue-600 border border-blue-200 px-2.5 py-1 rounded-md duration-300 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-blue-500/30 dark:text-blue-400 dark:hover:bg-blue-500/10"
+          className={`shrink-0 text-[11px] font-medium text-blue-600 border border-blue-200 px-2.5 py-1 rounded-md duration-300 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-blue-500/30 dark:text-blue-400 dark:hover:bg-blue-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
           {isSyncing ? t("syncing") : t("syncNow")}
         </button>

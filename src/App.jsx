@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 
 import { connect } from "react-redux";
 
@@ -14,6 +14,7 @@ import {
   fetchHolidays,
   fetchUserProfile,
 } from "./store/services";
+import { fetchEventsAPI, fetchHolidayAPI } from "./store/services/utils";
 import {
   fetchOutlookCalendarList,
   fetchOutlookUserProfile,
@@ -29,7 +30,7 @@ export const AccentColorContext = createContext({});
 const isSidePanelView =
   new URLSearchParams(window.location.search).get("view") === "sidepanel";
 
-function App({ isUserSignedIn, dispatch }) {
+function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
   const { t } = useTranslation();
   const [isAppLoading, setIsAppLoading] = useState(true);
   const [isEventSectionLoading, setIsEventSectionLoading] = useState(true);
@@ -37,6 +38,16 @@ function App({ isUserSignedIn, dispatch }) {
   const [accentColor, setAccentColor] = useState(
     () => localStorage.getItem("accent_color") || "blue",
   );
+  // The side panel shares the browser window with the underlying page, so
+  // opening it doesn't move input focus the way a popup's own window does
+  // natively — without this, keydown listeners here (e.g. CalendarApp's
+  // Cmd/Ctrl+K search shortcut) never fire because the page still holds
+  // focus. tabIndex={-1} + focus() keeps it out of the Tab order otherwise.
+  const sidePanelRootRef = useRef(null);
+
+  useEffect(() => {
+    if (isSidePanelView) sidePanelRootRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const getAuth = async () => {
     let isAnySignedIn = false;
@@ -125,11 +136,42 @@ function App({ isUserSignedIn, dispatch }) {
     getAuth();
   }, []);
 
+  // background.js polls the Calendar APIs every minute to keep the toolbar
+  // badge fresh, but that's a completely separate fetch from the popup's own
+  // Redux store — previously the visible event list only ever refreshed on
+  // mount or a manual action, so edits made elsewhere (another tab, another
+  // device) sat stale until the popup was closed and reopened. It pings this
+  // message on every tick; the popup can't just take its fetched events
+  // (that fetch is scoped to today with a couple of trimmed fields, purely
+  // for the badge) so it re-runs its own full fetch for whatever month is
+  // currently on screen instead. A no-op in place of
+  // setIsEventSectionLoading keeps this silent — the real setter would flip
+  // the list to its loading skeleton every minute even though nothing may
+  // have changed.
+  useEffect(() => {
+    if (typeof chrome === "undefined" || !chrome.runtime?.onMessage) return;
+    if (!isUserSignedIn) return;
+
+    const onMessage = (message) => {
+      if (message?.type !== "CALENDARIO_POLL_TICK") return;
+
+      fetchEventsAPI(currentFullDate.year, currentFullDate.month, () => {});
+      if (isGoogleSignedIn) {
+        fetchHolidayAPI(currentFullDate.year, currentFullDate.month, () => {});
+      }
+    };
+
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => chrome.runtime.onMessage.removeListener(onMessage);
+  }, [isUserSignedIn, isGoogleSignedIn, currentFullDate.year, currentFullDate.month]);
+
   return (
     <div
+      ref={isSidePanelView ? sidePanelRootRef : undefined}
+      tabIndex={isSidePanelView ? -1 : undefined}
       className={`app bg-white relative shadow overflow-hidden p-[13px] dark:bg-slate-900 dark:text-slate-50 flex flex-col ${
         isSidePanelView
-          ? "h-screen w-full min-w-0 max-w-[500px]"
+          ? "h-screen w-full min-w-0 max-w-[500px] focus:outline-none"
           : "h-[600px] w-[350px]"
       }`}
     >
@@ -165,6 +207,8 @@ function App({ isUserSignedIn, dispatch }) {
 const mapStateToProps = (state) => {
   return {
     isUserSignedIn: state.user.isSignedIn || state.outlookUser.isSignedIn,
+    isGoogleSignedIn: state.user.isSignedIn,
+    currentFullDate: state.calendar,
   };
 };
 
