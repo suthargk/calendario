@@ -17,6 +17,11 @@
 const ACCESS_TOKEN_KEY = "outlook_access_token";
 const REFRESH_TOKEN_KEY = "outlook_refresh_token";
 const EXPIRES_AT_KEY = "outlook_token_expires_at";
+// Mirrors the same key in background.js — cleared only on a genuine
+// user-initiated sign-out, so the background worker knows not to keep
+// auto-launching an interactive recovery window for a session the user
+// deliberately disconnected.
+const WAS_CONNECTED_KEY = "outlook_was_connected";
 
 const hasChromeIdentity = () =>
   typeof chrome !== "undefined" && chrome.identity;
@@ -69,6 +74,9 @@ export const clearStoredAuth = async (reason = "unspecified") => {
   await removeStoredValue(ACCESS_TOKEN_KEY);
   await removeStoredValue(REFRESH_TOKEN_KEY);
   await removeStoredValue(EXPIRES_AT_KEY);
+  if (reason === "user-signed-out") {
+    await removeStoredValue(WAS_CONNECTED_KEY);
+  }
 };
 
 /**

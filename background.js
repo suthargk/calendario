@@ -28,6 +28,13 @@ const OUTLOOK_ACCESS_TOKEN_KEY = "outlook_access_token";
 const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
 const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";
 const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
+// Cached from the ID token's `preferred_username` claim after every
+// successful sign-in. Passed as `login_hint` on prompt=none requests —
+// without it Microsoft can't tell which account's SSO session to check
+// silently and just refuses with "interaction_required: Session information
+// is not sufficient for single-sign-on", even moments after a fresh
+// interactive login. See the comment above runOutlookAuthCodeFlow.
+const OUTLOOK_LOGIN_HINT_KEY = "outlook_login_hint";
 const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
 const OPEN_MODE_KEY = "open_mode"; // "popup" | "sidepanel" — mirrors src/components/Setting/Appearance/OpenMode.jsx
 const OUTLOOK_AUTHORIZE_ENDPOINT =
@@ -61,6 +68,26 @@ const getStorageValue = (key, fallback) =>
 // Dump it from any extension console with:
 //   chrome.storage.local.get("outlook_debug_log", (r) => console.table(r.outlook_debug_log))
 const OUTLOOK_DEBUG_LOG_KEY = "outlook_debug_log";
+// Guards the no-access-token log entry below so it's written once per
+// transition into that state instead of every 1-minute badge-poll tick —
+// otherwise an hour of identical no-op entries pushes the one interesting
+// entry (why the tokens actually got cleared) out of the 100-entry ring
+// buffer before anyone reads it. Persisted in storage, not a module-level
+// flag, since the service worker gets torn down and respawned constantly.
+const OUTLOOK_NO_TOKEN_LOGGED_KEY = "outlook_no_token_state_logged";
+// Set true whenever a real token set is stored, left alone by every wipe
+// path — so "no token in storage" can be told apart from "never signed in
+// yet" / "user explicitly disconnected" (clearStoredAuth in outlookAuth.js
+// removes this alongside the tokens on a real user-initiated sign-out).
+// Only when this is true is a dead session worth automatically retrying —
+// launching a real interactive Microsoft login window for someone who
+// hasn't connected Outlook at all would be unwanted, not helpful.
+const OUTLOOK_WAS_CONNECTED_KEY = "outlook_was_connected";
+// Tracked once per signed-out episode so a still-dead session doesn't
+// relaunch a real (credential-requiring) Microsoft login page every single
+// time the popup asks for a token — one automatic try, then it waits for
+// the user to click "Sign in with Outlook" themselves.
+const OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY = "outlook_auto_recovery_attempted";
 
 const logOutlookDebug = (event, detail = {}) =>
   new Promise((resolve) => {
@@ -203,6 +230,17 @@ const setOutlookTokens = (accessToken, refreshToken, expiresInSeconds) =>
         [OUTLOOK_TOKEN_EXPIRES_AT_KEY]: accessToken
           ? Date.now() + expiresInSeconds * 1000
           : null,
+        // A real token means we've left the no-token state — let the next
+        // time it's hit log again instead of staying silenced forever, and
+        // clear the recovery guards so a *future* death gets its own fresh
+        // automatic-retry attempt rather than being silenced by this one.
+        ...(accessToken
+          ? {
+              [OUTLOOK_NO_TOKEN_LOGGED_KEY]: false,
+              [OUTLOOK_WAS_CONNECTED_KEY]: true,
+              [OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY]: false,
+            }
+          : {}),
       },
       () => resolve(),
     );
@@ -327,17 +365,54 @@ const refreshOutlookTokenDeduped = () => {
 // 429, 5xx) also yields a null accessToken but signedOut: false, since the
 // refresh token in storage is still perfectly good and the next attempt
 // (alarm tick, popup reopen, manual retry) should just try again.
-const getValidOutlookAccessToken = async ({ forceRefresh = false } = {}) => {
+const getValidOutlookAccessToken = async ({
+  forceRefresh = false,
+  allowInteractiveFallback = false,
+} = {}) => {
   const accessToken = await getStorageValue(OUTLOOK_ACCESS_TOKEN_KEY, null);
   if (!accessToken) {
     // Distinguish "signed out" from "session intact but access token
     // missing" — the latter would mean something cleared the access token
     // while leaving the refresh token behind, which shouldn't happen.
     const orphanedRt = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
-    await logOutlookDebug("get-token-no-access-token", {
-      hasRefreshToken: !!orphanedRt,
-      forceRefresh,
-    });
+    const alreadyLogged = await getStorageValue(OUTLOOK_NO_TOKEN_LOGGED_KEY, false);
+    if (!alreadyLogged) {
+      await logOutlookDebug("get-token-no-access-token", {
+        hasRefreshToken: !!orphanedRt,
+        forceRefresh,
+      });
+      await new Promise((resolve) =>
+        chrome.storage.local.set({ [OUTLOOK_NO_TOKEN_LOGGED_KEY]: true }, resolve),
+      );
+    }
+
+    // The badge alarm's own silent-only calls (no popup watching) are almost
+    // always what actually discovers a dead session and wipes it, well
+    // before the user ever opens the popup — so by the time a popup-driven,
+    // fallback-allowed call gets here, the token is already gone and this
+    // branch, not the mid-refresh one below, is what needs to attempt
+    // recovery. Only for a session that was genuinely connected before, and
+    // only once per episode (see OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY above).
+    if (allowInteractiveFallback) {
+      const wasConnected = await getStorageValue(OUTLOOK_WAS_CONNECTED_KEY, false);
+      const alreadyAttempted = await getStorageValue(
+        OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY,
+        false,
+      );
+      if (wasConnected && !alreadyAttempted) {
+        await new Promise((resolve) =>
+          chrome.storage.local.set(
+            { [OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY]: true },
+            resolve,
+          ),
+        );
+        const recoveredToken = await attemptInteractiveOutlookRecovery();
+        if (recoveredToken) {
+          return { accessToken: recoveredToken, signedOut: false };
+        }
+      }
+    }
+
     return { accessToken: null, signedOut: true };
   }
 
@@ -369,13 +444,29 @@ const getValidOutlookAccessToken = async ({ forceRefresh = false } = {}) => {
       }
 
       // Microsoft definitively refused the silent re-auth — the session
-      // really is over. Clear the tokens so the popup shows the sign-in
-      // screen instead of silently retrying a doomed refresh forever.
+      // really is over as far as a no-UI refresh goes. Clear the tokens
+      // first (a stale refresh token in storage is never useful again),
+      // then — only when a human is actually waiting on this call — try
+      // one real interactive window before giving up entirely.
       await logOutlookDebug("tokens-wiped-invalid-grant", {
         forceRefresh,
         description: error.message,
       });
       await setOutlookTokens(null, null, 0);
+
+      if (allowInteractiveFallback) {
+        await new Promise((resolve) =>
+          chrome.storage.local.set(
+            { [OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY]: true },
+            resolve,
+          ),
+        );
+        const recoveredToken = await attemptInteractiveOutlookRecovery();
+        if (recoveredToken) {
+          return { accessToken: recoveredToken, signedOut: false };
+        }
+      }
+
       return { accessToken: null, signedOut: true };
     }
     // Transient failures (network, 429, 5xx): leave the existing tokens in
@@ -415,6 +506,24 @@ const generateCodeChallenge = async (codeVerifier) => {
   return base64UrlEncode(digest);
 };
 
+// Decodes a JWT's payload without verifying the signature — fine here since
+// this only reads back a token Microsoft just handed us over HTTPS, never an
+// externally-supplied one.
+const decodeJwtPayload = (jwt) => {
+  try {
+    const payload = jwt.split(".")[1];
+    const json = decodeURIComponent(
+      atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+        .split("")
+        .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
+        .join(""),
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+};
+
 // Runs the full Authorization Code + PKCE flow. With
 // `{ interactive: true, prompt: "select_account" }` this is the normal
 // user-visible sign-in. With `{ interactive: false, prompt: "none" }` it
@@ -435,6 +544,7 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
   const redirectURI = chrome.identity.getRedirectURL();
   const codeVerifier = generateCodeVerifier();
   const codeChallenge = await generateCodeChallenge(codeVerifier);
+  const loginHint = await getStorageValue(OUTLOOK_LOGIN_HINT_KEY, null);
 
   const authParams = new URLSearchParams({
     client_id: clientId,
@@ -445,6 +555,7 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
     prompt,
+    ...(loginHint ? { login_hint: loginHint } : {}),
   });
 
   const redirectURL = await new Promise((resolve, reject) => {
@@ -509,12 +620,23 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
   }
 
   await setOutlookTokens(tokenResponse.access_token, tokenResponse.refresh_token, tokenResponse.expires_in);
+
+  const idTokenClaims = tokenResponse.id_token ? decodeJwtPayload(tokenResponse.id_token) : null;
+  const freshLoginHint = idTokenClaims?.preferred_username || idTokenClaims?.email || idTokenClaims?.upn || null;
+  if (freshLoginHint && freshLoginHint !== loginHint) {
+    await new Promise((resolve) =>
+      chrome.storage.local.set({ [OUTLOOK_LOGIN_HINT_KEY]: freshLoginHint }, resolve),
+    );
+  }
+
   await logOutlookDebug("auth-code-flow-success", {
     interactive,
     rt: tokenTail(tokenResponse.refresh_token),
     hasRefreshToken: !!tokenResponse.refresh_token,
     expiresIn: tokenResponse.expires_in,
     grantedScope: tokenResponse.scope,
+    usedLoginHint: !!loginHint,
+    loginHintUpdated: !!freshLoginHint && freshLoginHint !== loginHint,
   });
   return tokenResponse.access_token;
 };
@@ -576,6 +698,43 @@ const silentOutlookReauth = () => {
     });
   }
   return outlookSilentReauthPromise;
+};
+
+// Last-resort recovery when the silent (prompt=none) refresh definitively
+// fails: SPA-issued refresh tokens are bound to the browser's Microsoft SSO
+// session (capped ~24h, sometimes shorter), so this isn't rare. Rather than
+// dropping straight to the signed-out screen, flash a real — but normally
+// instant — interactive window: if the browser still holds a live Microsoft
+// login cookie (the common case; only the extension's own session-bound
+// token actually died), Microsoft redirects back immediately with no
+// credential prompt. Only worth trying when a human is at the popup to see
+// the (brief) window; the background badge alarm never calls this, since
+// popping a login window while the user is off doing something else would
+// just be disruptive for no visible benefit.
+let outlookInteractiveRecoveryPromise = null;
+
+const attemptInteractiveOutlookRecovery = () => {
+  if (!outlookInteractiveRecoveryPromise) {
+    outlookInteractiveRecoveryPromise = (async () => {
+      await logOutlookDebug("auto-interactive-reauth-attempt");
+      try {
+        const accessToken = await runOutlookAuthCodeFlow({
+          interactive: true,
+          prompt: "",
+        });
+        await logOutlookDebug("auto-interactive-reauth-success");
+        return accessToken;
+      } catch (error) {
+        await logOutlookDebug("auto-interactive-reauth-failed", {
+          message: error?.message,
+        });
+        return null;
+      }
+    })().finally(() => {
+      outlookInteractiveRecoveryPromise = null;
+    });
+  }
+  return outlookInteractiveRecoveryPromise;
 };
 
 const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
@@ -887,7 +1046,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // refresher caused spurious logouts.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CALENDARIO_OUTLOOK_GET_TOKEN") {
-    getValidOutlookAccessToken({ forceRefresh: !!message.forceRefresh })
+    // A human is on the other end of this message (the popup asked), unlike
+    // the badge alarm's own silent-only calls — safe to fall back to a real
+    // interactive window if the silent refresh is dead.
+    getValidOutlookAccessToken({
+      forceRefresh: !!message.forceRefresh,
+      allowInteractiveFallback: true,
+    })
       .then(({ accessToken, signedOut }) =>
         sendResponse({ accessToken, signedOut }),
       )

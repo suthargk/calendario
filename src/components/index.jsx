@@ -16,11 +16,22 @@ const CalendarApp = ({
   const [reset, setReset] = useState(Math.random());
   const [isSettingPageOpen, setIsSettingPageOpen] = useState(false);
   const [isSearchPageOpen, setIsSearchPageOpen] = useState(false);
+  // Seeds SearchPage's query on open — set whenever a caller opens search
+  // with a specific query already in hand (e.g. picking a recent search
+  // straight from CalendarSearchBar's dropdown instead of the full search
+  // page), left "" for every plain open (Cmd/Ctrl+K, clicking the bar with
+  // no recent searches yet), which lands on the blank browse page as before.
+  const [searchInitialQuery, setSearchInitialQuery] = useState("");
   // Id of a search result to auto-open on the main screen once its day's
   // events are loaded. CalendarEvents/CalendarListSection remounts fresh
   // every time search closes (it's swapped out, not overlaid), so this can't
   // live as that component's own state.
   const [pendingOpenEventId, setPendingOpenEventId] = useState(null);
+
+  const handleOpenSearch = (query) => {
+    setSearchInitialQuery(query || "");
+    setIsSearchPageOpen(true);
+  };
 
   const handleCloseSearch = (eventId) => {
     setIsSearchPageOpen(false);
@@ -31,7 +42,10 @@ const CalendarApp = ({
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.keyCode === 75)) {
         e.preventDefault();
-        setIsSearchPageOpen((prev) => !prev);
+        setIsSearchPageOpen((prev) => {
+          if (!prev) setSearchInitialQuery("");
+          return !prev;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -45,6 +59,7 @@ const CalendarApp = ({
     return (
       <SearchPage
         onClose={handleCloseSearch}
+        initialQuery={searchInitialQuery}
         setIsEventSectionLoading={setIsEventSectionLoading}
         setIsHolidaySectionLoading={setIsHolidaySectionLoading}
       />
@@ -72,7 +87,7 @@ const CalendarApp = ({
         setIsEventSectionLoading={setIsEventSectionLoading}
         isEventSectionLoading={isEventSectionLoading}
         isHolidaySectionLoading={isHolidaySectionLoading}
-        onOpenSearch={() => setIsSearchPageOpen(true)}
+        onOpenSearch={handleOpenSearch}
         pendingOpenEventId={pendingOpenEventId}
         onPendingEventOpened={() => setPendingOpenEventId(null)}
       />

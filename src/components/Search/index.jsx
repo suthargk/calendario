@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import axios from "axios";
 import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
 import { connect } from "react-redux";
@@ -10,6 +11,7 @@ import CalendarCheckIcon from "../../assets/icons/CalendarCheckIcon";
 import CalendarIcon from "../../assets/icons/CalendarIcon";
 import CalendarSecondaryIcon from "../../assets/icons/CalendarSecondaryIcon";
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
+import FilterIcon from "../../assets/icons/FilterIcon";
 import GmailIcon from "../../assets/icons/GmailIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import PaperclipIcon from "../../assets/icons/PaperclipIcon";
@@ -18,7 +20,7 @@ import SparkleIcon from "../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
 import SunIcon from "../../assets/icons/SunIcon";
 import TimeClockOutlinedIcon from "../../assets/icons/TimeClockOutlinedIcon";
-import { borderColor, outlineColor, subtleBgColor, textColor } from "../../color";
+import { bgColor, borderColor, outlineColor, subtleBgColor, textColor } from "../../color";
 import { useTranslation } from "../../i18n";
 import { SET_CALENDAR_DATE } from "../../store/actions";
 import BackButton from "../common/BackButton";
@@ -28,6 +30,8 @@ import {
   SEARCH_OCCURRENCE_WINDOW_MONTHS,
 } from "../../store/services";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
+import FilterPanel from "./FilterPanel";
+import HighlightedQueryText from "./HighlightedQueryText";
 import SearchEventRow from "./SearchEventRow";
 import SearchEventRowSkeleton from "./SearchEventRowSkeleton";
 import SearchProgressPanel from "./SearchProgressPanel";
@@ -42,12 +46,15 @@ import {
   getUpcomingEvents,
   isSearchResultPast,
   mergeEventLists,
+  parseSearchQuery,
+  removeQueryToken,
   removeRecentSearch,
   saveRecentSearch,
   searchEvents,
   searchProviderEvents,
   searchSourceKey,
   sortSearchResults,
+  tokenizeQueryForHighlight,
 } from "./searchUtils";
 
 const REMOTE_SEARCH_DEBOUNCE_MS = 500;
@@ -158,6 +165,7 @@ const SectionTitle = ({ children, action, accent }) => {
 
 const SearchPage = ({
   onClose,
+  initialQuery,
   confirmedEventList,
   currentMonth,
   currentYear,
@@ -181,7 +189,12 @@ const SearchPage = ({
   // in the user's chosen accent color, same trick BackButton already relies
   // on.
   const focusRingClass = `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`;
-  const [query, setQuery] = useState("");
+  // Seeded from CalendarSearchBar's recent-searches dropdown (clicking a
+  // recent query there jumps straight into this page already searching for
+  // it) — undefined/empty for every other entry point (Cmd/Ctrl+K, the
+  // plain click-to-open), which still lands on the blank browse page as
+  // before.
+  const [query, setQuery] = useState(initialQuery || "");
   const [recentSearches, setRecentSearches] = useState(getRecentSearches);
   const [activeIndex, setActiveIndex] = useState(0);
   const [remoteResults, setRemoteResults] = useState([]);
@@ -201,6 +214,13 @@ const SearchPage = ({
   // When set ({ key, summary }), the results pane shows one recurring
   // series' occurrences grouped by month instead of the top-level list.
   const [openSeries, setOpenSeries] = useState(null);
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
+  // null means "every calendar" (the default, unfiltered state) — narrowed
+  // to an explicit Set of searchSourceKey values only once the user
+  // unchecks at least one calendar in FilterPanel. Collapsed back to null
+  // once every calendar is checked again (see handleToggleCalendarKey),
+  // so "all boxes checked" and "no filter applied" stay the same state.
+  const [selectedCalendarKeys, setSelectedCalendarKeys] = useState(null);
   // Key (see eventKeyOf) of the single result row currently expanded inline
   // into its full detail card, or null if none is. Only one at a time,
   // mirroring the accordion default in the main day list.
@@ -208,6 +228,20 @@ const SearchPage = ({
   const inputRef = useRef(null);
   const activeRowRef = useRef(null);
   const latestQueryRef = useRef("");
+  // AbortController for whichever remote search is currently in flight — a
+  // new query change aborts it (see the debounce effect below) so a slow
+  // response for a since-abandoned filter never wastes bandwidth/API quota
+  // racing a newer one. latestQueryRef already guards state updates against
+  // a stale response landing late, so this isn't needed for correctness,
+  // only to actually stop the superseded request instead of just ignoring
+  // its result.
+  const remoteSearchAbortRef = useRef(null);
+  // The popover itself and the button that opens it — excluded from the
+  // click-outside listener below (see its own comment) so the button's own
+  // onClick, which already toggles isFilterPanelOpen, doesn't get instantly
+  // undone by that listener treating the same click as "outside".
+  const filterPanelRef = useRef(null);
+  const filterButtonRef = useRef(null);
   // The just-expanded card (see openEventKey, below) — focused once it
   // mounts so Tab continues from inside it instead of from wherever the
   // clicked row used to be before it unmounted.
@@ -215,6 +249,113 @@ const SearchPage = ({
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
+  // Quick filters/Recent searches/Suggestions/Upcoming events are the
+  // browse-mode shortcuts for when there's nothing else on screen yet. The
+  // filter panel is the same feature at a coarser zoom level ("full
+  // control" instead of one-click shortcuts) — it floats as a popover over
+  // this section (see its rendering below) rather than replacing it, so
+  // there's no need to hide this while it's open. Once a filter (or typed
+  // query) is actually picked, isSearching flips true and the live-results
+  // branch takes over instead, panel or no panel.
+  const showBrowseSection = !isSearching;
+
+  // The operator chips (attendee:/from:/has:) recognized in the current
+  // query — rendered as a removable pill row under the input, mirroring the
+  // raw text still shown inside it. Recomputed straight from `query` so a
+  // chip disappears the instant its token is edited or removed, without
+  // waiting on the debounced remote search below.
+  const queryChips = useMemo(() => parseSearchQuery(query).chips, [query]);
+
+  // Segments for coloring the operator syntax inline, directly inside the
+  // input, the same field-muted/value-accented split as the chip row below
+  // it — recomputed alongside queryChips for the same reason.
+  const highlightSegments = useMemo(
+    () => (queryChips.length ? tokenizeQueryForHighlight(query) : null),
+    [query, queryChips.length]
+  );
+
+  // Badge count for the Filters toggle button: every operator chip
+  // FilterPanel itself can produce (when:/has:/attendee:/from:), plus the
+  // calendar-source selection when it's been narrowed from "all".
+  const activeFilterCount =
+    queryChips.filter((chip) =>
+      [
+        "when",
+        "has",
+        "attendee",
+        "attendees",
+        "from",
+        "time",
+        "duration",
+        "rsvp",
+        "status",
+        "awaiting",
+        "recurring",
+        "size",
+        "platform",
+        "location",
+        "conflicts",
+        "organizer",
+        "external",
+        "description",
+        "filetype",
+        "color",
+      ].includes(chip.field)
+    ).length + (selectedCalendarKeys !== null ? 1 : 0);
+  // Mirrors the input's own internal horizontal scroll position onto the
+  // highlight overlay — a native text input scrolls its overflowing text
+  // itself (there's no way to hook into that except this event), and
+  // without tracking it the colored overlay would drift out of alignment
+  // with the real (invisible) text underneath once the query outgrows the
+  // input's width.
+  const [inputScrollLeft, setInputScrollLeft] = useState(0);
+
+  const handleRemoveQueryChip = (chip) => {
+    setQuery((prev) => removeQueryToken(prev, chip.raw));
+    inputRef.current?.focus();
+  };
+
+  // Every calendar FilterPanel can offer a checkbox for, independent of
+  // whether a search is currently running — unlike `searchSources` below
+  // (which only exists for the lifetime of one query, to drive per-calendar
+  // progress), this needs to be available while the user is still on the
+  // browse page deciding what to filter by.
+  const filterableSources = useMemo(
+    () =>
+      buildSearchSources({
+        isGoogleSignedIn,
+        googleCalendarList,
+        googleEnabledIds: googleCalendarEnabledIds,
+        isOutlookSignedIn,
+        outlookCalendarList,
+        outlookEnabledIds: outlookCalendarEnabledIds,
+      }),
+    [
+      isGoogleSignedIn,
+      googleCalendarList,
+      googleCalendarEnabledIds,
+      isOutlookSignedIn,
+      outlookCalendarList,
+      outlookCalendarEnabledIds,
+    ]
+  );
+
+  // Unchecking a calendar for the first time narrows selectedCalendarKeys
+  // from "all" (null) down to every other known calendar; re-checking the
+  // last excluded one collapses it straight back to null rather than
+  // leaving an explicit set that happens to contain everything.
+  const handleToggleCalendarKey = (key) => {
+    setSelectedCalendarKeys((prev) => {
+      const allKeys = filterableSources.map((source) => source.key);
+      const base = prev === null ? new Set(allKeys) : new Set(prev);
+      if (base.has(key)) {
+        base.delete(key);
+      } else {
+        base.add(key);
+      }
+      return base.size === allKeys.length ? null : base;
+    });
+  };
 
   // The store only covers the displayed month, so the query is also pushed
   // down to the provider search APIs (debounced) to cover the whole
@@ -253,6 +394,13 @@ const SearchPage = ({
 
     return () => {
       clearTimeout(timer);
+      // Cancel whatever this query still has in flight — runs both when the
+      // query changes again (before a new timer/request replaces it) and on
+      // unmount. Without this, a slow response for a since-abandoned filter
+      // (e.g. "Today" while the user has already clicked "Tomorrow") keeps
+      // consuming bandwidth/API quota in the background after nothing on
+      // screen cares about its result anymore.
+      remoteSearchAbortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trimmedQuery]);
@@ -268,23 +416,67 @@ const SearchPage = ({
   // response for an old/superseded query landing late is simply dropped
   // instead of clobbering the newer query's state.
   const runRemoteSearch = (queryToRun, calendarIds) => {
+    // A smart-filter (date range/property) or chip query's server fetch is
+    // an unfiltered candidate set — see searchProviderEvents — so a
+    // per-calendar `items` list here is every event in range, not every
+    // match. Filtering it the same way searchResults does below keeps the
+    // progress panel's count honest instead of showing raw candidate totals
+    // as if they were matches.
+    const hasClientSideFilter =
+      Boolean(getSmartFilter(queryToRun.trim().toLowerCase())) ||
+      parseSearchQuery(queryToRun).chips.length > 0;
+
     const handleCalendarProgress = ({ provider, calendarId, items, error }) => {
       if (latestQueryRef.current !== queryToRun) return;
       const key = searchSourceKey(provider, calendarId);
+      // `items` now always includes cancelled events (the fetch layer no
+      // longer strips them — see store/services/index.js and outlook.js) so
+      // that a `status:cancelled` filter has something to find. Excluding
+      // them is this layer's job instead: searchEvents already does that by
+      // default (see searchUtils.js) for the chip/smart-filter branch below,
+      // so only the plain-text branch — which skips searchEvents entirely,
+      // trusting the provider's own server-side text match — needs its own
+      // explicit filter here.
+      const matchedItems = hasClientSideFilter
+        ? searchEvents(items, queryToRun)
+        : items.filter((event) => event.status !== "cancelled");
       setSearchSources((prev) =>
         prev.map((source) =>
           source.key === key
-            ? { ...source, status: error ? "error" : "done", count: items.length }
+            ? { ...source, status: error ? "error" : "done", count: matchedItems.length }
             : source
         )
       );
       if (items.length) {
-        setRemoteResults((prev) => [...prev, ...items]);
+        // The chip/smart-filter branch pushes the raw (cancelled-inclusive)
+        // `items` — safe, since searchResults' own memo re-derives
+        // remoteMatches via searchEvents (cancelled-aware) on every change
+        // to remoteResults, not just once here. The plain-text branch has no
+        // such re-derivation downstream (remoteMatches uses remoteResults
+        // as-is — see the searchResults memo), so it must push the
+        // already-filtered matchedItems instead, or a cancelled event would
+        // leak into the results for the lifetime of that search.
+        setRemoteResults((prev) => [
+          ...prev,
+          ...(hasClientSideFilter ? items : matchedItems),
+        ]);
       }
     };
 
+    // Own AbortController per call — a plain (unscoped) run replaces
+    // whatever the debounce effect's cleanup didn't already abort; a scoped
+    // "retry failed" run gets its own too, so changing the query mid-retry
+    // cancels that as well (the debounce effect's cleanup aborts whatever
+    // remoteSearchAbortRef currently points to on every query change).
+    const controller = new AbortController();
+    remoteSearchAbortRef.current = controller;
+
     setIsRemoteLoading(true);
-    searchProviderEvents(queryToRun, { onCalendarProgress: handleCalendarProgress, calendarIds })
+    searchProviderEvents(queryToRun, {
+      onCalendarProgress: handleCalendarProgress,
+      calendarIds,
+      signal: controller.signal,
+    })
       .then((items) => {
         if (latestQueryRef.current !== queryToRun) return;
         // A scoped retry's `items` only covers the retried calendars, not
@@ -295,6 +487,9 @@ const SearchPage = ({
         if (!calendarIds) setRemoteResults(items);
       })
       .catch((error) => {
+        // An abort here means this exact run was superseded (query changed
+        // mid-flight) — expected, not worth logging as a failure.
+        if (axios.isCancel(error)) return;
         console.log("Unable to search provider events:", error);
       })
       .finally(() => {
@@ -373,17 +568,24 @@ const SearchPage = ({
 
     const localMatches = searchEvents(confirmedEventList, trimmedQuery);
     // A plain-text query's remote results already went through the
-    // provider's own server-side match. A smart filter's remote fetch is an
-    // unfiltered date/candidate set instead (see searchProviderEvents), so
-    // it still needs the same client-side filter applied here.
-    const remoteMatches = getSmartFilter(trimmedQuery.toLowerCase())
-      ? searchEvents(remoteResults, trimmedQuery)
-      : remoteResults;
+    // provider's own server-side match. A smart filter's or chip query's
+    // remote fetch is an unfiltered date/candidate set instead (see
+    // searchProviderEvents), so it still needs the same client-side filter
+    // applied here.
+    const remoteMatches =
+      getSmartFilter(trimmedQuery.toLowerCase()) || queryChips.length
+        ? searchEvents(remoteResults, trimmedQuery)
+        : remoteResults;
 
-    return sortSearchResults(
+    const merged = sortSearchResults(
       dedupeSearchResults(mergeEventLists(localMatches, remoteMatches))
     );
-  }, [confirmedEventList, remoteResults, trimmedQuery]);
+
+    if (selectedCalendarKeys === null) return merged;
+    return merged.filter((event) =>
+      selectedCalendarKeys.has(searchSourceKey(event.provider, event.calendarId))
+    );
+  }, [confirmedEventList, remoteResults, trimmedQuery, queryChips, selectedCalendarKeys]);
 
   // Top level of the results: recurring series collapse into one clickable
   // entry (drilling into its per-month occurrence list), one-off events stay
@@ -549,16 +751,22 @@ const SearchPage = ({
 
   // Arrow-key navigation runs over whichever list is on screen: the opened
   // series' occurrences, the collapsed top-level results, or the upcoming
-  // section when not searching.
+  // section when not searching — except with the filter popover open, where
+  // this stays empty on purpose: handleKeyDown's ArrowUp/ArrowDown branch
+  // yanks focus back to the search input whenever it fires outside a result
+  // row, which would otherwise hijack focus away from the popover's own
+  // filter buttons.
   const navigableItems = useMemo(() => {
     if (!isSearching) {
-      return upcomingEvents.map((event) => ({ kind: "single", event }));
+      return isFilterPanelOpen
+        ? []
+        : upcomingEvents.map((event) => ({ kind: "single", event }));
     }
     if (openSeries) {
       return seriesOccurrences.map((event) => ({ kind: "single", event }));
     }
     return topLevelResults;
-  }, [isSearching, openSeries, seriesOccurrences, topLevelResults, upcomingEvents]);
+  }, [isSearching, isFilterPanelOpen, openSeries, seriesOccurrences, topLevelResults, upcomingEvents]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -566,12 +774,16 @@ const SearchPage = ({
 
   // Window-level so it works even when focus has moved off the wrapper
   // (e.g. after removing a recent search). Escape backs out one level at a
-  // time, same as the Back button: an opened series first, then a cleared
-  // query back to the browse page, and only then does it close the page.
+  // time, same as the Back button: the filter popover first (it floats
+  // above everything else), then an opened series, then a cleared query
+  // back to the browse page, and only then does it close the page.
   useEffect(() => {
     const onEscape = (e) => {
       if (e.key !== "Escape") return;
-      if (openEventKey) {
+      if (isFilterPanelOpen) {
+        setIsFilterPanelOpen(false);
+        inputRef.current?.focus();
+      } else if (openEventKey) {
         setOpenEventKey(null);
         inputRef.current?.focus();
       } else if (openSeries) {
@@ -589,7 +801,28 @@ const SearchPage = ({
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [isSearching, onClose, openEventKey, openSeries]);
+  }, [isFilterPanelOpen, isSearching, onClose, openEventKey, openSeries]);
+
+  // Closes the filter popover when a click lands outside both it and the
+  // button that opens it — the standard "click away to dismiss" a floating
+  // panel needs since, unlike the old inline version, it now overlaps
+  // rather than pushes the content beneath it.
+  useEffect(() => {
+    if (!isFilterPanelOpen) return;
+
+    const onPointerDown = (e) => {
+      if (
+        filterPanelRef.current?.contains(e.target) ||
+        filterButtonRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setIsFilterPanelOpen(false);
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [isFilterPanelOpen]);
 
   // Collapsing or closing an expanded card — via Enter on it, a plain
   // click, the detail overlay's own Back button, clicking outside an
@@ -908,7 +1141,8 @@ const SearchPage = ({
       className="w-full h-full flex flex-col"
       onKeyDown={handleKeyDown}
     >
-      <div className="flex items-center gap-2">
+      <div className="relative">
+        <div className="flex items-center gap-2">
         <label htmlFor="search-events-input" className="relative flex-1">
           <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
           <input
@@ -916,11 +1150,98 @@ const SearchPage = ({
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ borderWidth: 1, paddingBottom: "5px", paddingTop: "5px" }}
-            className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-gray-600 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setInputScrollLeft(e.target.scrollLeft);
+            }}
+            onScroll={(e) => setInputScrollLeft(e.currentTarget.scrollLeft)}
+            spellCheck={false}
+            autoComplete="off"
+            style={{
+              borderWidth: 1,
+              paddingBottom: "5px",
+              paddingTop: "5px",
+              // The real text is made invisible whenever there's a colored
+              // overlay to show instead (see highlightSegments/the div right
+              // below this) — the caret itself stays visible via the
+              // caret-* classes below, set explicitly rather than left to
+              // "currentColor", which would otherwise resolve against this
+              // same (transparent) color and disappear along with the text.
+              color: highlightSegments ? "transparent" : undefined,
+            }}
+            className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-sm text-gray-600 caret-gray-600 dark:caret-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
             placeholder={t("searchEventsPlaceholder")}
           />
+          {/* Colored mirror of the input's own text, layered on top of it —
+              the input's real text is transparent (see above) so only this
+              shows. pointer-events-none lets clicks/drags fall straight
+              through to the real input underneath. Must match the input's
+              padding/font exactly (text-sm included — this is a sibling of
+              the input, not a descendant, so it doesn't pick that up via
+              inheritance) or the two visibly drift apart; inputScrollLeft
+              keeps it aligned once the query outgrows the input's width and
+              starts scrolling internally. */}
+          {highlightSegments && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pl-9 pr-8 flex items-center pointer-events-none text-sm"
+              style={{ paddingBottom: "5px", paddingTop: "5px" }}
+            >
+              {/* overflow-hidden lives on this inner wrapper rather than the
+                  padded one above: overflow clips to a box's own edges, not
+                  its padding, so putting it on the outer (padded) div let a
+                  far-scrolled translateX push text left past the padding and
+                  under the search icon. This wrapper's edges start exactly
+                  where the padding ends, so a translated span is clipped
+                  right there instead of bleeding into the icon/clear-button
+                  gutters. */}
+              <div className="w-full h-full overflow-hidden">
+              {/* inline-block, not the default inline: CSS transform has no
+                  visual effect on non-replaced inline elements. This used to
+                  be a flex item (a direct child of the old single-div
+                  overlay), which auto-blockified it and hid the issue —
+                  once it moved under this plain-block wrapper (see above),
+                  the translateX below silently stopped moving anything. */}
+              <span
+                className="whitespace-pre inline-block"
+                style={{ transform: `translateX(-${inputScrollLeft}px)` }}
+              >
+                {highlightSegments.map((segment, index) => {
+                  if (segment.type === "field") {
+                    return (
+                      <span key={index} className="text-gray-500 dark:text-slate-400">
+                        {segment.text}
+                      </span>
+                    );
+                  }
+                  if (segment.type === "value") {
+                    // Color only, deliberately no font-weight change: this
+                    // overlay sits on top of the real (invisible, regular-
+                    // weight) input text, and the browser still positions
+                    // the native caret against that real text's character
+                    // widths — a bolder value here would render wider than
+                    // the regular-weight text underneath it, making the
+                    // visible caret drift out of alignment with the colored
+                    // glyphs above it.
+                    return (
+                      <span
+                        key={index}
+                        className={`${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
+                      >
+                        {segment.text}
+                      </span>
+                    );
+                  }
+                  return (
+                    <span key={index} className="text-gray-600 dark:text-slate-200">
+                      {segment.text}
+                    </span>
+                  );
+                })}
+              </span>
+              </div>
+            </div>
+          )}
           <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
             {isRemoteLoading ? (
               <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
@@ -940,12 +1261,95 @@ const SearchPage = ({
           </div>
         </label>
         <button
+          ref={filterButtonRef}
+          onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+          aria-label={t("filters")}
+          aria-expanded={isFilterPanelOpen}
+          className={`relative p-[7px] border rounded-lg duration-300 ${focusRingClass} ${
+            isFilterPanelOpen || activeFilterCount > 0
+              ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
+              : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
+          }`}
+        >
+          <FilterIcon className="w-4 h-4" />
+          {activeFilterCount > 0 && (
+            <span
+              className={`absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
+            >
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
+        <button
           onClick={onClose}
           className={`p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg ${focusRingClass}`}
         >
           <CloseSolidIcon className="w-5 h-5" />
         </button>
+        </div>
+
+        {/* Floats over the browse/results content below rather than
+            pushing it down — see the click-outside and Escape handling
+            above, and FilterPanel's own comment on why it carries its own
+            opaque background now. */}
+        <AnimatePresence>
+          {isFilterPanelOpen && (
+            <motion.div
+              ref={filterPanelRef}
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ duration: 0.15 }}
+              className="absolute left-0 right-0 top-full mt-2 z-20"
+            >
+              <FilterPanel
+                query={query}
+                onQueryChange={setQuery}
+                sources={filterableSources}
+                selectedCalendarKeys={selectedCalendarKeys}
+                onToggleCalendarKey={handleToggleCalendarKey}
+                onClearCalendars={() => setSelectedCalendarKeys(null)}
+                focusRingClass={focusRingClass}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+
+      {/* Decomposed view of the raw query's recognized attendee:/from:/has:
+          operator tokens — the input above keeps showing the exact typed
+          text unchanged; these mirror it so each operator can be reviewed
+          and removed on its own without hand-editing the text. */}
+      {queryChips.length > 0 && (
+        <div
+          className="flex flex-wrap gap-1.5 mt-2"
+          onKeyDown={handleChipRowKeyDown}
+        >
+          {queryChips.map((chip, index) => (
+            <button
+              key={`${chip.raw}-${index}`}
+              type="button"
+              onClick={() => handleRemoveQueryChip(chip)}
+              className={`flex items-center gap-1.5 max-w-full text-xs font-medium pl-2.5 pr-1.5 py-1 rounded-full ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${focusRingClass}`}
+            >
+              {/* The field name (muted) and its value (bold, in the accent
+                  color) get distinct treatments either side of the colon —
+                  the value is the part worth scanning for at a glance.
+                  min-w-0 lets this shrink below its content size so
+                  text-ellipsis can actually kick in on a long
+                  comma-separated value (e.g. attendee:"a, b, c") instead of
+                  the chip just growing to fit and blowing out the row. */}
+              <span className="min-w-0 whitespace-nowrap overflow-hidden text-ellipsis">
+                <span className="text-gray-500 dark:text-slate-400">{chip.field}:</span>{" "}
+                <span className={`font-semibold ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}>
+                  {chip.value}
+                </span>
+              </span>
+              <CloseSolidIcon className="w-3 h-3 shrink-0 opacity-70 text-gray-500 dark:text-slate-400" />
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
           regions — see Setting/index.jsx's identical comment. It's still
@@ -1157,7 +1561,7 @@ const SearchPage = ({
               </motion.div>
             )}
           </motion.div>
-        ) : (
+        ) : showBrowseSection ? (
           <motion.div
             key="browse"
             initial={{ opacity: 0, y: -6 }}
@@ -1197,7 +1601,7 @@ const SearchPage = ({
                       onClick={() =>
                         setRecentSearches(clearRecentSearches())
                       }
-                      className={`text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 rounded ${focusRingClass}`}
+                      className={`text-xs font-medium ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} hover:opacity-80 rounded ${focusRingClass}`}
                     >
                       {t("clearAll")}
                     </button>
@@ -1221,7 +1625,7 @@ const SearchPage = ({
                           className="shrink-0 text-gray-400 dark:text-slate-400"
                         />
                         <span className="text-sm text-gray-600 dark:text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">
-                          {recentQuery}
+                          <HighlightedQueryText query={recentQuery} />
                         </span>
                       </button>
                       <button
@@ -1281,7 +1685,7 @@ const SearchPage = ({
               )}
             </div>
           </motion.div>
-        )}
+        ) : null}
         </AnimatePresence>
       </div>
 

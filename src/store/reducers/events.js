@@ -1,5 +1,5 @@
 import { ADD_EVENTS, ADD_HOLIDAYS, UPDATE_EVENT } from "../actions";
-import { getColorOnEventCard } from "./utils";
+import { getColorOnEventCard, pickColor } from "./utils";
 const INITIAL_EVENTS = {
   confirmedEventList: [],
   cancelledEventList: [],
@@ -14,27 +14,29 @@ const applyAddHolidays = (state, action) => {
 };
 
 const mergeEventVisuals = (existingEvent, updatedEvent) => {
-  if (!existingEvent) return updatedEvent;
-
   const existingAttendeesByEmail = new Map(
-    (existingEvent.attendees || [])
+    (existingEvent?.attendees || [])
       .filter((a) => a?.email)
       .map((a) => [a.email, a])
   );
 
+  // The server's response to an RSVP (or any UPDATE_EVENT payload) never
+  // carries a `.color` — it's a client-only visual assigned when the event
+  // was first loaded. Reuse the previously assigned color when we have one
+  // cached; otherwise this event/attendee is being colored for the first
+  // time (e.g. it was never in the loaded range, only ever seen via
+  // Search), so pick one now rather than leaving it undefined.
   const mergedAttendees = (updatedEvent.attendees || []).map((attendee) => {
     const existingAttendee = attendee?.email
       ? existingAttendeesByEmail.get(attendee.email)
       : null;
-    return existingAttendee?.color
-      ? { ...attendee, color: existingAttendee.color }
-      : attendee;
+    return { ...attendee, color: existingAttendee?.color || pickColor() };
   });
 
   return {
     ...existingEvent,
     ...updatedEvent,
-    color: existingEvent.color,
+    color: existingEvent?.color || pickColor(),
     attendees: mergedAttendees,
   };
 };

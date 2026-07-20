@@ -184,15 +184,14 @@ export const generateUserProfile = (user_name) => {
     : userName[0][0] + userName[1][0];
 };
 
+export const pickColor = () => colors[Math.trunc(Math.random() * colors.length)];
+
 export const getColorOnEventCard = (events) => {
   return events.items.map((event) => {
-    const colorName = colors[Math.trunc(Math.random() * colors.length)];
+    const colorName = pickColor();
 
     const attendeesWithColor = event?.attendees?.length
-      ? event.attendees.map((attendee) => {
-          const colorName = colors[Math.trunc(Math.random() * colors.length)];
-          return { ...attendee, color: colorName };
-        })
+      ? event.attendees.map((attendee) => ({ ...attendee, color: pickColor() }))
       : [];
 
     return { ...event, attendees: attendeesWithColor, color: colorName };

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { AnimatePresence, motion } from "framer-motion";
 
-import { attendeeBgColor, textColor } from "../../../../../color";
+import { attendeeBgColor, colors, textColor } from "../../../../../color";
 import { generateUserProfile } from "../../../../../store/reducers/utils";
 import { getAttendeeStatus } from "../../../../../utils";
 import CheckedIcon from "../../../../../assets/icons/CheckedIcon";
@@ -12,7 +12,16 @@ import CopyIcon from "../../../../../assets/icons/CopyIcon";
 // Minimum gap (px) to keep the arrow away from the tooltip's rounded corners.
 const ARROW_EDGE_PADDING = 8;
 
-const Attendee = ({ user, AttendeeColor, status }) => {
+// Falls back to a fixed palette entry rather than trusting every caller to
+// have a colored attendee on hand — an event merged into the store outside
+// the normal load path (e.g. an UPDATE_EVENT for an event never fetched via
+// the range query) can otherwise reach here with no `.color` at all, and
+// attendeeBgColor[undefined] would throw on the next property access.
+const resolveAttendeeColor = (color) =>
+  color && attendeeBgColor[color] ? color : colors[0];
+
+const Attendee = ({ user, AttendeeColor: rawAttendeeColor, status }) => {
+  const AttendeeColor = resolveAttendeeColor(rawAttendeeColor);
   const attendName = user.displayName || user.email;
   const attendTagName = generateUserProfile(attendName);
   // Tracked separately because the tooltip is portaled out to .app (so it

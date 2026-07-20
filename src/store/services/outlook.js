@@ -57,7 +57,7 @@ const RESPONSE_STATUS_MAP = {
 const toUtcIso = (graphDateTime) =>
   graphDateTime.endsWith("Z") ? graphDateTime : `${graphDateTime}Z`;
 
-const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
+const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor) => {
   const attendees = (event.attendees || []).map((attendee) => {
     const email = attendee.emailAddress?.address;
     const self =
@@ -103,6 +103,13 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
     organizer: {
       displayName: event.organizer?.emailAddress?.name,
       email: event.organizer?.emailAddress?.address,
+      // Mirrors Google's native organizer.self, which the rest of the app
+      // (e.g. an "events I organized" filter) can then read the same way
+      // regardless of provider instead of branching on it.
+      self:
+        !!event.organizer?.emailAddress?.address &&
+        !!selfEmail &&
+        event.organizer.emailAddress.address.toLowerCase() === selfEmail.toLowerCase(),
     },
     attendees,
     hangoutLink:
@@ -114,6 +121,10 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail) => {
       ]),
     htmlLink: event.webLink,
     hasAttachments: !!event.hasAttachments,
+    // Same field name/meaning as the Google half in services/index.js — the
+    // calendar's own assigned color, resolved from the calendar list at
+    // fetch time.
+    calendarColor: calendarColor || null,
     reminders: event.isReminderOn
       ? {
           useDefault: false,
@@ -223,12 +234,15 @@ const makeRefreshOnce = () => {
   };
 };
 
-export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds, onCalendarProgress, signal }) => {
   const ids = calendarIds || getEnabledOutlookCalendarIds();
   const selfEmail = store.getState().outlookUser.profile?.email;
   const refreshOnce = makeRefreshOnce();
 
   const fetchForCalendar = async (calendarId) => {
+    const calendarColor = store
+      .getState()
+      .outlookCalendars.list.find((cal) => cal.id === calendarId)?.backgroundColor;
     const request = () =>
       axios.get(calendarViewUrl(calendarId), {
         headers: {
@@ -241,6 +255,7 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds
           $orderby: "start/dateTime",
           $top: 100,
         },
+        signal,
       });
 
     try {
@@ -253,19 +268,24 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds
         res = await request();
       }
       const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail),
+        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor),
       );
-      // Kept in `items` for callers that need the full set, but a progress
-      // watcher only cares about matches a user would actually see — same
-      // reasoning as the Google half in services/index.js.
+      // Left unfiltered — same reasoning as the Google half in
+      // services/index.js: the search page's own query-aware filtering
+      // decides whether a cancelled event belongs in a given search's
+      // matches or count, not this fetch layer.
       onCalendarProgress?.({
         provider: "outlook",
         calendarId,
-        items: items.filter((item) => item.status !== "cancelled"),
+        items,
       });
       return items;
     } catch (error) {
-      onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
+      // A caller-initiated abort (query superseded) isn't a real failure —
+      // see the matching guard in services/index.js's fetchGoogleEventItems.
+      if (!axios.isCancel(error)) {
+        onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
+      }
       throw error;
     }
   };
@@ -284,12 +304,15 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds
 
 // Runs one filtered request per enabled calendar (against whatever endpoint
 // `urlFor` picks) and returns the normalized, flattened results.
-const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarProgress }) => {
+const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarProgress, signal }) => {
   const ids = calendarIds || getEnabledOutlookCalendarIds();
   const selfEmail = store.getState().outlookUser.profile?.email;
   const refreshOnce = makeRefreshOnce();
 
   const fetchForCalendar = async (calendarId) => {
+    const calendarColor = store
+      .getState()
+      .outlookCalendars.list.find((cal) => cal.id === calendarId)?.backgroundColor;
     const request = () =>
       axios.get(urlFor(calendarId), {
         headers: {
@@ -297,6 +320,7 @@ const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarP
           Prefer: 'outlook.timezone="UTC"',
         },
         params,
+        signal,
       });
 
     try {
@@ -309,19 +333,24 @@ const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarP
         res = await request();
       }
       const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail),
+        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor),
       );
-      // Kept in `items` for callers that need the full set, but a progress
-      // watcher only cares about matches a user would actually see — same
-      // reasoning as the Google half in services/index.js.
+      // Left unfiltered — same reasoning as the Google half in
+      // services/index.js: the search page's own query-aware filtering
+      // decides whether a cancelled event belongs in a given search's
+      // matches or count, not this fetch layer.
       onCalendarProgress?.({
         provider: "outlook",
         calendarId,
-        items: items.filter((item) => item.status !== "cancelled"),
+        items,
       });
       return items;
     } catch (error) {
-      onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
+      // A caller-initiated abort (query superseded) isn't a real failure —
+      // see the matching guard in services/index.js's fetchGoogleEventItems.
+      if (!axios.isCancel(error)) {
+        onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
+      }
       throw error;
     }
   };
@@ -350,6 +379,7 @@ export const searchOutlookEventOccurrences = ({
   top = 250,
   calendarIds,
   onCalendarProgress,
+  signal,
 }) =>
   searchOutlookCalendars({
     urlFor: calendarViewUrl,
@@ -361,11 +391,18 @@ export const searchOutlookEventOccurrences = ({
     },
     calendarIds,
     onCalendarProgress,
+    signal,
   });
 
 // Single events and series masters matching the query with no date bounds —
 // the whole-calendar half of the search.
-export const searchOutlookEventMasters = ({ searchText, top = 250, calendarIds, onCalendarProgress }) =>
+export const searchOutlookEventMasters = ({
+  searchText,
+  top = 250,
+  calendarIds,
+  onCalendarProgress,
+  signal,
+}) =>
   searchOutlookCalendars({
     urlFor: eventsCollectionUrl,
     params: {
@@ -374,6 +411,7 @@ export const searchOutlookEventMasters = ({ searchText, top = 250, calendarIds, 
     },
     calendarIds,
     onCalendarProgress,
+    signal,
   });
 
 // Whole-calendar Outlook search: windowed occurrence expansion + unbounded
@@ -382,7 +420,14 @@ export const searchOutlookEventMasters = ({ searchText, top = 250, calendarIds, 
 // the other one found. Duplicates across the sources (and masters superseded
 // by an expanded occurrence) are dropped provider-agnostically in
 // searchEventItems.
-export const searchOutlookEvents = async ({ searchText, timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+export const searchOutlookEvents = async ({
+  searchText,
+  timeMin,
+  timeMax,
+  calendarIds,
+  onCalendarProgress,
+  signal,
+}) => {
   // Both halves below hit the same calendars, so a caller watching per-
   // calendar progress should only be told "done" once, not twice.
   const mergedProgress = mergeCalendarProgress(onCalendarProgress, 2);
@@ -394,14 +439,15 @@ export const searchOutlookEvents = async ({ searchText, timeMin, timeMax, calend
       timeMax,
       calendarIds,
       onCalendarProgress: mergedProgress,
+      signal,
     }),
-    searchOutlookEventMasters({ searchText, calendarIds, onCalendarProgress: mergedProgress }),
+    searchOutlookEventMasters({ searchText, calendarIds, onCalendarProgress: mergedProgress, signal }),
   ]);
 
-  if (viewResult.status === "rejected") {
+  if (viewResult.status === "rejected" && !axios.isCancel(viewResult.reason)) {
     console.log("Outlook calendarView search failed:", viewResult.reason);
   }
-  if (mastersResult.status === "rejected") {
+  if (mastersResult.status === "rejected" && !axios.isCancel(mastersResult.reason)) {
     console.log("Outlook events search failed:", mastersResult.reason);
   }
   if (viewResult.status === "rejected" && mastersResult.status === "rejected") {

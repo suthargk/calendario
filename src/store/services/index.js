@@ -47,12 +47,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // event (calendar interop, or a link pasted by hand) has no structured
 // field of its own, so it's recovered from the location/description text
 // instead, the same way a Meet link is recovered from an Outlook event.
-const normalizeGoogleEvent = (item, calendarId) => ({
+const normalizeGoogleEvent = (item, calendarId, calendarColor) => ({
   ...item,
   calendarId,
   provider: "google",
   hangoutLink:
     item.hangoutLink || extractTeamsMeetingLink([item.location, item.description]),
+  // The calendar's own assigned color (not `item.colorId`, a rarely-used
+  // per-event override Google's API otherwise exposes) — resolved from the
+  // calendar list at fetch time since that's the "color" a user actually
+  // recognizes a calendar by, same value already shown as the dot next to
+  // each calendar in FilterPanel/SearchProgressPanel.
+  calendarColor,
 });
 
 // Google's Calendar API enforces a per-user QPS/burst limit that a batch of
@@ -144,6 +150,7 @@ const fetchGoogleEventItems = async ({
   expandRecurring = true,
   calendarIds,
   onCalendarProgress,
+  signal,
 }) => {
   const ids = calendarIds || getEnabledCalendarIds();
 
@@ -164,6 +171,9 @@ const fetchGoogleEventItems = async ({
   };
 
   const fetchForCalendar = async (calendarId) => {
+    const calendarColor =
+      store.getState().calendars.list.find((cal) => cal.id === calendarId)?.backgroundColor ||
+      null;
     const request = () =>
       axios.get(
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
@@ -177,6 +187,7 @@ const fetchGoogleEventItems = async ({
             eventTypes,
             expandRecurring,
           }),
+          signal,
         }
       );
 
@@ -189,21 +200,32 @@ const fetchGoogleEventItems = async ({
         await refreshOnce();
         res = await request();
       }
-      const items = (res.data.items || []).map((item) => normalizeGoogleEvent(item, calendarId));
+      const items = (res.data.items || []).map((item) =>
+        normalizeGoogleEvent(item, calendarId, calendarColor)
+      );
       // Google always includes cancelled/deleted tombstones in a
       // singleEvents=false (masters) response regardless of `q` — it can't
       // text-match a stub that carries no summary, so it just sends every
-      // one. Left in `items` (searchGoogleEvents' own top-level filter still
-      // needs them for dedup), but a progress watcher only cares about
-      // matches a user would actually see.
+      // one. Left unfiltered here (both in the returned `items` and this
+      // progress payload) — the search page's own query-aware filtering
+      // (searchEvents/searchProviderEvents in searchUtils.js) is what
+      // decides whether cancelled events belong in a given search's matches
+      // or count, since only that layer knows if the query actually opted
+      // into seeing them via `status:cancelled`.
       onCalendarProgress?.({
         provider: "google",
         calendarId,
-        items: items.filter((item) => item.status !== "cancelled"),
+        items,
       });
       return items;
     } catch (error) {
-      onCalendarProgress?.({ provider: "google", calendarId, items: [], error: true });
+      // A caller-initiated abort (query changed, request superseded) isn't a
+      // real failure — reporting it as one would flip that calendar's row to
+      // "error" in the progress panel for a search the user already moved on
+      // from.
+      if (!axios.isCancel(error)) {
+        onCalendarProgress?.({ provider: "google", calendarId, items: [], error: true });
+      }
       throw error;
     }
   };
@@ -241,7 +263,7 @@ export const SEARCH_OCCURRENCE_WINDOW_MONTHS = 6;
 //  - expanded (singleEvents) over [timeMin, timeMax] → concrete occurrences,
 //    so a recurring match surfaces on a useful upcoming date.
 // If one source fails the other's results still come back.
-const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCalendarProgress }) => {
+const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCalendarProgress, signal }) => {
   // Both halves below hit the same calendars, so a caller watching per-
   // calendar progress should only be told "done" once, not twice.
   const mergedProgress = mergeCalendarProgress(onCalendarProgress, 2);
@@ -255,6 +277,7 @@ const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCale
       eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
       calendarIds,
       onCalendarProgress: mergedProgress,
+      signal,
     }),
     fetchGoogleEventItems({
       q: query,
@@ -263,13 +286,14 @@ const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCale
       expandRecurring: false,
       calendarIds,
       onCalendarProgress: mergedProgress,
+      signal,
     }),
   ]);
 
-  if (expandedResult.status === "rejected") {
+  if (expandedResult.status === "rejected" && !axios.isCancel(expandedResult.reason)) {
     console.log("Google occurrence search failed:", expandedResult.reason);
   }
-  if (mastersResult.status === "rejected") {
+  if (mastersResult.status === "rejected" && !axios.isCancel(mastersResult.reason)) {
     console.log("Google masters search failed:", mastersResult.reason);
   }
   if (expandedResult.status === "rejected" && mastersResult.status === "rejected") {
@@ -353,7 +377,7 @@ export const searchEventOccurrenceItems = async ({ query, timeMin, timeMax }) =>
 // Each provider fires two requests: an unbounded one for one-off events and
 // recurring series masters, and a bounded occurrence-expanding one (next 6
 // months) so recurring matches show up as their next concrete occurrence.
-export const searchEventItems = async ({ query, onCalendarProgress, calendarIds }) => {
+export const searchEventItems = async ({ query, onCalendarProgress, calendarIds, signal }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
 
@@ -382,6 +406,7 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds 
           timeMax: occurrenceTimeMax,
           calendarIds: calendarIds?.google,
           onCalendarProgress,
+          signal,
         })
       : Promise.resolve([]),
     shouldSearchOutlook
@@ -391,14 +416,15 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds 
           timeMax: occurrenceTimeMax,
           calendarIds: calendarIds?.outlook,
           onCalendarProgress,
+          signal,
         })
       : Promise.resolve([]),
   ]);
 
-  if (googleResult.status === "rejected") {
+  if (googleResult.status === "rejected" && !axios.isCancel(googleResult.reason)) {
     console.log("Unable to fetch Google events for search:", googleResult.reason);
   }
-  if (outlookResult.status === "rejected") {
+  if (outlookResult.status === "rejected" && !axios.isCancel(outlookResult.reason)) {
     console.log("Unable to fetch Outlook events for search:", outlookResult.reason);
   }
 
@@ -417,7 +443,7 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds 
 // "next week", ...), where the range itself is the filter and a server-side
 // text query wouldn't apply. Returns WITHOUT touching the store, same
 // contract as searchEventItems.
-export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress, calendarIds }) => {
+export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress, calendarIds, signal }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
 
@@ -432,17 +458,24 @@ export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress,
           eventTypes: GOOGLE_SEARCH_EVENT_TYPES,
           calendarIds: calendarIds?.google,
           onCalendarProgress,
+          signal,
         })
       : Promise.resolve([]),
     shouldSearchOutlook
-      ? fetchOutlookEventsForRange({ timeMin, timeMax, calendarIds: calendarIds?.outlook, onCalendarProgress })
+      ? fetchOutlookEventsForRange({
+          timeMin,
+          timeMax,
+          calendarIds: calendarIds?.outlook,
+          onCalendarProgress,
+          signal,
+        })
       : Promise.resolve([]),
   ]);
 
-  if (googleResult.status === "rejected") {
+  if (googleResult.status === "rejected" && !axios.isCancel(googleResult.reason)) {
     console.log("Unable to fetch Google events for range search:", googleResult.reason);
   }
-  if (outlookResult.status === "rejected") {
+  if (outlookResult.status === "rejected" && !axios.isCancel(outlookResult.reason)) {
     console.log("Unable to fetch Outlook events for range search:", outlookResult.reason);
   }
   if (googleResult.status === "rejected" && outlookResult.status === "rejected") {

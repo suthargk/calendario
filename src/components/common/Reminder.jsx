@@ -7,21 +7,23 @@ const Reminder = ({ reminders, icon }) => {
 
   if (!reminders) return null;
 
+  // An empty `overrides` array (e.g. an Outlook event with no reminder set,
+  // normalized to `{ useDefault: false, overrides: [] }`) is truthy but has
+  // nothing to index into — only a non-empty array means "a custom reminder
+  // is configured".
+  const hasOverride = reminders.overrides?.length > 0;
+  if (!reminders.useDefault && !hasOverride) return null;
+
   return (
     <div>
-      {(reminders.useDefault === false && reminders.overrides) ||
-      reminders.useDefault ? (
-        <EventCardDetailItem icon={icon}>
-          <p className="text-sm dark:text-slate-50">
-            {reminders?.overrides
-              ? reminders?.overrides?.[0].minutes + " min"
-              : "30 min"}{" "}
-            <span className="text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
-              {t("before")}
-            </span>
-          </p>
-        </EventCardDetailItem>
-      ) : null}
+      <EventCardDetailItem icon={icon}>
+        <p className="text-sm dark:text-slate-50">
+          {hasOverride ? reminders.overrides[0].minutes + " min" : "30 min"}{" "}
+          <span className="text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
+            {t("before")}
+          </span>
+        </p>
+      </EventCardDetailItem>
     </div>
   );
 };
