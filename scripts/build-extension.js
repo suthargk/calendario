@@ -52,6 +52,16 @@ if (fs.existsSync(backgroundSrcPath)) {
   throw new Error("Missing background.js in project root");
 }
 
+// Copy the page launcher content script to dist
+const contentScriptSrcPath = path.join(rootDir, "content-script.js");
+const contentScriptDistPath = path.join(distDir, "content-script.js");
+if (fs.existsSync(contentScriptSrcPath)) {
+  fs.copyFileSync(contentScriptSrcPath, contentScriptDistPath);
+  console.log("Copied content-script.js to dist");
+} else {
+  throw new Error("Missing content-script.js in project root");
+}
+
 // Copy icon assets to dist
 const srcIconsDir = path.join(rootDir, "src", "assets", "extension_icons");
 const distIconsDir = path.join(distDir, "assets", "extension_icons");

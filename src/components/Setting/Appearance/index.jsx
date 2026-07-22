@@ -6,6 +6,7 @@ import AccentColor from "./AccentColor";
 import ExpandMultipleEvents from "./ExpandMultipleEvents";
 import Languages from "./Languages";
 import OpenMode from "./OpenMode";
+import PageLauncher from "./PageLauncher";
 import ScrollWithTime from "./ScrollWithTime";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
@@ -27,6 +28,7 @@ const Appearance = ({ tabActive }) => {
       <ShowCurrentTime />
       <ExpandMultipleEvents />
       <OpenMode />
+      <PageLauncher />
 
       <Languages />
     </motion.div>

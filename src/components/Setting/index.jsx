@@ -115,9 +115,18 @@ const Setting = ({ setIsSettingPageOpen }) => {
           flow; the div stays click-focusable so scrolling via arrow keys
           after a click still works, and focus:outline-none suppresses that
           same default outline when a click lands on empty space here rather
-          than one of the focusable controls inside. */}
+          than one of the focusable controls inside.
+
+          [overflow-anchor:none]: without it, Chrome's scroll anchoring can
+          silently re-adjust this container's scrollTop whenever a
+          descendant's rendered size changes slightly (even off-screen,
+          e.g. a toggled switch or a conditionally-rendered element nearby)
+          — visible as the whole settings list unexpectedly jumping/scrolling
+          on its own. Disabling it trades that automatic compensation (meant
+          for things like images loading in above the viewport) for scroll
+          position staying exactly where the user left it. */}
       <div
-        className="h-[92%] overflow-y-auto pb-10 focus:outline-none"
+        className="h-[92%] overflow-y-auto pb-10 focus:outline-none [overflow-anchor:none]"
         tabIndex={-1}
       >
         {tabSection[tabActive]}

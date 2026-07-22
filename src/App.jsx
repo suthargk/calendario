@@ -49,6 +49,49 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
     if (isSidePanelView) sidePanelRootRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // Lets the background worker know this window's side panel is open (and,
+  // via the port's disconnect, when it closes) so the page launcher's icon
+  // can toggle it closed on a second click — see the port connection this
+  // pairs with in background.js. Keyed by windowId in the port name since a
+  // side panel is a per-window surface, not a per-tab one; window.getCurrent
+  // still resolves correctly from a side panel (unlike tabs.getCurrent,
+  // which only works inside an actual tab).
+  useEffect(() => {
+    if (!isSidePanelView || typeof chrome === "undefined" || !chrome.windows) return;
+
+    let port;
+    let reconnectTimer;
+    let cancelled = false;
+
+    const connect = async () => {
+      if (cancelled) return;
+      try {
+        const { id: windowId } = await chrome.windows.getCurrent();
+        if (cancelled) return;
+        port = chrome.runtime.connect({ name: `calendario_sidepanel_${windowId}` });
+        port.onDisconnect.addListener(() => {
+          // The service worker is ephemeral (MV3 tears it down after a bit
+          // of idle time, or between alarm ticks) and can restart with no
+          // memory of this panel being open, even though it still visibly
+          // is — that's what disconnected this port. Reconnect so the
+          // (fresh) worker re-registers this window, instead of leaving the
+          // launcher's open/close toggle permanently thinking it's closed.
+          if (!cancelled) reconnectTimer = setTimeout(connect, 300);
+        });
+      } catch (error) {
+        console.error("Calendario: failed to register side panel port", error);
+      }
+    };
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(reconnectTimer);
+      port?.disconnect();
+    };
+  }, []);
+
   const getAuth = async () => {
     let isAnySignedIn = false;
 

@@ -1060,3 +1060,96 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+// Tracks which windows currently have Calendario's side panel open, so the
+// page launcher's icon can toggle it closed on a second click (chrome.
+// sidePanel has no close() method of its own). Kept as a plain in-memory Set
+// so the check ahead of chrome.sidePanel.open() below stays synchronous —
+// that call is only honored when it runs inside the same synchronous tick as
+// the click that triggered it, so it can't be preceded by an await (e.g. on
+// chrome.storage) without Chrome silently refusing it once the "user
+// gesture" window has passed.
+//
+// The Set alone would still lose its contents whenever the service worker
+// is torn down and restarted (MV3 does this after a bit of idle time, or
+// between alarm ticks) even though the panel itself stays open across that
+// — so every mutation here also fires off a (not awaited) mirror write to
+// chrome.storage.session, and SIDE_PANEL_HYDRATE below repopulates the Set
+// from that on every fresh worker startup.
+const openSidePanelWindowIds = new Set();
+const sidePanelOpenKey = (windowId) => `calendario_sidepanel_open_${windowId}`;
+
+const markSidePanelOpen = (windowId, isOpen) => {
+  if (isOpen) openSidePanelWindowIds.add(windowId);
+  else openSidePanelWindowIds.delete(windowId);
+  chrome.storage.session.set({ [sidePanelOpenKey(windowId)]: isOpen }).catch(() => {});
+};
+
+chrome.storage.session.get(null).then((items) => {
+  Object.entries(items).forEach(([key, value]) => {
+    const match = /^calendario_sidepanel_open_(\d+)$/.exec(key);
+    if (match && value) openSidePanelWindowIds.add(Number(match[1]));
+  });
+});
+
+// Secondary signal, for the panel being closed by means *other* than the
+// launcher (the panel's own close affordance, or the toolbar toggle) — the
+// port each side panel instance opens on mount (see the matching
+// chrome.runtime.connect in App.jsx) disconnects when that happens, which is
+// what corrects the stored flag back to closed in that case.
+chrome.runtime.onConnect.addListener((port) => {
+  const match = /^calendario_sidepanel_(\d+)$/.exec(port.name);
+  if (!match) return;
+
+  const windowId = Number(match[1]);
+  markSidePanelOpen(windowId, true);
+
+  port.onDisconnect.addListener(() => {
+    markSidePanelOpen(windowId, false);
+  });
+});
+
+// The page launcher (content-script.js) can't call chrome.sidePanel itself —
+// that API isn't exposed to content scripts — so it messages here instead.
+// sidePanel.open() must run in response to a user gesture; the click that
+// triggered this message still counts as one — see the comment above
+// openSidePanelWindowIds for why nothing here can await before that call.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_OPEN_SIDE_PANEL" || !chrome.sidePanel || !sender.tab?.id) {
+    return;
+  }
+
+  const { id: tabId, windowId } = sender.tab;
+  const isOpen = openSidePanelWindowIds.has(windowId);
+  sendResponse({ action: isOpen ? "closed" : "opened" });
+
+  if (isOpen) {
+    // No chrome.sidePanel.close() exists — disabling the panel for this tab
+    // is documented to close it if it's currently shown. Left disabled
+    // (rather than immediately flipped back on) until the next time this
+    // tab's launcher opens it again, below — cycling it back on right away
+    // regardless of whether the close had actually taken visual effect yet
+    // was the previous, timing-guessed version of this, and it was
+    // unreliable (sometimes a no-op, sometimes forcing a reload instead of
+    // a close) precisely because there's no way to know from here when
+    // Chrome's own close finishes.
+    markSidePanelOpen(windowId, false);
+    chrome.sidePanel
+      .setOptions({ tabId, enabled: false })
+      .catch((error) => console.error("Calendario: failed to close side panel", error));
+  } else {
+    markSidePanelOpen(windowId, true);
+    const popupPath = chrome.runtime.getManifest().action?.default_popup;
+    // Both fired synchronously here, back to back with no await between
+    // them (or before them) — chrome.sidePanel.open() is only honored
+    // inside the same tick as the click that triggered this message; see
+    // the comment above openSidePanelWindowIds.
+    chrome.sidePanel
+      .setOptions({ tabId, enabled: true, path: `${popupPath}?view=sidepanel` })
+      .catch((error) => console.error("Calendario: failed to re-enable side panel", error));
+    chrome.sidePanel.open({ tabId }).catch((error) => {
+      console.error("Calendario: failed to open side panel", error);
+      markSidePanelOpen(windowId, false);
+    });
+  }
+});
