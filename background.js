@@ -43,6 +43,18 @@ const OUTLOOK_TOKEN_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const OUTLOOK_SCOPES =
   "openid profile email offline_access User.Read Calendars.ReadWrite";
+const ZOOM_ACCESS_TOKEN_KEY = "zoom_access_token";
+const ZOOM_REFRESH_TOKEN_KEY = "zoom_refresh_token";
+const ZOOM_TOKEN_EXPIRES_AT_KEY = "zoom_token_expires_at";
+// Mirrors ZOOM_USER_ID_KEY in src/store/services/zoom.js.
+const ZOOM_USER_ID_KEY = "zoom_user_id";
+const ZOOM_AUTHORIZE_ENDPOINT = "https://zoom.us/oauth/authorize";
+const ZOOM_TOKEN_ENDPOINT = "https://zoom.us/oauth/token";
+// Granular scopes (Zoom's current scope system) — read-only: this extension
+// only ever displays the signed-in user's own scheduled meetings, never
+// creates or edits them.
+const ZOOM_SCOPES =
+  "user:read:user meeting:read:meeting meeting:read:list_meetings";
 const POLL_TICK_MESSAGE_TYPE = "CALENDARIO_POLL_TICK";
 const BADGE_ALARM_NAME = "calendario-badge-refresh";
 const TRANSITION_ALARM_NAME = "calendario-badge-transition";
@@ -95,7 +107,12 @@ const logOutlookDebug = (event, detail = {}) =>
       const log = Array.isArray(result[OUTLOOK_DEBUG_LOG_KEY])
         ? result[OUTLOOK_DEBUG_LOG_KEY]
         : [];
-      log.push({ at: new Date().toISOString(), src: "background", event, ...detail });
+      log.push({
+        at: new Date().toISOString(),
+        src: "background",
+        event,
+        ...detail,
+      });
       chrome.storage.local.set(
         { [OUTLOOK_DEBUG_LOG_KEY]: log.slice(-100) },
         () => resolve(),
@@ -219,7 +236,8 @@ const fetchTodayEventsWithAuth = async () => {
 // refreshing goes straight to the Microsoft identity platform's token
 // endpoint instead.
 
-const getOutlookClientId = () => chrome.runtime.getManifest().outlook?.client_id;
+const getOutlookClientId = () =>
+  chrome.runtime.getManifest().outlook?.client_id;
 
 const setOutlookTokens = (accessToken, refreshToken, expiresInSeconds) =>
   new Promise((resolve) => {
@@ -300,7 +318,10 @@ const refreshOutlookToken = async () => {
       // token. If the token in storage has already changed since we read
       // it, that's what happened here — we just lost the race, the session
       // is fine, don't wipe the token the winner just saved.
-      const currentRefreshToken = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
+      const currentRefreshToken = await getStorageValue(
+        OUTLOOK_REFRESH_TOKEN_KEY,
+        null,
+      );
       if (currentRefreshToken !== refreshToken) {
         await logOutlookDebug("refresh-invalid-grant-lost-race", {
           rt: tokenTail(refreshToken),
@@ -312,7 +333,9 @@ const refreshOutlookToken = async () => {
         rt: tokenTail(refreshToken),
         description: errorBody.error_description,
       });
-      throw new OutlookRefreshTokenInvalidError(errorBody.error_description || "invalid_grant");
+      throw new OutlookRefreshTokenInvalidError(
+        errorBody.error_description || "invalid_grant",
+      );
     }
     // Anything else (429, 5xx, malformed response, ...) is transient.
     await logOutlookDebug("refresh-http-error", {
@@ -324,7 +347,11 @@ const refreshOutlookToken = async () => {
   }
 
   const body = await response.json();
-  await setOutlookTokens(body.access_token, body.refresh_token || refreshToken, body.expires_in);
+  await setOutlookTokens(
+    body.access_token,
+    body.refresh_token || refreshToken,
+    body.expires_in,
+  );
   await logOutlookDebug("refresh-success", {
     oldRt: tokenTail(refreshToken),
     newRt: tokenTail(body.refresh_token || refreshToken),
@@ -375,14 +402,20 @@ const getValidOutlookAccessToken = async ({
     // missing" — the latter would mean something cleared the access token
     // while leaving the refresh token behind, which shouldn't happen.
     const orphanedRt = await getStorageValue(OUTLOOK_REFRESH_TOKEN_KEY, null);
-    const alreadyLogged = await getStorageValue(OUTLOOK_NO_TOKEN_LOGGED_KEY, false);
+    const alreadyLogged = await getStorageValue(
+      OUTLOOK_NO_TOKEN_LOGGED_KEY,
+      false,
+    );
     if (!alreadyLogged) {
       await logOutlookDebug("get-token-no-access-token", {
         hasRefreshToken: !!orphanedRt,
         forceRefresh,
       });
       await new Promise((resolve) =>
-        chrome.storage.local.set({ [OUTLOOK_NO_TOKEN_LOGGED_KEY]: true }, resolve),
+        chrome.storage.local.set(
+          { [OUTLOOK_NO_TOKEN_LOGGED_KEY]: true },
+          resolve,
+        ),
       );
     }
 
@@ -394,7 +427,10 @@ const getValidOutlookAccessToken = async ({
     // recovery. Only for a session that was genuinely connected before, and
     // only once per episode (see OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY above).
     if (allowInteractiveFallback) {
-      const wasConnected = await getStorageValue(OUTLOOK_WAS_CONNECTED_KEY, false);
+      const wasConnected = await getStorageValue(
+        OUTLOOK_WAS_CONNECTED_KEY,
+        false,
+      );
       const alreadyAttempted = await getStorageValue(
         OUTLOOK_AUTO_RECOVERY_ATTEMPTED_KEY,
         false,
@@ -492,7 +528,10 @@ const base64UrlEncode = (buffer) => {
   for (let i = 0; i < bytes.length; i += 1) {
     binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 };
 
 const generateCodeVerifier = () =>
@@ -574,7 +613,12 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
       },
       (redirectURL) => {
         if (chrome.runtime.lastError || !redirectURL) {
-          reject(new Error(chrome.runtime.lastError?.message || "Authentication cancelled or failed"));
+          reject(
+            new Error(
+              chrome.runtime.lastError?.message ||
+                "Authentication cancelled or failed",
+            ),
+          );
           return;
         }
         resolve(redirectURL);
@@ -614,18 +658,33 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
   }).then((res) => res.json());
 
   if (tokenResponse.error) {
-    const err = new Error(tokenResponse.error_description || tokenResponse.error);
+    const err = new Error(
+      tokenResponse.error_description || tokenResponse.error,
+    );
     err.oauthError = tokenResponse.error;
     throw err;
   }
 
-  await setOutlookTokens(tokenResponse.access_token, tokenResponse.refresh_token, tokenResponse.expires_in);
+  await setOutlookTokens(
+    tokenResponse.access_token,
+    tokenResponse.refresh_token,
+    tokenResponse.expires_in,
+  );
 
-  const idTokenClaims = tokenResponse.id_token ? decodeJwtPayload(tokenResponse.id_token) : null;
-  const freshLoginHint = idTokenClaims?.preferred_username || idTokenClaims?.email || idTokenClaims?.upn || null;
+  const idTokenClaims = tokenResponse.id_token
+    ? decodeJwtPayload(tokenResponse.id_token)
+    : null;
+  const freshLoginHint =
+    idTokenClaims?.preferred_username ||
+    idTokenClaims?.email ||
+    idTokenClaims?.upn ||
+    null;
   if (freshLoginHint && freshLoginHint !== loginHint) {
     await new Promise((resolve) =>
-      chrome.storage.local.set({ [OUTLOOK_LOGIN_HINT_KEY]: freshLoginHint }, resolve),
+      chrome.storage.local.set(
+        { [OUTLOOK_LOGIN_HINT_KEY]: freshLoginHint },
+        resolve,
+      ),
     );
   }
 
@@ -737,6 +796,195 @@ const attemptInteractiveOutlookRecovery = () => {
   return outlookInteractiveRecoveryPromise;
 };
 
+// --- Zoom OAuth. Zoom (like Microsoft) has no chrome.identity.getAuthToken
+// equivalent, so this follows the same Authorization Code + PKCE pattern as
+// the Outlook block above, via chrome.identity.launchWebAuthFlow. Zoom's
+// token endpoint has no documented silent/prompt=none re-auth the way
+// Microsoft's does, so — unlike Outlook — there's no silent-reauth or
+// auto-interactive-recovery path here: a dead refresh token just signs the
+// user out and waits for them to reconnect from Settings.
+
+const getZoomClientId = () => chrome.runtime.getManifest().zoom?.client_id;
+
+const setZoomTokens = (accessToken, refreshToken, expiresInSeconds) =>
+  new Promise((resolve) => {
+    chrome.storage.local.set(
+      {
+        [ZOOM_ACCESS_TOKEN_KEY]: accessToken,
+        [ZOOM_REFRESH_TOKEN_KEY]: refreshToken,
+        [ZOOM_TOKEN_EXPIRES_AT_KEY]: accessToken
+          ? Date.now() + expiresInSeconds * 1000
+          : null,
+      },
+      () => resolve(),
+    );
+  });
+
+class ZoomRefreshTokenInvalidError extends Error {}
+
+const refreshZoomToken = async () => {
+  const refreshToken = await getStorageValue(ZOOM_REFRESH_TOKEN_KEY, null);
+  const clientId = getZoomClientId();
+
+  if (!refreshToken || !clientId) return null;
+
+  let response;
+  try {
+    response = await fetch(ZOOM_TOKEN_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      }).toString(),
+    });
+  } catch {
+    // Network error reaching Zoom — transient, leave stored tokens alone.
+    return null;
+  }
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    if (errorBody?.error === "invalid_grant") {
+      throw new ZoomRefreshTokenInvalidError(
+        errorBody.reason || "invalid_grant",
+      );
+    }
+    // Anything else (429, 5xx, malformed response, ...) is transient.
+    return null;
+  }
+
+  const body = await response.json();
+  await setZoomTokens(
+    body.access_token,
+    body.refresh_token || refreshToken,
+    body.expires_in,
+  );
+  return body.access_token;
+};
+
+// Same single-flight reasoning as outlookRefreshPromise above: the badge
+// alarm and a popup request can both hit an expired token at once.
+let zoomRefreshPromise = null;
+
+const refreshZoomTokenDeduped = () => {
+  if (!zoomRefreshPromise) {
+    zoomRefreshPromise = refreshZoomToken().finally(() => {
+      zoomRefreshPromise = null;
+    });
+  }
+  return zoomRefreshPromise;
+};
+
+// Returns { accessToken, signedOut }, same contract as
+// getValidOutlookAccessToken — signedOut is only true when Zoom explicitly
+// rejected the refresh token (or there was none to begin with).
+const getValidZoomAccessToken = async ({ forceRefresh = false } = {}) => {
+  const accessToken = await getStorageValue(ZOOM_ACCESS_TOKEN_KEY, null);
+  if (!accessToken) return { accessToken: null, signedOut: true };
+
+  const expiresAt = await getStorageValue(ZOOM_TOKEN_EXPIRES_AT_KEY, null);
+  const isExpired = !expiresAt || Date.now() > Number(expiresAt) - 60000;
+
+  if (!forceRefresh && !isExpired) return { accessToken, signedOut: false };
+
+  try {
+    const freshToken = await refreshZoomTokenDeduped();
+    return { accessToken: freshToken, signedOut: false };
+  } catch (error) {
+    if (error instanceof ZoomRefreshTokenInvalidError) {
+      await setZoomTokens(null, null, 0);
+      return { accessToken: null, signedOut: true };
+    }
+    // Transient failure: leave the existing tokens in storage untouched.
+    return { accessToken: null, signedOut: false };
+  }
+};
+
+// Interactive sign-in has to run here rather than the popup for the same
+// reason as performOutlookSignIn above: launchWebAuthFlow's window steals
+// focus and would tear down the popup (and this promise) mid-flight.
+const runZoomAuthCodeFlow = async () => {
+  const clientId = getZoomClientId();
+  if (!clientId || clientId === "YOUR_ZOOM_CLIENT_ID") {
+    throw new Error(
+      "Zoom Client ID not configured. Please add it to manifest.json's zoom.client_id field.",
+    );
+  }
+
+  const redirectURI = chrome.identity.getRedirectURL();
+  const codeVerifier = generateCodeVerifier();
+  const codeChallenge = await generateCodeChallenge(codeVerifier);
+
+  const authParams = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectURI,
+    response_type: "code",
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
+  });
+
+  const redirectURL = await new Promise((resolve, reject) => {
+    chrome.identity.launchWebAuthFlow(
+      {
+        url: `${ZOOM_AUTHORIZE_ENDPOINT}?${authParams.toString()}`,
+        interactive: true,
+      },
+      (redirectURL) => {
+        if (chrome.runtime.lastError || !redirectURL) {
+          reject(
+            new Error(
+              chrome.runtime.lastError?.message ||
+                "Authentication cancelled or failed",
+            ),
+          );
+          return;
+        }
+        resolve(redirectURL);
+      },
+    );
+  });
+
+  const url = new URL(redirectURL);
+  const code = url.searchParams.get("code");
+  const error = url.searchParams.get("error");
+
+  if (error) {
+    throw new Error(
+      `OAuth error: ${error} - ${url.searchParams.get("error_description") || ""}`,
+    );
+  }
+  if (!code) {
+    throw new Error("Authorization code not found in redirect URL");
+  }
+
+  const tokenResponse = await fetch(ZOOM_TOKEN_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectURI,
+      code_verifier: codeVerifier,
+    }).toString(),
+  }).then((res) => res.json());
+
+  if (tokenResponse.error) {
+    throw new Error(tokenResponse.reason || tokenResponse.error);
+  }
+
+  await setZoomTokens(
+    tokenResponse.access_token,
+    tokenResponse.refresh_token,
+    tokenResponse.expires_in,
+  );
+  return tokenResponse.access_token;
+};
+
+const performZoomSignIn = () => runZoomAuthCodeFlow();
+
 const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
   const now = new Date();
   const timeMin = new Date(now);
@@ -761,7 +1009,9 @@ const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
   });
 
   if (!response.ok) {
-    const error = new Error(`Outlook calendar request failed with ${response.status}`);
+    const error = new Error(
+      `Outlook calendar request failed with ${response.status}`,
+    );
     error.status = response.status;
     throw error;
   }
@@ -769,17 +1019,30 @@ const fetchTodayEventsForOutlookCalendar = async (accessToken, calendarId) => {
   const data = await response.json();
   return (data.value || []).map((item) => ({
     status: item.isCancelled ? "cancelled" : "confirmed",
-    start: { dateTime: item.start.dateTime.endsWith("Z") ? item.start.dateTime : `${item.start.dateTime}Z` },
-    end: { dateTime: item.end.dateTime.endsWith("Z") ? item.end.dateTime : `${item.end.dateTime}Z` },
+    start: {
+      dateTime: item.start.dateTime.endsWith("Z")
+        ? item.start.dateTime
+        : `${item.start.dateTime}Z`,
+    },
+    end: {
+      dateTime: item.end.dateTime.endsWith("Z")
+        ? item.end.dateTime
+        : `${item.end.dateTime}Z`,
+    },
   }));
 };
 
 const fetchTodayOutlookEvents = async (accessToken) => {
-  const storedIds = await getStorageValue(OUTLOOK_ENABLED_CALENDAR_IDS_KEY, null);
+  const storedIds = await getStorageValue(
+    OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
+    null,
+  );
   const calendarIds = storedIds && storedIds.length ? storedIds : [null];
 
   const results = await Promise.all(
-    calendarIds.map((calendarId) => fetchTodayEventsForOutlookCalendar(accessToken, calendarId)),
+    calendarIds.map((calendarId) =>
+      fetchTodayEventsForOutlookCalendar(accessToken, calendarId),
+    ),
   );
 
   return results.flat();
@@ -801,6 +1064,94 @@ const fetchTodayOutlookEventsWithAuth = async () => {
 
     try {
       return await fetchTodayOutlookEvents(freshToken);
+    } catch {
+      return null;
+    }
+  }
+};
+
+// Deliberately NOT passing `from`/`to`, even though the endpoint accepts
+// them — see the matching comment on fetchZoomMeetingsInWindow in
+// src/store/services/zoom.js: they appear to filter on a recurring
+// meeting's own stored (original/creation) start_time rather than whether
+// the series has an occurrence in the window, which made a recurring
+// meeting disappear from the response entirely. `type=upcoming` alone is
+// what actually gets every active series back; "is it today" is still
+// decided by the local-time filter below.
+// Only fixed-time meetings (type 2 "scheduled" and type 8 "recurring with
+// fixed time") carry a usable start_time; type 3 ("recurring, no fixed
+// time") is skipped since it has nothing to badge. Note this worker (unlike
+// the popup's zoom.js) doesn't expand a type-8 meeting's occurrences via Get
+// Meeting — it just reads the master's own start_time, so a recurring
+// meeting only badges correctly on whatever single date Zoom reports there,
+// not on every day it actually recurs.
+const fetchTodayZoomEvents = async (accessToken) => {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+
+  const params = new URLSearchParams({
+    type: "scheduled",
+    page_size: "100",
+  });
+
+  // Mirrors ZOOM_USER_ID_KEY in src/store/services/zoom.js — written there
+  // once fetchZoomUserProfile resolves. This worker has no Redux store of
+  // its own to read the signed-in user's id from, so it's read back out of
+  // chrome.storage instead; falls back to the `me` convenience value for
+  // the brief window between a fresh sign-in and that profile fetch landing.
+  const zoomUserId = (await getStorageValue(ZOOM_USER_ID_KEY, null)) || "me";
+
+  const response = await fetch(
+    `https://api.zoom.us/v2/users/${encodeURIComponent(zoomUserId)}/meetings?${params.toString()}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+
+  if (!response.ok) {
+    const error = new Error(
+      `Zoom meetings request failed with ${response.status}`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  const data = await response.json();
+
+  return (data.meetings || [])
+    .filter((meeting) => meeting.type !== 3 && meeting.start_time)
+    .map((meeting) => {
+      const start = new Date(meeting.start_time);
+      const end = new Date(start.getTime() + (meeting.duration || 0) * 60000);
+      return {
+        status: "confirmed",
+        start: { dateTime: start.toISOString() },
+        end: { dateTime: end.toISOString() },
+      };
+    })
+    .filter(
+      (event) =>
+        new Date(event.end.dateTime) > startOfToday &&
+        new Date(event.start.dateTime) < endOfToday,
+    );
+};
+
+const fetchTodayZoomEventsWithAuth = async () => {
+  const { accessToken } = await getValidZoomAccessToken().catch(() => ({
+    accessToken: null,
+  }));
+  if (!accessToken) return null;
+
+  try {
+    return await fetchTodayZoomEvents(accessToken);
+  } catch (error) {
+    if (error.status !== 401) return null;
+
+    const freshToken = await refreshZoomTokenDeduped().catch(() => null);
+    if (!freshToken) return null;
+
+    try {
+      return await fetchTodayZoomEvents(freshToken);
     } catch {
       return null;
     }
@@ -833,7 +1184,9 @@ const getBadgeState = (events, now = new Date(), timeFormat = "12") => {
   const timedEvents = events
     .filter(
       (event) =>
-        event.status !== "cancelled" && event.start?.dateTime && event.end?.dateTime,
+        event.status !== "cancelled" &&
+        event.start?.dateTime &&
+        event.end?.dateTime,
     )
     .map((event) => ({
       start: new Date(event.start.dateTime),
@@ -842,7 +1195,9 @@ const getBadgeState = (events, now = new Date(), timeFormat = "12") => {
     .filter((event) => event.end > startOfToday && event.start < endOfToday)
     .sort((a, b) => a.start - b.start);
 
-  const ongoing = timedEvents.find((event) => now >= event.start && now < event.end);
+  const ongoing = timedEvents.find(
+    (event) => now >= event.start && now < event.end,
+  );
   if (ongoing) {
     return { text: "NOW", nextTransitionAt: ongoing.end.getTime() };
   }
@@ -879,7 +1234,11 @@ const scheduleTransitionAlarm = (nextTransitionAt) => {
 
 const applyEventsToBadge = async (events) => {
   const timeFormat = await getStorageValue(TIME_FORMAT_KEY, "12");
-  const { text, nextTransitionAt } = getBadgeState(events, new Date(), timeFormat);
+  const { text, nextTransitionAt } = getBadgeState(
+    events,
+    new Date(),
+    timeFormat,
+  );
   setBadge(text);
   scheduleTransitionAlarm(nextTransitionAt);
 };
@@ -906,17 +1265,22 @@ const notifyPopupOfPollTick = () => {
 
 const refreshBadge = async () => {
   try {
-    // Google and Outlook are fetched independently — one provider failing
-    // (e.g. signed out, token expired) shouldn't blank the badge if the
-    // other still has events today.
-    const [googleEvents, outlookEvents] = await Promise.all([
+    // Google, Outlook, and Zoom are fetched independently — one provider
+    // failing (e.g. signed out, token expired) shouldn't blank the badge if
+    // another still has events today.
+    const [googleEvents, outlookEvents, zoomEvents] = await Promise.all([
       fetchTodayEventsWithAuth().catch(() => null),
       fetchTodayOutlookEventsWithAuth().catch(() => null),
+      fetchTodayZoomEventsWithAuth().catch(() => null),
     ]);
 
-    const events = [...(googleEvents || []), ...(outlookEvents || [])];
+    const events = [
+      ...(googleEvents || []),
+      ...(outlookEvents || []),
+      ...(zoomEvents || []),
+    ];
 
-    if (googleEvents || outlookEvents) {
+    if (googleEvents || outlookEvents || zoomEvents) {
       await applyEventsToBadge(events);
     } else {
       setBadge("");
@@ -956,7 +1320,9 @@ const applyOpenMode = async () => {
       await chrome.action.setPopup({ popup: "" });
       await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
     } else {
-      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+      await chrome.sidePanel.setPanelBehavior({
+        openPanelOnActionClick: false,
+      });
       await chrome.action.setPopup({ popup: popupPath });
     }
   } catch (error) {
@@ -1010,6 +1376,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     areaName === "local" &&
     (ACCESS_TOKEN_KEY in changes ||
       OUTLOOK_ACCESS_TOKEN_KEY in changes ||
+      ZOOM_ACCESS_TOKEN_KEY in changes ||
       TIME_FORMAT_KEY in changes)
   ) {
     refreshBadge();
@@ -1024,7 +1391,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // show up on the badge the instant the user reopens the extension instead of
 // waiting on the poll alarm.
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === "CALENDARIO_EVENTS_UPDATED" && Array.isArray(message.events)) {
+  if (
+    message?.type === "CALENDARIO_EVENTS_UPDATED" &&
+    Array.isArray(message.events)
+  ) {
     applyEventsToBadge(message.events);
   }
 });
@@ -1061,6 +1431,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
+// Interactive Zoom sign-in — same reason as the Outlook listener above for
+// why this has to run in the background worker rather than the popup.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "CALENDARIO_ZOOM_SIGN_IN") {
+    performZoomSignIn()
+      .then((accessToken) => sendResponse({ accessToken }))
+      .catch((error) => sendResponse({ error: error.message }));
+    return true;
+  }
+});
+
+// The popup reads and refreshes its Zoom token through this message instead
+// of talking to Zoom's token endpoint directly, same reasoning as the
+// Outlook listener above.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "CALENDARIO_ZOOM_GET_TOKEN") {
+    getValidZoomAccessToken({ forceRefresh: !!message.forceRefresh })
+      .then(({ accessToken, signedOut }) =>
+        sendResponse({ accessToken, signedOut }),
+      )
+      .catch((error) => sendResponse({ error: error.message }));
+    return true;
+  }
+});
+
 // Tracks which windows currently have Calendario's side panel open, so the
 // page launcher's icon can toggle it closed on a second click (chrome.
 // sidePanel has no close() method of its own). Kept as a plain in-memory Set
@@ -1077,12 +1472,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // chrome.storage.session, and SIDE_PANEL_HYDRATE below repopulates the Set
 // from that on every fresh worker startup.
 const openSidePanelWindowIds = new Set();
+// The live port each open panel holds (see onConnect below), keyed by
+// windowId — used to tell the panel to close *itself* via window.close(),
+// which is reliable, instead of leaning on setOptions({enabled: false})
+// (which sometimes fails to visually close an open panel). Unlike the Set,
+// this can't be mirrored to storage: a port only exists in the worker
+// instance it connected to. After a worker restart the panel's reconnect
+// (see App.jsx) repopulates it within ~300ms.
+const sidePanelPorts = new Map();
 const sidePanelOpenKey = (windowId) => `calendario_sidepanel_open_${windowId}`;
 
 const markSidePanelOpen = (windowId, isOpen) => {
   if (isOpen) openSidePanelWindowIds.add(windowId);
   else openSidePanelWindowIds.delete(windowId);
-  chrome.storage.session.set({ [sidePanelOpenKey(windowId)]: isOpen }).catch(() => {});
+  chrome.storage.session
+    .set({ [sidePanelOpenKey(windowId)]: isOpen })
+    .catch(() => {});
 };
 
 chrome.storage.session.get(null).then((items) => {
@@ -1103,9 +1508,17 @@ chrome.runtime.onConnect.addListener((port) => {
 
   const windowId = Number(match[1]);
   markSidePanelOpen(windowId, true);
+  sidePanelPorts.set(windowId, port);
 
   port.onDisconnect.addListener(() => {
-    markSidePanelOpen(windowId, false);
+    // Only clear state if this port is still the current one for the window
+    // — a panel reload connects its new context's port before the old one's
+    // disconnect fires, and unconditionally marking closed here would wipe
+    // the fresh registration.
+    if (sidePanelPorts.get(windowId) === port) {
+      sidePanelPorts.delete(windowId);
+      markSidePanelOpen(windowId, false);
+    }
   });
 });
 
@@ -1115,7 +1528,11 @@ chrome.runtime.onConnect.addListener((port) => {
 // triggered this message still counts as one — see the comment above
 // openSidePanelWindowIds for why nothing here can await before that call.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type !== "CALENDARIO_OPEN_SIDE_PANEL" || !chrome.sidePanel || !sender.tab?.id) {
+  if (
+    message?.type !== "CALENDARIO_OPEN_SIDE_PANEL" ||
+    !chrome.sidePanel ||
+    !sender.tab?.id
+  ) {
     return;
   }
 
@@ -1124,19 +1541,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   sendResponse({ action: isOpen ? "closed" : "opened" });
 
   if (isOpen) {
-    // No chrome.sidePanel.close() exists — disabling the panel for this tab
-    // is documented to close it if it's currently shown. Left disabled
-    // (rather than immediately flipped back on) until the next time this
-    // tab's launcher opens it again, below — cycling it back on right away
-    // regardless of whether the close had actually taken visual effect yet
-    // was the previous, timing-guessed version of this, and it was
-    // unreliable (sometimes a no-op, sometimes forcing a reload instead of
-    // a close) precisely because there's no way to know from here when
-    // Chrome's own close finishes.
-    markSidePanelOpen(windowId, false);
-    chrome.sidePanel
-      .setOptions({ tabId, enabled: false })
-      .catch((error) => console.error("Calendario: failed to close side panel", error));
+    // No chrome.sidePanel.close() exists. Preferred close: tell the panel
+    // over its own port to call window.close() on itself, which closes a
+    // side panel reliably. The setOptions({enabled: false}) fallback (only
+    // used when no port is registered, e.g. the sliver between a worker
+    // restart and the panel's reconnect) is documented to close a shown
+    // panel but in practice sometimes doesn't take visual effect.
+    //
+    // Deliberately NOT calling markSidePanelOpen(false) here either way:
+    // doing so optimistically (before the close is confirmed) is what
+    // caused the "second click does nothing, third click reloads" bug — if
+    // the close lagged, the tracked state said "closed" while the panel was
+    // still shown, so the next click took the *open* branch and re-enabled
+    // the still-open panel with the same path, forcing a reload instead of
+    // a close. The port's onDisconnect listener above is the only place
+    // that flips this to false, since that fires exactly when the panel
+    // really has closed — until then, a repeat click just retries the close
+    // instead of drifting out of sync with reality.
+    const panelPort = sidePanelPorts.get(windowId);
+    if (panelPort) {
+      try {
+        panelPort.postMessage({ type: "CALENDARIO_CLOSE_SIDE_PANEL" });
+      } catch (error) {
+        console.error("Calendario: failed to message side panel", error);
+      }
+    } else {
+      chrome.sidePanel
+        .setOptions({ tabId, enabled: false })
+        .catch((error) =>
+          console.error("Calendario: failed to close side panel", error),
+        );
+    }
   } else {
     markSidePanelOpen(windowId, true);
     const popupPath = chrome.runtime.getManifest().action?.default_popup;
@@ -1146,7 +1581,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // the comment above openSidePanelWindowIds.
     chrome.sidePanel
       .setOptions({ tabId, enabled: true, path: `${popupPath}?view=sidepanel` })
-      .catch((error) => console.error("Calendario: failed to re-enable side panel", error));
+      .catch((error) =>
+        console.error("Calendario: failed to re-enable side panel", error),
+      );
     chrome.sidePanel.open({ tabId }).catch((error) => {
       console.error("Calendario: failed to open side panel", error);
       markSidePanelOpen(windowId, false);

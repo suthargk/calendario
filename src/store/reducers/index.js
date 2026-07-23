@@ -4,6 +4,7 @@ import calendarsReducer from "./calendars";
 import userReducer from "./user";
 import outlookUserReducer from "./outlookUser";
 import outlookCalendarsReducer from "./outlookCalendars";
+import zoomUserReducer from "./zoomUser";
 import { createLogger } from "redux-logger";
 import eventsReducer from "./events";
 
@@ -13,6 +14,7 @@ const rootReducer = combineReducers({
   user: userReducer,
   outlookUser: outlookUserReducer,
   outlookCalendars: outlookCalendarsReducer,
+  zoomUser: zoomUserReducer,
   events: eventsReducer,
 });
 

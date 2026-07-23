@@ -5,10 +5,12 @@ import { connect } from "react-redux";
 
 import GoogleIcon from "../../../assets/icons/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../../assets/icons/ZoomIcon";
 import { useTranslation } from "../../../i18n";
-import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH, SET_ZOOM_USER_AUTH } from "../../../store/actions";
 import { fetchEvents, fetchUserProfile } from "../../../store/services";
 import { fetchOutlookUserProfile } from "../../../store/services/outlook";
+import { fetchZoomUserProfile } from "../../../store/services/zoom";
 import {
   authenticateUser as authenticateGoogleUser,
   signOut,
@@ -17,6 +19,10 @@ import {
   authenticateUser as authenticateOutlookUser,
   signOut as signOutOutlook,
 } from "../../../store/services/outlookAuth";
+import {
+  authenticateUser as authenticateZoomUser,
+  signOut as signOutZoom,
+} from "../../../store/services/zoomAuth";
 import Account from "../Account";
 import Integration from "./Integration";
 
@@ -24,14 +30,17 @@ const Integrations = ({
   dispatch,
   isUserSignedIn,
   isOutlookSignedIn,
+  isZoomSignedIn,
   tabActive,
   onOpenAccountDetail,
 }) => {
   const { t } = useTranslation();
   const [outlookError, setOutlookError] = useState(null);
   const [googleError, setGoogleError] = useState(null);
+  const [zoomError, setZoomError] = useState(null);
   const [isGoogleBusy, setIsGoogleBusy] = useState(false);
   const [isOutlookBusy, setIsOutlookBusy] = useState(false);
+  const [isZoomBusy, setIsZoomBusy] = useState(false);
 
   // Deliberately local (not the app-wide setIsAppLoading) — that flag swaps
   // out the whole CalendarApp tree for a loader, which unmounts this screen
@@ -99,6 +108,34 @@ const Integrations = ({
       setIsOutlookBusy(false);
     }
   };
+
+  const handleZoomToggle = async (next) => {
+    setIsZoomBusy(true);
+    setZoomError(null);
+
+    try {
+      if (next) {
+        const accessToken = await authenticateZoomUser();
+        dispatch({
+          type: SET_ZOOM_USER_AUTH,
+          payload: { isSignedIn: true, access_token: accessToken },
+        });
+        await fetchZoomUserProfile(accessToken);
+      } else {
+        await signOutZoom();
+        dispatch({
+          type: SET_ZOOM_USER_AUTH,
+          payload: { isSignedIn: false, access_token: null },
+        });
+      }
+      fetchEvents({ setIsEventSectionLoading: () => {} });
+    } catch (error) {
+      console.error("Error toggling Zoom connection:", error);
+      setZoomError(error.message || "Failed to connect to Zoom.");
+    } finally {
+      setIsZoomBusy(false);
+    }
+  };
   return (
     <motion.div
       key={tabActive}
@@ -148,6 +185,21 @@ const Integrations = ({
             {outlookError}
           </p>
         )}
+        <Integration
+          key={`zoom-${isZoomSignedIn}`}
+          initialValue={isZoomSignedIn}
+          icon={<ZoomIcon width={24} height={24} />}
+          title="Zoom"
+          id="zoom"
+          disabled={isZoomBusy}
+          handleSwitch={handleZoomToggle}
+          description={t("zoomSyncDescription")}
+        />
+        {zoomError && (
+          <p className="text-[11px] text-red-600 dark:text-red-400 px-1">
+            {zoomError}
+          </p>
+        )}
       </div>
     </motion.div>
   );
@@ -157,6 +209,7 @@ const mapStateToProps = (state) => {
   return {
     isUserSignedIn: state.user.isSignedIn,
     isOutlookSignedIn: state.outlookUser.isSignedIn,
+    isZoomSignedIn: state.zoomUser.isSignedIn,
   };
 };
 

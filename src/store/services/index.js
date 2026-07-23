@@ -11,12 +11,13 @@ import {
   SET_OUTLOOK_LAST_SYNCED,
   SET_USER_AUTH,
   SET_USER_PROFILE,
+  SET_ZOOM_LAST_SYNCED,
 } from '../actions';
 import store from '../reducers';
 import { getRequestHeaders } from './axios';
 import { notifyBackgroundOfEvents } from './badge';
 import { clearStoredAuth, getUserInfo, refreshAccessToken } from './googleAuth';
-import { extractTeamsMeetingLink } from './meetingLinks';
+import { extractTeamsMeetingLink, extractZoomMeetingLink } from './meetingLinks';
 import { mergeCalendarProgress } from './progress';
 import {
   deleteFollowingOutlookEvents,
@@ -27,6 +28,7 @@ import {
   searchOutlookEvents,
 } from './outlook';
 import { ENABLED_CALENDAR_IDS_KEY, getStorageValue, setStorageValue } from './storage';
+import { fetchZoomEventsForRange, searchZoomEvents } from './zoom';
 
 dayjs.extend(utc);
 
@@ -52,7 +54,9 @@ const normalizeGoogleEvent = (item, calendarId, calendarColor) => ({
   calendarId,
   provider: "google",
   hangoutLink:
-    item.hangoutLink || extractTeamsMeetingLink([item.location, item.description]),
+    item.hangoutLink ||
+    extractTeamsMeetingLink([item.location, item.description]) ||
+    extractZoomMeetingLink([item.location, item.description]),
   // The calendar's own assigned color (not `item.colorId`, a rarely-used
   // per-event override Google's API otherwise exposes) — resolved from the
   // calendar list at fetch time since that's the "color" a user actually
@@ -380,6 +384,7 @@ export const searchEventOccurrenceItems = async ({ query, timeMin, timeMax }) =>
 export const searchEventItems = async ({ query, onCalendarProgress, calendarIds, signal }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+  const isZoomSignedIn = store.getState().zoomUser.isSignedIn;
 
   // calendarIds, when passed (e.g. a "retry failed calendars" rerun), scopes
   // each provider to just its listed ids instead of every enabled calendar —
@@ -388,6 +393,7 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds,
   // that already succeeded.
   const shouldSearchGoogle = isGoogleSignedIn && (!calendarIds || calendarIds.google?.length > 0);
   const shouldSearchOutlook = isOutlookSignedIn && (!calendarIds || calendarIds.outlook?.length > 0);
+  const shouldSearchZoom = isZoomSignedIn && (!calendarIds || calendarIds.zoom?.length > 0);
 
   // Expansion window for recurring occurrences only — full-calendar coverage
   // comes from the unbounded requests.
@@ -398,7 +404,7 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds,
     .utc()
     .format();
 
-  const [googleResult, outlookResult] = await Promise.allSettled([
+  const [googleResult, outlookResult, zoomResult] = await Promise.allSettled([
     shouldSearchGoogle
       ? searchGoogleEvents({
           query,
@@ -419,6 +425,15 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds,
           signal,
         })
       : Promise.resolve([]),
+    shouldSearchZoom
+      ? searchZoomEvents({
+          query,
+          timeMin: occurrenceTimeMin,
+          timeMax: occurrenceTimeMax,
+          onCalendarProgress,
+          signal,
+        })
+      : Promise.resolve([]),
   ]);
 
   if (googleResult.status === "rejected" && !axios.isCancel(googleResult.reason)) {
@@ -427,14 +442,22 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds,
   if (outlookResult.status === "rejected" && !axios.isCancel(outlookResult.reason)) {
     console.log("Unable to fetch Outlook events for search:", outlookResult.reason);
   }
+  if (zoomResult.status === "rejected" && !axios.isCancel(zoomResult.reason)) {
+    console.log("Unable to fetch Zoom meetings for search:", zoomResult.reason);
+  }
 
-  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+  if (
+    googleResult.status === "rejected" &&
+    outlookResult.status === "rejected" &&
+    zoomResult.status === "rejected"
+  ) {
     throw googleResult.reason;
   }
 
   return dedupeSearchResults([
     ...(googleResult.status === "fulfilled" ? googleResult.value : []),
     ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+    ...(zoomResult.status === "fulfilled" ? zoomResult.value : []),
   ]);
 };
 
@@ -446,11 +469,13 @@ export const searchEventItems = async ({ query, onCalendarProgress, calendarIds,
 export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress, calendarIds, signal }) => {
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
+  const isZoomSignedIn = store.getState().zoomUser.isSignedIn;
 
   const shouldSearchGoogle = isGoogleSignedIn && (!calendarIds || calendarIds.google?.length > 0);
   const shouldSearchOutlook = isOutlookSignedIn && (!calendarIds || calendarIds.outlook?.length > 0);
+  const shouldSearchZoom = isZoomSignedIn && (!calendarIds || calendarIds.zoom?.length > 0);
 
-  const [googleResult, outlookResult] = await Promise.allSettled([
+  const [googleResult, outlookResult, zoomResult] = await Promise.allSettled([
     shouldSearchGoogle
       ? fetchGoogleEventItems({
           timeMin,
@@ -470,6 +495,9 @@ export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress,
           signal,
         })
       : Promise.resolve([]),
+    shouldSearchZoom
+      ? fetchZoomEventsForRange({ timeMin, timeMax, onCalendarProgress, signal })
+      : Promise.resolve([]),
   ]);
 
   if (googleResult.status === "rejected" && !axios.isCancel(googleResult.reason)) {
@@ -478,13 +506,21 @@ export const fetchEventsInRange = async ({ timeMin, timeMax, onCalendarProgress,
   if (outlookResult.status === "rejected" && !axios.isCancel(outlookResult.reason)) {
     console.log("Unable to fetch Outlook events for range search:", outlookResult.reason);
   }
-  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+  if (zoomResult.status === "rejected" && !axios.isCancel(zoomResult.reason)) {
+    console.log("Unable to fetch Zoom meetings for range search:", zoomResult.reason);
+  }
+  if (
+    googleResult.status === "rejected" &&
+    outlookResult.status === "rejected" &&
+    zoomResult.status === "rejected"
+  ) {
     throw googleResult.reason;
   }
 
   return [
     ...(googleResult.status === "fulfilled" ? googleResult.value : []),
     ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+    ...(zoomResult.status === "fulfilled" ? zoomResult.value : []),
   ];
 };
 
@@ -492,27 +528,33 @@ export const fetchEvents = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
-  // Scope the fetch to a single provider ("google" | "outlook"). Used by
-  // the per-account "Sync Now" button, which shouldn't also re-fetch (or
-  // touch the last-synced timestamp of) the other connected provider.
-  // Leave undefined for the normal "refresh whatever is signed in" case.
+  // Scope the fetch to a single provider ("google" | "outlook" | "zoom").
+  // Used by the per-account "Sync Now" button, which shouldn't also
+  // re-fetch (or touch the last-synced timestamp of) the other connected
+  // providers. Leave undefined for the normal "refresh whatever is signed
+  // in" case.
   provider,
 }) => {
   setIsEventSectionLoading(true);
 
   const isGoogleSignedIn = store.getState().user.isSignedIn;
   const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
-  const shouldFetchGoogle = isGoogleSignedIn && provider !== "outlook";
-  const shouldFetchOutlook = isOutlookSignedIn && provider !== "google";
+  const isZoomSignedIn = store.getState().zoomUser.isSignedIn;
+  const shouldFetchGoogle = isGoogleSignedIn && (!provider || provider === "google");
+  const shouldFetchOutlook = isOutlookSignedIn && (!provider || provider === "outlook");
+  const shouldFetchZoom = isZoomSignedIn && (!provider || provider === "zoom");
 
-  // Fetch both providers independently — one failing shouldn't blank out
-  // events from the other.
-  const [googleResult, outlookResult] = await Promise.allSettled([
+  // Fetch every provider independently — one failing shouldn't blank out
+  // events from the others.
+  const [googleResult, outlookResult, zoomResult] = await Promise.allSettled([
     shouldFetchGoogle
       ? fetchGoogleEventItems({ timeMin, timeMax })
       : Promise.resolve([]),
     shouldFetchOutlook
       ? fetchOutlookEventsForRange({ timeMin, timeMax })
+      : Promise.resolve([]),
+    shouldFetchZoom
+      ? fetchZoomEventsForRange({ timeMin, timeMax })
       : Promise.resolve([]),
   ]);
 
@@ -522,9 +564,12 @@ export const fetchEvents = async ({
   if (outlookResult.status === "rejected") {
     console.log("Unable to fetch Outlook events:", outlookResult.reason);
   }
+  if (zoomResult.status === "rejected") {
+    console.log("Unable to fetch Zoom meetings:", zoomResult.reason);
+  }
 
   // ADD_EVENTS replaces the whole list rather than merging, so a
-  // provider-scoped sync has to carry forward the other provider's
+  // provider-scoped sync has to carry forward the other providers'
   // currently-stored events itself or they'd be wiped out.
   const preservedItems = provider
     ? [
@@ -537,6 +582,7 @@ export const fetchEvents = async ({
     ...preservedItems,
     ...(googleResult.status === "fulfilled" ? googleResult.value : []),
     ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
+    ...(zoomResult.status === "fulfilled" ? zoomResult.value : []),
   ];
 
   try {
@@ -547,13 +593,16 @@ export const fetchEvents = async ({
 
     // Each provider's "last synced" only reflects that provider's own fetch
     // actually running and succeeding — a scoped sync must not touch the
-    // other provider's timestamp either.
+    // other providers' timestamps either.
     const syncedAt = Date.now();
     if (shouldFetchGoogle && googleResult.status === "fulfilled") {
       store.dispatch({ type: SET_LAST_SYNCED, payload: syncedAt });
     }
     if (shouldFetchOutlook && outlookResult.status === "fulfilled") {
       store.dispatch({ type: SET_OUTLOOK_LAST_SYNCED, payload: syncedAt });
+    }
+    if (shouldFetchZoom && zoomResult.status === "fulfilled") {
+      store.dispatch({ type: SET_ZOOM_LAST_SYNCED, payload: syncedAt });
     }
 
     notifyBackgroundOfEvents(mergedItems);
@@ -564,7 +613,11 @@ export const fetchEvents = async ({
     setIsEventSectionLoading(false);
   }
 
-  if (googleResult.status === "rejected" && outlookResult.status === "rejected") {
+  if (
+    googleResult.status === "rejected" &&
+    outlookResult.status === "rejected" &&
+    zoomResult.status === "rejected"
+  ) {
     throw googleResult.reason;
   }
 };
@@ -694,6 +747,15 @@ export const deleteEvent = ({
     return deleteOutlookEvent({ setIsLoading, eventId });
   }
 
+  // Zoom is read-only here (no meeting:write scope requested — see
+  // ZOOM_SCOPES in background.js), and a Zoom-sourced event's fake
+  // calendarId/eventId ("zoom"/"zoom-<id>") isn't a real Google Calendar
+  // resource, so it must never fall through to the Google branch below.
+  if (provider === "zoom") {
+    console.log("Deleting a Zoom meeting isn't supported yet.");
+    return Promise.resolve();
+  }
+
   setIsLoading(true);
   return axios
     .delete(
@@ -765,6 +827,18 @@ export const respondToEvent = async ({
 }) => {
   if (provider === "outlook") {
     return respondToOutlookEvent({ eventId, attendees, responseStatus });
+  }
+
+  // Zoom's "attendees" are really settings.meeting_invitees, an access list
+  // with no real accept/decline concept — there's no endpoint to call, and
+  // eventId/calendarId here would be Zoom's synthetic ids anyway ("zoom"/
+  // "zoom-<id>"), not real Google Calendar resources. The UI never actually
+  // offers this (see the isAttendee guard in CalendarEventCard/index.jsx),
+  // but this stays as a safety net rather than silently misrouting to the
+  // Google branch below.
+  if (provider === "zoom") {
+    console.log("Responding to a Zoom meeting invite isn't supported.");
+    return { data: { id: eventId, attendees } };
   }
 
   const request = () =>

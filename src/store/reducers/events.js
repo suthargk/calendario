@@ -9,7 +9,7 @@ const INITIAL_EVENTS = {
 const applyAddHolidays = (state, action) => {
   const data = action.payload;
 
-  const holidayEventsWithColor = getColorOnEventCard(data);
+  const holidayEventsWithColor = getColorOnEventCard(data, state.publicHolidays);
   return { ...state, publicHolidays: holidayEventsWithColor };
 };
 
@@ -77,10 +77,18 @@ const eventsReducer = (state = INITIAL_EVENTS, action) => {
   switch (action.type) {
     case ADD_EVENTS: {
       const events = action.payload;
-      const eventsWithColor = getColorOnEventCard(events);
+      const existingItems = [...state.confirmedEventList, ...state.cancelledEventList];
+      const eventsWithColor = getColorOnEventCard(events, existingItems);
 
+      // Matches the single-event update logic just above (mergeSingleEvent):
+      // "cancelled" is the one status that actually means something special;
+      // everything else (Google's "confirmed"/"tentative", Zoom's blank
+      // status, ...) belongs in the normal list. Requiring the exact string
+      // "confirmed" here excluded anything that wasn't literally that —
+      // Google's own "tentative" events, and every Zoom event once its
+      // status stopped being hardcoded to "confirmed".
       const confirmedEventList = eventsWithColor.filter(
-        (event) => event.status === "confirmed"
+        (event) => event.status !== "cancelled"
       );
 
       const cancelledEventList = eventsWithColor.filter(

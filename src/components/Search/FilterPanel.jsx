@@ -166,6 +166,7 @@ const SIZE_ICONS = {
 const PLATFORM_ICONS = {
   "google-meet": { Icon: VideoCameraOutlineIcon, colorClass: "text-emerald-500 dark:text-emerald-400" },
   teams: { Icon: VideoCameraOutlineIcon, colorClass: "text-indigo-500 dark:text-indigo-400" },
+  zoom: { Icon: VideoCameraOutlineIcon, colorClass: "text-blue-500 dark:text-blue-400" },
 };
 
 const LOCATION_ICONS = {

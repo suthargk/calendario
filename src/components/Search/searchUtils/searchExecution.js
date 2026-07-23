@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 
+import store from "../../../store/reducers";
 import { getColorOnEventCard } from "../../../store/reducers/utils";
 import {
   fetchEventsInRange,
@@ -9,6 +10,16 @@ import {
 import { eventMatchesQuery, getEventEnd, getEventStart } from "./eventHelpers";
 import { findConflictingEventKeys, getSmartFilter } from "./filterFields";
 import { buildChipPredicate, parseSearchQuery, wantsCancelledEvents } from "./queryParser";
+
+// Colors already assigned to events currently loaded in the main calendar
+// view — passed into getColorOnEventCard so a search result for an event
+// already on screen keeps the same color instead of getColorOnEventCard
+// re-rolling a fresh random one, which would make it flicker to a different
+// color than its own card in the main list.
+const getExistingColoredItems = () => {
+  const { confirmedEventList, cancelledEventList } = store.getState().events;
+  return [...confirmedEventList, ...cancelledEventList];
+};
 
 // The calendars a search is about to run against — computed up front (before
 // any request resolves) so the progress UI can render every row immediately
@@ -94,7 +105,7 @@ export const searchProviderEvents = async (
       calendarIds,
       signal,
     });
-    return getColorOnEventCard({ items }).filter(
+    return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
       (event) => includeCancelled || event.status !== "cancelled"
     );
   }
@@ -108,7 +119,7 @@ export const searchProviderEvents = async (
     calendarIds,
     signal,
   });
-  return getColorOnEventCard({ items }).filter(
+  return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
     (event) => includeCancelled || event.status !== "cancelled"
   );
 };
@@ -118,7 +129,7 @@ export const searchProviderEvents = async (
 export const fetchMoreEventOccurrences = async (query, { timeMin, timeMax }) => {
   const includeCancelled = wantsCancelledEvents(parseSearchQuery(query).chips);
   const items = await searchEventOccurrenceItems({ query, timeMin, timeMax });
-  return getColorOnEventCard({ items }).filter(
+  return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
     (event) => includeCancelled || event.status !== "cancelled"
   );
 };

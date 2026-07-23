@@ -3,12 +3,15 @@ import React, { useState } from "react";
 import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../assets/icons/ZoomIcon";
 import { useTranslation } from "../../i18n";
-import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH, SET_ZOOM_USER_AUTH } from "../../store/actions";
 import { fetchEvents, fetchHolidays, fetchUserProfile } from "../../store/services";
 import { fetchOutlookUserProfile } from "../../store/services/outlook";
+import { fetchZoomUserProfile } from "../../store/services/zoom";
 import { authenticateUser } from "../../store/services/googleAuth";
 import { authenticateUser as authenticateOutlookUser } from "../../store/services/outlookAuth";
+import { authenticateUser as authenticateZoomUser } from "../../store/services/zoomAuth";
 
 const Login = ({
   dispatch,
@@ -18,6 +21,7 @@ const Login = ({
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [isOutlookLoading, setIsOutlookLoading] = useState(false);
+  const [isZoomLoading, setIsZoomLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const handleSignIn = async () => {
@@ -74,6 +78,31 @@ const Login = ({
     }
   };
 
+  const handleZoomSignIn = async () => {
+    setIsZoomLoading(true);
+    setError(null);
+
+    try {
+      const accessToken = await authenticateZoomUser();
+
+      dispatch({
+        type: SET_ZOOM_USER_AUTH,
+        payload: {
+          isSignedIn: true,
+          access_token: accessToken,
+        },
+      });
+
+      await fetchZoomUserProfile(accessToken);
+      fetchEvents({ setIsEventSectionLoading });
+    } catch (err) {
+      console.error('Zoom authentication error:', err);
+      setError(err.message || 'Failed to sign in. Please try again.');
+    } finally {
+      setIsZoomLoading(false);
+    }
+  };
+
   return (
     <div className="flex justify-center items-center flex-col h-full w-full ">
       <div className="flex items-center gap-2 text-gray-600 -ml-8 dark:text-slate-50">
@@ -111,6 +140,16 @@ const Login = ({
           <OutlookIcon width={20} height={20} />
           <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
             {isOutlookLoading ? t("signingIn") : t("signInWithOutlook")}
+          </p>
+        </button>
+        <button
+          onClick={handleZoomSignIn}
+          disabled={isZoomLoading}
+          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <ZoomIcon width={20} height={20} />
+          <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
+            {isZoomLoading ? t("signingIn") : t("signInWithZoom")}
           </p>
         </button>
       </div>

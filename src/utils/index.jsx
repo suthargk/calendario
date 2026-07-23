@@ -298,8 +298,13 @@ export const getMeetingStatus = (status) => {
   }
 };
 
-export const truncateText = (text = "", maxLength = 30) =>
-  text.length > maxLength ? text.slice(0, maxLength) + "..." : text;
+// The `= ""` default only covers a missing/undefined argument — an
+// explicit `null` (e.g. an organizer with no display name and no email)
+// skips it and reaches `.length` directly, so that's guarded separately.
+export const truncateText = (text = "", maxLength = 30) => {
+  const value = text ?? "";
+  return value.length > maxLength ? value.slice(0, maxLength) + "..." : value;
+};
 
 export const getISOReplaceMilliSeconds = (date) => {
   return date.toISOString().replace(".000", "").replace(/[-:]/g, "");

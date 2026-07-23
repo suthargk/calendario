@@ -10,12 +10,14 @@ import ShieldIcon from "../../../assets/icons/ShieldIcon";
 import CloseSolidIcon from "../../../assets/icons/CloseSolidIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../../assets/icons/ZoomIcon";
 import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
-import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "../../../store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH, SET_ZOOM_USER_AUTH } from "../../../store/actions";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
 import { signOut } from "../../../store/services/googleAuth";
 import { signOut as signOutOutlook } from "../../../store/services/outlookAuth";
+import { signOut as signOutZoom } from "../../../store/services/zoomAuth";
 import BackButton from "../../common/BackButton";
 import { formatRelativeTime, getInitials } from "../accountUtils";
 import ConnectedCalendars from "./ConnectedCalendars";
@@ -34,6 +36,16 @@ const PROVIDER_CONFIG = {
     disconnectLabelKey: "disconnectOutlookAccount",
     authAction: SET_OUTLOOK_USER_AUTH,
     signOut: signOutOutlook,
+  },
+  zoom: {
+    Icon: ZoomIcon,
+    connectedLabelKey: "connectedWithZoom",
+    disconnectLabelKey: "disconnectZoomAccount",
+    authAction: SET_ZOOM_USER_AUTH,
+    signOut: signOutZoom,
+    // Zoom has no calendar list to pick from — this account only ever
+    // shows the signed-in user's own upcoming meetings.
+    hasConnectedCalendars: false,
   },
 };
 
@@ -179,19 +191,21 @@ const AccountDetail = ({
           </div>
         </div>
 
-        <div className="border border-gray-200 rounded-md p-2.5 space-y-2.5 dark:border-slate-700">
-          <div className="flex items-center space-x-2.5">
-            <SectionIcon className="bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10 dark:text-indigo-400">
-              <CalendarIcon className="w-4 h-4" />
-            </SectionIcon>
-            <p className="text-xs font-medium dark:text-slate-50">
-              {t("connectedCalendars")}
-            </p>
+        {config.hasConnectedCalendars !== false && (
+          <div className="border border-gray-200 rounded-md p-2.5 space-y-2.5 dark:border-slate-700">
+            <div className="flex items-center space-x-2.5">
+              <SectionIcon className="bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10 dark:text-indigo-400">
+                <CalendarIcon className="w-4 h-4" />
+              </SectionIcon>
+              <p className="text-xs font-medium dark:text-slate-50">
+                {t("connectedCalendars")}
+              </p>
+            </div>
+            <div className="pl-[42px]">
+              <ConnectedCalendars provider={provider} />
+            </div>
           </div>
-          <div className="pl-[42px]">
-            <ConnectedCalendars provider={provider} />
-          </div>
-        </div>
+        )}
 
         <button
           type="button"
@@ -224,8 +238,14 @@ const AccountDetail = ({
   );
 };
 
+const PROVIDER_STATE_SLICES = {
+  google: "user",
+  outlook: "outlookUser",
+  zoom: "zoomUser",
+};
+
 const mapStateToProps = (state, ownProps) => {
-  const slice = ownProps.provider === "outlook" ? state.outlookUser : state.user;
+  const slice = state[PROVIDER_STATE_SLICES[ownProps.provider] || "user"];
   return {
     profile: slice.profile,
     lastSyncedAt: slice.lastSyncedAt,

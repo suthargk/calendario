@@ -46,6 +46,7 @@ if (!isRealExtensionContext) {
     getManifest: () => ({
       oauth2: { client_id: "" },
       outlook: { client_id: "" },
+      zoom: { client_id: "" },
     }),
     getRedirectURL: () => `${window.location.origin}/`,
     sendMessage: (_message, callback) => {

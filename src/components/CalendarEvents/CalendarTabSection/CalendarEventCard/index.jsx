@@ -5,8 +5,9 @@ import { connect } from "react-redux";
 
 import { AccentColorContext } from "../../../../App";
 import DownChevronIcon from "../../../../assets/icons/DownChevronIcon";
-import GmailIcon from "../../../../assets/icons/GmailIcon";
+import GoogleMeetIcon from "../../../../assets/icons/GoogleMeetIcon";
 import OutlookIcon from "../../../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../../../assets/icons/ZoomIcon";
 import VideoCameraIcon from "../../../../assets/icons/VideoCameraIcon";
 import useCalendarInfo, {
   getCalendarDisplayName,
@@ -130,7 +131,13 @@ const CalendarEventCard = ({
 
   const eventDescription = truncateText(description);
 
-  const isAttendee = attendees.some((attendee) => attendee.self);
+  // Zoom's `attendees` are really `settings.meeting_invitees` — an access
+  // list, not a real RSVP — so the signed-in host showing up in it (they
+  // usually do) must never trigger the "respond to invitation" prompt: there's
+  // nothing to actually respond to (see the provider === "zoom" guard on
+  // respondToEvent in services/index.js).
+  const isAttendee =
+    event.provider !== "zoom" && attendees.some((attendee) => attendee.self);
   const serverResponseStatus = attendees.find(
     (attendee) => attendee.self,
   )?.responseStatus;
@@ -236,17 +243,24 @@ const CalendarEventCard = ({
           <div className="flex items-center gap-1.5">
             {provider === "outlook" ? (
               <OutlookIcon
-                width={12}
-                height={12}
+                width={14}
+                height={14}
                 className="shrink-0"
                 title="Outlook"
               />
-            ) : (
-              <GmailIcon
-                width={12}
-                height={9}
+            ) : provider === "zoom" ? (
+              <ZoomIcon
+                width={14}
+                height={14}
                 className="shrink-0"
-                title="Gmail"
+                title="Zoom"
+              />
+            ) : (
+              <GoogleMeetIcon
+                width={14}
+                height={14}
+                className="shrink-0"
+                title="Google Meet"
               />
             )}
             <h2

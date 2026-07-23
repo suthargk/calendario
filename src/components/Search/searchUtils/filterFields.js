@@ -25,7 +25,9 @@ export const DATE_RANGE_KEYWORDS = {
 
 const isGoogleMeetLink = (url) => typeof url === "string" && /meet\.google\.com/i.test(url);
 const isTeamsLink = (url) => typeof url === "string" && /teams\.(?:microsoft|live)\.com/i.test(url);
-const hasMeetingLink = (event) => isGoogleMeetLink(event.hangoutLink) || isTeamsLink(event.hangoutLink);
+const isZoomLink = (url) => typeof url === "string" && /(?:^|\.)zoom\.us\//i.test(url);
+const hasMeetingLink = (event) =>
+  isGoogleMeetLink(event.hangoutLink) || isTeamsLink(event.hangoutLink) || isZoomLink(event.hangoutLink);
 const isMeeting = (event) => Array.isArray(event.attendees) && event.attendees.length > 0;
 // Google events carry an `attachments` array; Outlook only ever exposes a
 // `hasAttachments` flag (the attachments themselves are a separate request).
@@ -40,6 +42,8 @@ const PROPERTY_KEYWORDS = {
   "teams meet": (event) => isTeamsLink(event.hangoutLink),
   "teams meeting": (event) => isTeamsLink(event.hangoutLink),
   "microsoft teams": (event) => isTeamsLink(event.hangoutLink),
+  zoom: (event) => isZoomLink(event.hangoutLink),
+  "zoom meeting": (event) => isZoomLink(event.hangoutLink),
   attachment: hasAttachments,
   attachments: hasAttachments,
   "with links": hasMeetingLink,
@@ -251,11 +255,13 @@ const textFieldsForLinkDetection = (event) => [
 export const PLATFORM_TESTS = {
   "google-meet": (event) => textFieldsForLinkDetection(event).some(isGoogleMeetLink),
   teams: (event) => textFieldsForLinkDetection(event).some(isTeamsLink),
+  zoom: (event) => textFieldsForLinkDetection(event).some(isZoomLink),
 };
 
 export const VIDEO_PLATFORM_FILTER_OPTIONS = [
   { id: "google-meet", labelKey: "platformGoogleMeet" },
   { id: "teams", labelKey: "platformTeams" },
+  { id: "zoom", labelKey: "platformZoom" },
 ];
 
 // `location:` operator values. A location that's itself a bare URL (rather
@@ -271,6 +277,7 @@ const hasVirtualPlatform = (event) =>
   hasMeetingLink(event) ||
   PLATFORM_TESTS["google-meet"](event) ||
   PLATFORM_TESTS.teams(event) ||
+  PLATFORM_TESTS.zoom(event) ||
   isVirtualLocationText(event.location);
 
 export const LOCATION_TESTS = {

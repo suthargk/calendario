@@ -8,6 +8,7 @@ import NextChevron from "../../../assets/icons/NextChevron";
 import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../../assets/icons/ZoomIcon";
 import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
@@ -16,11 +17,13 @@ import { formatRelativeTime, getInitials } from "../accountUtils";
 const PROVIDER_ICONS = {
   google: GoogleIcon,
   outlook: OutlookIcon,
+  zoom: ZoomIcon,
 };
 
 const PROVIDER_LABEL_KEYS = {
   google: "connectedWithGoogle",
   outlook: "connectedWithOutlook",
+  zoom: "connectedWithZoom",
 };
 
 const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
@@ -129,6 +132,8 @@ const Account = ({
   googleLastSyncedAt,
   outlookProfile,
   outlookLastSyncedAt,
+  zoomProfile,
+  zoomLastSyncedAt,
 }) => {
   const { t } = useTranslation();
 
@@ -142,6 +147,11 @@ const Account = ({
       provider: "outlook",
       profile: outlookProfile,
       lastSyncedAt: outlookLastSyncedAt,
+    },
+    zoomProfile && {
+      provider: "zoom",
+      profile: zoomProfile,
+      lastSyncedAt: zoomLastSyncedAt,
     },
   ].filter(Boolean);
 
@@ -172,6 +182,8 @@ const mapStateToProps = (state) => {
     googleLastSyncedAt: state.user.lastSyncedAt,
     outlookProfile: state.outlookUser.profile,
     outlookLastSyncedAt: state.outlookUser.lastSyncedAt,
+    zoomProfile: state.zoomUser.profile,
+    zoomLastSyncedAt: state.zoomUser.lastSyncedAt,
   };
 };
 

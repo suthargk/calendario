@@ -4,9 +4,10 @@ import { motion } from "framer-motion";
 
 import { AccentColorContext } from "../../App";
 import DownChevronIcon from "../../assets/icons/DownChevronIcon";
-import GmailIcon from "../../assets/icons/GmailIcon";
+import GoogleMeetIcon from "../../assets/icons/GoogleMeetIcon";
 import NextChevron from "../../assets/icons/NextChevron";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../assets/icons/ZoomIcon";
 import useTimeFormat from "../../hooks/useTimeFormat";
 import { bgColor, borderColor, outlineColor, subtleBgColor } from "../../color";
 import { useTranslation } from "../../i18n";
@@ -52,16 +53,18 @@ const SearchEventRow = ({
 
   const { fullDate, time } = useMemo(
     () => formatEventDateTime(startDateTime, timeFormat),
-    [startDateTime, timeFormat]
+    [startDateTime, timeFormat],
   );
 
   const timeLabel = isAllDay ? t("allDay") : time;
   const colorDotClass = bgColor[event.color]?.dark || "bg-blue-500";
   const providerIcon =
     event.provider === "outlook" ? (
-      <OutlookIcon width={12} height={12} className="shrink-0" />
+      <OutlookIcon width={14} height={14} className="shrink-0" />
+    ) : event.provider === "zoom" ? (
+      <ZoomIcon width={14} height={14} className="shrink-0" />
     ) : (
-      <GmailIcon width={12} height={9} className="shrink-0" />
+      <GoogleMeetIcon width={14} height={14} className="shrink-0" />
     );
 
   return (
@@ -94,7 +97,12 @@ const SearchEventRow = ({
       {isActive && (
         <motion.span
           layoutId="search-active-row-bg"
-          transition={{ type: "spring", stiffness: 500, damping: 40, mass: 0.6 }}
+          transition={{
+            type: "spring",
+            stiffness: 500,
+            damping: 40,
+            mass: 0.6,
+          }}
           className={`absolute inset-0 rounded-lg border ${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`}
         />
       )}

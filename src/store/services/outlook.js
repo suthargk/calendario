@@ -8,7 +8,7 @@ import {
 } from "../actions";
 import store from "../reducers";
 import { getOutlookRequestHeaders } from "./axios";
-import { extractGoogleMeetLink } from "./meetingLinks";
+import { extractGoogleMeetLink, extractZoomMeetingLink } from "./meetingLinks";
 import {
   clearStoredAuth,
   getUserInfo,
@@ -115,6 +115,11 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor) => {
     hangoutLink:
       event.onlineMeeting?.joinUrl ||
       extractGoogleMeetLink([
+        event.location?.displayName,
+        event.body?.content,
+        event.bodyPreview,
+      ]) ||
+      extractZoomMeetingLink([
         event.location?.displayName,
         event.body?.content,
         event.bodyPreview,

@@ -12,15 +12,22 @@ import CalendarIcon from "../../assets/icons/CalendarIcon";
 import CalendarSecondaryIcon from "../../assets/icons/CalendarSecondaryIcon";
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 import FilterIcon from "../../assets/icons/FilterIcon";
-import GmailIcon from "../../assets/icons/GmailIcon";
+import GoogleMeetIcon from "../../assets/icons/GoogleMeetIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
+import ZoomIcon from "../../assets/icons/ZoomIcon";
 import PaperclipIcon from "../../assets/icons/PaperclipIcon";
 import SearchIcon from "../../assets/icons/SearchIcon";
 import SparkleIcon from "../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
 import SunIcon from "../../assets/icons/SunIcon";
 import TimeClockOutlinedIcon from "../../assets/icons/TimeClockOutlinedIcon";
-import { bgColor, borderColor, outlineColor, subtleBgColor, textColor } from "../../color";
+import {
+  bgColor,
+  borderColor,
+  outlineColor,
+  subtleBgColor,
+  textColor,
+} from "../../color";
 import { useTranslation } from "../../i18n";
 import { SET_CALENDAR_DATE } from "../../store/actions";
 import BackButton from "../common/BackButton";
@@ -69,7 +76,12 @@ const SKELETON_ROW_COUNT = 5;
 // its own fixed icon color for quick visual scanning instead of borrowing the
 // user's accent color.
 const QUICK_FILTERS = [
-  { labelKey: "today", query: "today", Icon: CalendarCheckIcon, isPrimary: true },
+  {
+    labelKey: "today",
+    query: "today",
+    Icon: CalendarCheckIcon,
+    isPrimary: true,
+  },
   {
     labelKey: "tomorrow",
     query: "tomorrow",
@@ -134,7 +146,8 @@ const QUICK_FILTER_ACCENT_INTERACTIVE = {
 // already-known occurrences is, instead of rendering as a plain one-off row
 // dated to its (possibly years-old) first occurrence.
 const seriesKeyOf = (event) => {
-  const seriesId = event.recurringEventId || (event.recurrence ? event.id : null);
+  const seriesId =
+    event.recurringEventId || (event.recurrence ? event.id : null);
   return seriesId ? `${seriesId}-${event.calendarId || "primary"}` : null;
 };
 
@@ -271,7 +284,7 @@ const SearchPage = ({
   // it — recomputed alongside queryChips for the same reason.
   const highlightSegments = useMemo(
     () => (queryChips.length ? tokenizeQueryForHighlight(query) : null),
-    [query, queryChips.length]
+    [query, queryChips.length],
   );
 
   // Badge count for the Filters toggle button: every operator chip
@@ -300,7 +313,7 @@ const SearchPage = ({
         "description",
         "filetype",
         "color",
-      ].includes(chip.field)
+      ].includes(chip.field),
     ).length + (selectedCalendarKeys !== null ? 1 : 0);
   // Mirrors the input's own internal horizontal scroll position onto the
   // highlight overlay — a native text input scrolls its overflowing text
@@ -337,7 +350,7 @@ const SearchPage = ({
       isOutlookSignedIn,
       outlookCalendarList,
       outlookCalendarEnabledIds,
-    ]
+    ],
   );
 
   // Unchecking a calendar for the first time narrows selectedCalendarKeys
@@ -385,7 +398,7 @@ const SearchPage = ({
         isOutlookSignedIn,
         outlookCalendarList,
         outlookEnabledIds: outlookCalendarEnabledIds,
-      })
+      }),
     );
 
     const timer = setTimeout(() => {
@@ -443,9 +456,13 @@ const SearchPage = ({
       setSearchSources((prev) =>
         prev.map((source) =>
           source.key === key
-            ? { ...source, status: error ? "error" : "done", count: matchedItems.length }
-            : source
-        )
+            ? {
+                ...source,
+                status: error ? "error" : "done",
+                count: matchedItems.length,
+              }
+            : source,
+        ),
       );
       if (items.length) {
         // The chip/smart-filter branch pushes the raw (cancelled-inclusive)
@@ -502,7 +519,9 @@ const SearchPage = ({
   // calendars that already succeeded are left untouched.
   const handleRetryFailedSources = () => {
     if (!trimmedQuery) return;
-    const failedSources = searchSources.filter((source) => source.status === "error");
+    const failedSources = searchSources.filter(
+      (source) => source.status === "error",
+    );
     if (!failedSources.length) return;
 
     const calendarIds = {
@@ -516,8 +535,8 @@ const SearchPage = ({
 
     setSearchSources((prev) =>
       prev.map((source) =>
-        source.status === "error" ? { ...source, status: "pending" } : source
-      )
+        source.status === "error" ? { ...source, status: "pending" } : source,
+      ),
     );
     runRemoteSearch(trimmedQuery, calendarIds);
   };
@@ -530,7 +549,11 @@ const SearchPage = ({
 
     const queryAtCall = trimmedQuery;
     const fromMonths = SEARCH_OCCURRENCE_WINDOW_MONTHS * loadedWindowCount;
-    const timeMin = dayjs().add(fromMonths, "month").startOf("day").utc().format();
+    const timeMin = dayjs()
+      .add(fromMonths, "month")
+      .startOf("day")
+      .utc()
+      .format();
     const timeMax = dayjs()
       .add(fromMonths + SEARCH_OCCURRENCE_WINDOW_MONTHS, "month")
       .endOf("day")
@@ -578,14 +601,22 @@ const SearchPage = ({
         : remoteResults;
 
     const merged = sortSearchResults(
-      dedupeSearchResults(mergeEventLists(localMatches, remoteMatches))
+      dedupeSearchResults(mergeEventLists(localMatches, remoteMatches)),
     );
 
     if (selectedCalendarKeys === null) return merged;
     return merged.filter((event) =>
-      selectedCalendarKeys.has(searchSourceKey(event.provider, event.calendarId))
+      selectedCalendarKeys.has(
+        searchSourceKey(event.provider, event.calendarId),
+      ),
     );
-  }, [confirmedEventList, remoteResults, trimmedQuery, queryChips, selectedCalendarKeys]);
+  }, [
+    confirmedEventList,
+    remoteResults,
+    trimmedQuery,
+    queryChips,
+    selectedCalendarKeys,
+  ]);
 
   // Top level of the results: recurring series collapse into one clickable
   // entry (drilling into its per-month occurrence list), one-off events stay
@@ -609,7 +640,13 @@ const SearchPage = ({
 
       let entry = entriesBySeries.get(seriesKey);
       if (!entry) {
-        entry = { kind: "series", seriesKey, event, count: 0, hasUpcoming: false };
+        entry = {
+          kind: "series",
+          seriesKey,
+          event,
+          count: 0,
+          hasUpcoming: false,
+        };
         entriesBySeries.set(seriesKey, entry);
         entries.push(entry);
       }
@@ -628,7 +665,7 @@ const SearchPage = ({
     return entries.sort(
       (a, b) =>
         dayjs(getEventStart(a.event)).valueOf() -
-        dayjs(getEventStart(b.event)).valueOf()
+        dayjs(getEventStart(b.event)).valueOf(),
     );
   }, [searchResults]);
 
@@ -687,13 +724,15 @@ const SearchPage = ({
     });
 
     const leadingKeys = ["today", "tomorrow"].filter((key) =>
-      groupsByKey.has(key)
+      groupsByKey.has(key),
     );
     const remainingKeys = keyOrder.filter(
-      (key) => key !== "today" && key !== "tomorrow"
+      (key) => key !== "today" && key !== "tomorrow",
     );
 
-    return [...leadingKeys, ...remainingKeys].map((key) => groupsByKey.get(key));
+    return [...leadingKeys, ...remainingKeys].map((key) =>
+      groupsByKey.get(key),
+    );
   }, [topLevelResults, language]);
 
   const seriesOccurrences = useMemo(() => {
@@ -705,7 +744,7 @@ const SearchPage = ({
     // loaded so far don't contain one yet, the list below the header just
     // stays empty until "Show next 6 months" finds one.
     return searchResults.filter(
-      (event) => seriesKeyOf(event) === openSeries.key && !event.recurrence
+      (event) => seriesKeyOf(event) === openSeries.key && !event.recurrence,
     );
   }, [searchResults, openSeries]);
 
@@ -741,12 +780,12 @@ const SearchPage = ({
 
   const upcomingEvents = useMemo(
     () => getUpcomingEvents(confirmedEventList),
-    [confirmedEventList]
+    [confirmedEventList],
   );
 
   const suggestions = useMemo(
     () => getSearchSuggestions(confirmedEventList),
-    [confirmedEventList]
+    [confirmedEventList],
   );
 
   // Arrow-key navigation runs over whichever list is on screen: the opened
@@ -766,7 +805,14 @@ const SearchPage = ({
       return seriesOccurrences.map((event) => ({ kind: "single", event }));
     }
     return topLevelResults;
-  }, [isSearching, isFilterPanelOpen, openSeries, seriesOccurrences, topLevelResults, upcomingEvents]);
+  }, [
+    isSearching,
+    isFilterPanelOpen,
+    openSeries,
+    seriesOccurrences,
+    topLevelResults,
+    upcomingEvents,
+  ]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -896,9 +942,7 @@ const SearchPage = ({
   // trying to read .kind off the resulting undefined item.
   useEffect(() => {
     setActiveIndex((prev) =>
-      navigableItems.length
-        ? Math.min(prev, navigableItems.length - 1)
-        : 0
+      navigableItems.length ? Math.min(prev, navigableItems.length - 1) : 0,
     );
   }, [navigableItems.length]);
 
@@ -931,7 +975,7 @@ const SearchPage = ({
       fetchHolidayAPI(
         target.year(),
         target.month(),
-        setIsHolidaySectionLoading
+        setIsHolidaySectionLoading,
       );
     }
 
@@ -1022,7 +1066,7 @@ const SearchPage = ({
       setActiveIndex((prev) =>
         e.key === "ArrowDown"
           ? (prev + 1) % navigableItems.length
-          : (prev - 1 + navigableItems.length) % navigableItems.length
+          : (prev - 1 + navigableItems.length) % navigableItems.length,
       );
     } else if (e.key === "Enter" && e.target === inputRef.current) {
       e.preventDefault();
@@ -1143,36 +1187,36 @@ const SearchPage = ({
     >
       <div className="relative">
         <div className="flex items-center gap-2">
-        <label htmlFor="search-events-input" className="relative flex-1">
-          <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
-          <input
-            id="search-events-input"
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setInputScrollLeft(e.target.scrollLeft);
-            }}
-            onScroll={(e) => setInputScrollLeft(e.currentTarget.scrollLeft)}
-            spellCheck={false}
-            autoComplete="off"
-            style={{
-              borderWidth: 1,
-              paddingBottom: "5px",
-              paddingTop: "5px",
-              // The real text is made invisible whenever there's a colored
-              // overlay to show instead (see highlightSegments/the div right
-              // below this) — the caret itself stays visible via the
-              // caret-* classes below, set explicitly rather than left to
-              // "currentColor", which would otherwise resolve against this
-              // same (transparent) color and disappear along with the text.
-              color: highlightSegments ? "transparent" : undefined,
-            }}
-            className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-sm text-gray-600 caret-gray-600 dark:caret-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
-            placeholder={t("searchEventsPlaceholder")}
-          />
-          {/* Colored mirror of the input's own text, layered on top of it —
+          <label htmlFor="search-events-input" className="relative flex-1">
+            <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
+            <input
+              id="search-events-input"
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setInputScrollLeft(e.target.scrollLeft);
+              }}
+              onScroll={(e) => setInputScrollLeft(e.currentTarget.scrollLeft)}
+              spellCheck={false}
+              autoComplete="off"
+              style={{
+                borderWidth: 1,
+                paddingBottom: "5px",
+                paddingTop: "5px",
+                // The real text is made invisible whenever there's a colored
+                // overlay to show instead (see highlightSegments/the div right
+                // below this) — the caret itself stays visible via the
+                // caret-* classes below, set explicitly rather than left to
+                // "currentColor", which would otherwise resolve against this
+                // same (transparent) color and disappear along with the text.
+                color: highlightSegments ? "transparent" : undefined,
+              }}
+              className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-sm text-gray-600 caret-gray-600 dark:caret-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
+              placeholder={t("searchEventsPlaceholder")}
+            />
+            {/* Colored mirror of the input's own text, layered on top of it —
               the input's real text is transparent (see above) so only this
               shows. pointer-events-none lets clicks/drags fall straight
               through to the real input underneath. Must match the input's
@@ -1181,13 +1225,13 @@ const SearchPage = ({
               inheritance) or the two visibly drift apart; inputScrollLeft
               keeps it aligned once the query outgrows the input's width and
               starts scrolling internally. */}
-          {highlightSegments && (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 pl-9 pr-8 flex items-center pointer-events-none text-sm"
-              style={{ paddingBottom: "5px", paddingTop: "5px" }}
-            >
-              {/* overflow-hidden lives on this inner wrapper rather than the
+            {highlightSegments && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pl-9 pr-8 flex items-center pointer-events-none text-sm"
+                style={{ paddingBottom: "5px", paddingTop: "5px" }}
+              >
+                {/* overflow-hidden lives on this inner wrapper rather than the
                   padded one above: overflow clips to a box's own edges, not
                   its padding, so putting it on the outer (padded) div let a
                   far-scrolled translateX push text left past the padding and
@@ -1195,97 +1239,103 @@ const SearchPage = ({
                   where the padding ends, so a translated span is clipped
                   right there instead of bleeding into the icon/clear-button
                   gutters. */}
-              <div className="w-full h-full overflow-hidden">
-              {/* inline-block, not the default inline: CSS transform has no
+                <div className="w-full h-full overflow-hidden">
+                  {/* inline-block, not the default inline: CSS transform has no
                   visual effect on non-replaced inline elements. This used to
                   be a flex item (a direct child of the old single-div
                   overlay), which auto-blockified it and hid the issue —
                   once it moved under this plain-block wrapper (see above),
                   the translateX below silently stopped moving anything. */}
-              <span
-                className="whitespace-pre inline-block"
-                style={{ transform: `translateX(-${inputScrollLeft}px)` }}
-              >
-                {highlightSegments.map((segment, index) => {
-                  if (segment.type === "field") {
-                    return (
-                      <span key={index} className="text-gray-500 dark:text-slate-400">
-                        {segment.text}
-                      </span>
-                    );
-                  }
-                  if (segment.type === "value") {
-                    // Color only, deliberately no font-weight change: this
-                    // overlay sits on top of the real (invisible, regular-
-                    // weight) input text, and the browser still positions
-                    // the native caret against that real text's character
-                    // widths — a bolder value here would render wider than
-                    // the regular-weight text underneath it, making the
-                    // visible caret drift out of alignment with the colored
-                    // glyphs above it.
-                    return (
-                      <span
-                        key={index}
-                        className={`${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
-                      >
-                        {segment.text}
-                      </span>
-                    );
-                  }
-                  return (
-                    <span key={index} className="text-gray-600 dark:text-slate-200">
-                      {segment.text}
-                    </span>
-                  );
-                })}
-              </span>
+                  <span
+                    className="whitespace-pre inline-block"
+                    style={{ transform: `translateX(-${inputScrollLeft}px)` }}
+                  >
+                    {highlightSegments.map((segment, index) => {
+                      if (segment.type === "field") {
+                        return (
+                          <span
+                            key={index}
+                            className="text-gray-500 dark:text-slate-400"
+                          >
+                            {segment.text}
+                          </span>
+                        );
+                      }
+                      if (segment.type === "value") {
+                        // Color only, deliberately no font-weight change: this
+                        // overlay sits on top of the real (invisible, regular-
+                        // weight) input text, and the browser still positions
+                        // the native caret against that real text's character
+                        // widths — a bolder value here would render wider than
+                        // the regular-weight text underneath it, making the
+                        // visible caret drift out of alignment with the colored
+                        // glyphs above it.
+                        return (
+                          <span
+                            key={index}
+                            className={`${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
+                          >
+                            {segment.text}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span
+                          key={index}
+                          className="text-gray-600 dark:text-slate-200"
+                        >
+                          {segment.text}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </div>
               </div>
+            )}
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
+              {isRemoteLoading ? (
+                <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
+              ) : query ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label={t("clearSearch")}
+                  className={`p-0.5 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
+                >
+                  <CloseSolidIcon className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
             </div>
-          )}
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
-            {isRemoteLoading ? (
-              <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
-            ) : query ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  inputRef.current?.focus();
-                }}
-                aria-label={t("clearSearch")}
-                className={`p-0.5 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
+          </label>
+          <button
+            ref={filterButtonRef}
+            onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+            aria-label={t("filters")}
+            aria-expanded={isFilterPanelOpen}
+            className={`relative p-[7px] border rounded-lg duration-300 ${focusRingClass} ${
+              isFilterPanelOpen || activeFilterCount > 0
+                ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
+                : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <FilterIcon className="w-4 h-4" />
+            {activeFilterCount > 0 && (
+              <span
+                className={`absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
               >
-                <CloseSolidIcon className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-          </div>
-        </label>
-        <button
-          ref={filterButtonRef}
-          onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-          aria-label={t("filters")}
-          aria-expanded={isFilterPanelOpen}
-          className={`relative p-[7px] border rounded-lg duration-300 ${focusRingClass} ${
-            isFilterPanelOpen || activeFilterCount > 0
-              ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
-              : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
-          }`}
-        >
-          <FilterIcon className="w-4 h-4" />
-          {activeFilterCount > 0 && (
-            <span
-              className={`absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
-            >
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={onClose}
-          className={`p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg ${focusRingClass}`}
-        >
-          <CloseSolidIcon className="w-5 h-5" />
-        </button>
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={onClose}
+            className={`p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg ${focusRingClass}`}
+          >
+            <CloseSolidIcon className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Floats over the browse/results content below rather than
@@ -1340,8 +1390,12 @@ const SearchPage = ({
                   comma-separated value (e.g. attendee:"a, b, c") instead of
                   the chip just growing to fit and blowing out the row. */}
               <span className="min-w-0 whitespace-nowrap overflow-hidden text-ellipsis">
-                <span className="text-gray-500 dark:text-slate-400">{chip.field}:</span>{" "}
-                <span className={`font-semibold ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}>
+                <span className="text-gray-500 dark:text-slate-400">
+                  {chip.field}:
+                </span>{" "}
+                <span
+                  className={`font-semibold ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
+                >
                   {chip.value}
                 </span>
               </span>
@@ -1374,16 +1428,16 @@ const SearchPage = ({
         }}
       >
         <AnimatePresence mode="wait" initial={false}>
-        {isSearching ? (
-          <motion.div
-            key="searching"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
-            className="space-y-4"
-          >
-            {/* Clears the query to return to the browse page (recent
+          {isSearching ? (
+            <motion.div
+              key="searching"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.15 }}
+              className="space-y-4"
+            >
+              {/* Clears the query to return to the browse page (recent
                 searches, quick filters, suggestions, upcoming events) without
                 closing the whole search overlay. The opened-series view has
                 its own back button (to the top-level results), so this one
@@ -1391,301 +1445,339 @@ const SearchPage = ({
                 whatever scrolls underneath) so it stays reachable once an
                 expanded event's detail card pushes the list past one
                 screen. */}
-            {!openSeries && (
-              <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
-                <BackButton
-                  accent
-                  onClick={() => {
-                    setQuery("");
-                    inputRef.current?.focus();
-                  }}
-                />
-              </div>
-            )}
+              {!openSeries && (
+                <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
+                  <BackButton
+                    accent
+                    onClick={() => {
+                      setQuery("");
+                      inputRef.current?.focus();
+                    }}
+                  />
+                </div>
+              )}
 
-            {/* Per-calendar status for the current query. Stays mounted for
+              {/* Per-calendar status for the current query. Stays mounted for
                 the whole query (not just while isRemoteLoading is true) so
                 each account/calendar's final count is still visible once
                 the search has finished, not just while it's in flight.
                 Only relevant to the top-level results — hidden once drilled
                 into a series' occurrence list, which is just that list. */}
-            {!openSeries && searchSources.length > 0 && (
-              <SearchProgressPanel
-                sources={searchSources}
-                onRetry={handleRetryFailedSources}
-              />
-            )}
-            {!openSeries && isRemoteLoading && searchResults.length > 0 && (
-              <SectionTitle>
-                {t("resultsSoFar")} ({searchResults.length})
-              </SectionTitle>
-            )}
-            {searchResults.length ? (
-              <AnimatePresence mode="wait" initial={false}>
-              {openSeries ? (
-                <motion.div
-                  key="series"
-                  initial={{ opacity: 0, x: 8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 8 }}
-                  transition={{ duration: 0.15 }}
-                  className="space-y-3"
-                >
-                  {/* Sticky for the same reason as the top-level back
+              {!openSeries && searchSources.length > 0 && (
+                <SearchProgressPanel
+                  sources={searchSources}
+                  onRetry={handleRetryFailedSources}
+                />
+              )}
+              {!openSeries && isRemoteLoading && searchResults.length > 0 && (
+                <SectionTitle>
+                  {t("resultsSoFar")} ({searchResults.length})
+                </SectionTitle>
+              )}
+              {searchResults.length ? (
+                <AnimatePresence mode="wait" initial={false}>
+                  {openSeries ? (
+                    <motion.div
+                      key="series"
+                      initial={{ opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: 8 }}
+                      transition={{ duration: 0.15 }}
+                      className="space-y-3"
+                    >
+                      {/* Sticky for the same reason as the top-level back
                       button: an expanded occurrence's detail card can push
                       this well past one screen. */}
-                  <div className="sticky top-0 z-10 flex items-center gap-2 bg-white dark:bg-slate-900">
-                    <BackButton
-                      accent
-                      onClick={() => {
-                        setOpenSeries(null);
-                        inputRef.current?.focus();
-                      }}
-                    />
-                    <span
-                      title={openSeries.summary}
-                      className="text-sm text-gray-700 dark:text-slate-50 whitespace-nowrap overflow-hidden text-ellipsis"
-                    >
-                      {openSeries.summary || t("noTitle")}
-                    </span>
-                  </div>
-
-                  {groupedSeriesOccurrences.map((group) => (
-                    <div key={group.key} className="space-y-1">
-                      <SectionTitle accent>{group.label}</SectionTitle>
-                      <div className="space-y-0.5">
-                        {group.items.map(({ event, index }) =>
-                          renderEventRow(event, index)
-                        )}
+                      <div className="sticky top-0 z-10 flex items-center gap-2 bg-white dark:bg-slate-900">
+                        <BackButton
+                          accent
+                          onClick={() => {
+                            setOpenSeries(null);
+                            inputRef.current?.focus();
+                          }}
+                        />
+                        <span
+                          title={openSeries.summary}
+                          className="text-sm text-gray-700 dark:text-slate-50 whitespace-nowrap overflow-hidden text-ellipsis"
+                        >
+                          {openSeries.summary || t("noTitle")}
+                        </span>
                       </div>
-                    </div>
-                  ))}
 
-                  {/* No occurrence has turned up in any window loaded so far
+                      {groupedSeriesOccurrences.map((group) => (
+                        <div key={group.key} className="space-y-1">
+                          <SectionTitle accent>{group.label}</SectionTitle>
+                          <div className="space-y-0.5">
+                            {group.items.map(({ event, index }) =>
+                              renderEventRow(event, index),
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* No occurrence has turned up in any window loaded so far
                       (e.g. an annual event whose next date is further out
                       than the initial 6 months) — nudge toward the button
                       below instead of leaving the list looking just blank. */}
-                  {groupedSeriesOccurrences.length === 0 && !isLoadingMore && (
-                    <p className="text-center text-xs text-gray-400 dark:text-slate-400">
-                      {t("noOccurrencesInRange")}
-                    </p>
-                  )}
+                      {groupedSeriesOccurrences.length === 0 &&
+                        !isLoadingMore && (
+                          <p className="text-center text-xs text-gray-400 dark:text-slate-400">
+                            {t("noOccurrencesInRange")}
+                          </p>
+                        )}
 
-                  <button
-                    onClick={handleShowMoreMonths}
-                    disabled={isLoadingMore}
-                    className={`w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 disabled:opacity-60 ${focusRingClass}`}
-                  >
-                    {isLoadingMore && (
-                      <SpinnerIcon className="w-3.5 h-3.5 animate-spin" />
-                    )}
-                    {isLoadingMore ? t("loadingMore") : t("showNextMonths")}
-                  </button>
-                  {groupedSeriesOccurrences.length > 0 && showNoMoreMonthsMessage && (
-                    <p className="text-center text-xs text-gray-400 dark:text-slate-400">
-                      {t("noMoreEventsFound")}
-                    </p>
+                      <button
+                        onClick={handleShowMoreMonths}
+                        disabled={isLoadingMore}
+                        className={`w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-slate-200 disabled:opacity-60 ${focusRingClass}`}
+                      >
+                        {isLoadingMore && (
+                          <SpinnerIcon className="w-3.5 h-3.5 animate-spin" />
+                        )}
+                        {isLoadingMore ? t("loadingMore") : t("showNextMonths")}
+                      </button>
+                      {groupedSeriesOccurrences.length > 0 &&
+                        showNoMoreMonthsMessage && (
+                          <p className="text-center text-xs text-gray-400 dark:text-slate-400">
+                            {t("noMoreEventsFound")}
+                          </p>
+                        )}
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="top-level"
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -8 }}
+                      transition={{ duration: 0.15 }}
+                      className="space-y-3"
+                    >
+                      {groupedTopLevelResults.map((group) => (
+                        <div key={group.key} className="space-y-1">
+                          <SectionTitle accent>
+                            {group.labelKey ? t(group.labelKey) : group.label}
+                            {group.labelKey === "today" && group.label
+                              ? ` · ${group.label}`
+                              : ""}
+                          </SectionTitle>
+                          <div className="space-y-0.5">
+                            {group.items.map(({ item, index }) =>
+                              item.kind === "series" ? (
+                                <SearchEventRow
+                                  key={item.seriesKey}
+                                  event={item.event}
+                                  query={trimmedQuery}
+                                  isActive={index === activeIndex}
+                                  isPast={isSearchResultPast(item.event)}
+                                  seriesCount={item.count}
+                                  onSelect={() => handleActivateItem(item)}
+                                  rowRef={
+                                    index === activeIndex ? activeRowRef : null
+                                  }
+                                />
+                              ) : (
+                                renderEventRow(item.event, index)
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </motion.div>
                   )}
-                </motion.div>
+                </AnimatePresence>
+              ) : isRemoteLoading ? (
+                // Once searchSources is populated, the progress panel above
+                // already communicates the loading state per calendar — these
+                // generic skeleton rows are only needed as a fallback for the
+                // brief moment before that list is built (or if signed into no
+                // provider at all, where sources never appear).
+                searchSources.length === 0 && (
+                  <div className="space-y-0.5">
+                    {Array.from({ length: SKELETON_ROW_COUNT }).map(
+                      (_, index) => (
+                        <SearchEventRowSkeleton key={index} />
+                      ),
+                    )}
+                  </div>
+                )
               ) : (
                 <motion.div
-                  key="top-level"
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -8 }}
-                  transition={{ duration: 0.15 }}
-                  className="space-y-3"
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="text-center px-4 pt-8 space-y-2"
                 >
-                  {groupedTopLevelResults.map((group) => (
-                    <div key={group.key} className="space-y-1">
-                      <SectionTitle accent>
-                        {group.labelKey ? t(group.labelKey) : group.label}
-                        {group.labelKey === "today" && group.label ? ` · ${group.label}` : ""}
-                      </SectionTitle>
-                      <div className="space-y-0.5">
-                        {group.items.map(({ item, index }) =>
-                          item.kind === "series" ? (
-                            <SearchEventRow
-                              key={item.seriesKey}
-                              event={item.event}
-                              query={trimmedQuery}
-                              isActive={index === activeIndex}
-                              isPast={isSearchResultPast(item.event)}
-                              seriesCount={item.count}
-                              onSelect={() => handleActivateItem(item)}
-                              rowRef={index === activeIndex ? activeRowRef : null}
-                            />
-                          ) : (
-                            renderEventRow(item.event, index)
-                          )
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                  <SearchIcon
+                    width={28}
+                    height={28}
+                    className="mx-auto text-gray-300 dark:text-slate-600"
+                  />
+                  <div className="space-y-1">
+                    <p className="text-sm text-gray-600 dark:text-slate-200">
+                      {t("noResultsFound")}
+                    </p>
+                    <p className="text-xs text-gray-400 dark:text-slate-400">
+                      {t("noResultsDescription")}
+                    </p>
+                  </div>
                 </motion.div>
               )}
-              </AnimatePresence>
-            ) : isRemoteLoading ? (
-              // Once searchSources is populated, the progress panel above
-              // already communicates the loading state per calendar — these
-              // generic skeleton rows are only needed as a fallback for the
-              // brief moment before that list is built (or if signed into no
-              // provider at all, where sources never appear).
-              searchSources.length === 0 && (
-                <div className="space-y-0.5">
-                  {Array.from({ length: SKELETON_ROW_COUNT }).map((_, index) => (
-                    <SearchEventRowSkeleton key={index} />
-                  ))}
-                </div>
-              )
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className="text-center px-4 pt-8 space-y-2"
-              >
-                <SearchIcon
-                  width={28}
-                  height={28}
-                  className="mx-auto text-gray-300 dark:text-slate-600"
-                />
-                <div className="space-y-1">
-                  <p className="text-sm text-gray-600 dark:text-slate-200">
-                    {t("noResultsFound")}
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-slate-400">
-                    {t("noResultsDescription")}
-                  </p>
-                </div>
-              </motion.div>
-            )}
-          </motion.div>
-        ) : showBrowseSection ? (
-          <motion.div
-            key="browse"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
-            className="space-y-4"
-          >
-            <div className="space-y-1.5">
-              <SectionTitle>{t("quickFilters")}</SectionTitle>
-              <div
-                className="flex flex-wrap gap-1.5 px-2.5"
-                onKeyDown={handleChipRowKeyDown}
-              >
-                {QUICK_FILTERS.map(({ labelKey, query: filterQuery, Icon, isPrimary, iconColorClass }) => (
-                  <button
-                    key={labelKey}
-                    onClick={() => applyQuickQuery(filterQuery)}
-                    className={`flex items-center gap-2 text-xs font-medium px-2.5 py-2 rounded-xl border whitespace-nowrap ${focusRingClass} ${
-                      isPrimary
-                        ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} ${QUICK_FILTER_ACCENT_INTERACTIVE[accentColor]}`
-                        : "border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <Icon width={14} height={14} className={`shrink-0 ${isPrimary ? "" : iconColorClass}`} />
-                    <span>{t(labelKey)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {recentSearches.length > 0 && (
-              <div className="space-y-1">
-                <SectionTitle
-                  action={
-                    <button
-                      onClick={() =>
-                        setRecentSearches(clearRecentSearches())
-                      }
-                      className={`text-xs font-medium ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} hover:opacity-80 rounded ${focusRingClass}`}
-                    >
-                      {t("clearAll")}
-                    </button>
-                  }
-                >
-                  {t("recentSearches")}
-                </SectionTitle>
-                <div>
-                  {recentSearches.map((recentQuery) => (
-                    <div
-                      key={recentQuery}
-                      className="flex items-center rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800"
-                    >
-                      <button
-                        onClick={() => applyQuickQuery(recentQuery)}
-                        className={`flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg ${focusRingClass}`}
-                      >
-                        <TimeClockOutlinedIcon
-                          width={14}
-                          height={14}
-                          className="shrink-0 text-gray-400 dark:text-slate-400"
-                        />
-                        <span className="text-sm text-gray-600 dark:text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">
-                          <HighlightedQueryText query={recentQuery} />
-                        </span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          setRecentSearches(removeRecentSearch(recentQuery))
-                        }
-                        className={`shrink-0 px-2 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 rounded ${focusRingClass}`}
-                        aria-label={`${t("cancel")} ${recentQuery}`}
-                      >
-                        <CloseSolidIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {suggestions.length > 0 && (
+            </motion.div>
+          ) : showBrowseSection ? (
+            <motion.div
+              key="browse"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.15 }}
+              className="space-y-4"
+            >
               <div className="space-y-1.5">
-                <SectionTitle>{t("suggestions")}</SectionTitle>
+                <SectionTitle>{t("quickFilters")}</SectionTitle>
                 <div
                   className="flex flex-wrap gap-1.5 px-2.5"
                   onKeyDown={handleChipRowKeyDown}
                 >
-                  {suggestions.map(({ title, provider }, index) => (
-                    <button
-                      key={title}
-                      onClick={() => applyQuickQuery(title)}
-                      className={`flex items-center gap-2 max-w-full text-xs px-2.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 ${focusRingClass}`}
-                    >
-                      {index === 0 ? (
-                        <SparkleIcon width={13} height={13} className="shrink-0 text-amber-500 dark:text-amber-400" />
-                      ) : provider === "outlook" ? (
-                        <OutlookIcon width={13} height={13} className="shrink-0" />
-                      ) : (
-                        <GmailIcon width={13} height={10} className="shrink-0" />
-                      )}
-                      <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-                        {title}
-                      </span>
-                    </button>
-                  ))}
+                  {QUICK_FILTERS.map(
+                    ({
+                      labelKey,
+                      query: filterQuery,
+                      Icon,
+                      isPrimary,
+                      iconColorClass,
+                    }) => (
+                      <button
+                        key={labelKey}
+                        onClick={() => applyQuickQuery(filterQuery)}
+                        className={`flex items-center gap-2 text-xs font-medium px-2.5 py-2 rounded-xl border whitespace-nowrap ${focusRingClass} ${
+                          isPrimary
+                            ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} ${QUICK_FILTER_ACCENT_INTERACTIVE[accentColor]}`
+                            : "border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <Icon
+                          width={14}
+                          height={14}
+                          className={`shrink-0 ${isPrimary ? "" : iconColorClass}`}
+                        />
+                        <span>{t(labelKey)}</span>
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
-            )}
 
-            <div className="space-y-1">
-              <SectionTitle>{t("upcomingEvents")}</SectionTitle>
-              {upcomingEvents.length ? (
-                <div className="space-y-0.5">
-                  {upcomingEvents.map((event, index) => renderEventRow(event, index))}
+              {recentSearches.length > 0 && (
+                <div className="space-y-1">
+                  <SectionTitle
+                    action={
+                      <button
+                        onClick={() => setRecentSearches(clearRecentSearches())}
+                        className={`text-xs font-medium ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} hover:opacity-80 rounded ${focusRingClass}`}
+                      >
+                        {t("clearAll")}
+                      </button>
+                    }
+                  >
+                    {t("recentSearches")}
+                  </SectionTitle>
+                  <div>
+                    {recentSearches.map((recentQuery) => (
+                      <div
+                        key={recentQuery}
+                        className="flex items-center rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800"
+                      >
+                        <button
+                          onClick={() => applyQuickQuery(recentQuery)}
+                          className={`flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg ${focusRingClass}`}
+                        >
+                          <TimeClockOutlinedIcon
+                            width={14}
+                            height={14}
+                            className="shrink-0 text-gray-400 dark:text-slate-400"
+                          />
+                          <span className="text-sm text-gray-600 dark:text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">
+                            <HighlightedQueryText query={recentQuery} />
+                          </span>
+                        </button>
+                        <button
+                          onClick={() =>
+                            setRecentSearches(removeRecentSearch(recentQuery))
+                          }
+                          className={`shrink-0 px-2 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 rounded ${focusRingClass}`}
+                          aria-label={`${t("cancel")} ${recentQuery}`}
+                        >
+                          <CloseSolidIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ) : (
-                <p className="text-xs text-gray-400 dark:text-slate-400 px-2.5 py-1">
-                  {t("noUpcomingEvents")}
-                </p>
               )}
-            </div>
-          </motion.div>
-        ) : null}
+
+              {suggestions.length > 0 && (
+                <div className="space-y-1.5">
+                  <SectionTitle>{t("suggestions")}</SectionTitle>
+                  <div
+                    className="flex flex-wrap gap-1.5 px-2.5"
+                    onKeyDown={handleChipRowKeyDown}
+                  >
+                    {suggestions.map(({ title, provider }, index) => (
+                      <button
+                        key={title}
+                        onClick={() => applyQuickQuery(title)}
+                        className={`flex items-center gap-2 max-w-full text-xs px-2.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 ${focusRingClass}`}
+                      >
+                        {index === 0 ? (
+                          <SparkleIcon
+                            width={13}
+                            height={13}
+                            className="shrink-0 text-amber-500 dark:text-amber-400"
+                          />
+                        ) : provider === "outlook" ? (
+                          <OutlookIcon
+                            width={13}
+                            height={13}
+                            className="shrink-0"
+                          />
+                        ) : provider === "zoom" ? (
+                          <ZoomIcon
+                            width={13}
+                            height={13}
+                            className="shrink-0"
+                          />
+                        ) : (
+                          <GoogleMeetIcon
+                            width={13}
+                            height={13}
+                            className="shrink-0"
+                          />
+                        )}
+                        <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+                          {title}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <SectionTitle>{t("upcomingEvents")}</SectionTitle>
+                {upcomingEvents.length ? (
+                  <div className="space-y-0.5">
+                    {upcomingEvents.map((event, index) =>
+                      renderEventRow(event, index),
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-400 dark:text-slate-400 px-2.5 py-1">
+                    {t("noUpcomingEvents")}
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          ) : null}
         </AnimatePresence>
       </div>
 

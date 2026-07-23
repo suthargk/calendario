@@ -42,7 +42,14 @@ const CalendarInfoSection = ({ event }) => {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   const provider = event.provider === "outlook" ? "outlook" : "google";
-  const calendar = useCalendarInfo(event.calendarId, provider);
+  // Passing "zoom" straight through when that's the real provider (rather
+  // than collapsing it into the "google" default above) keeps useCalendarInfo
+  // from misattributing a Zoom meeting to whichever calendar happens to be
+  // the signed-in Google account's primary one.
+  const calendar = useCalendarInfo(
+    event.calendarId,
+    event.provider === "zoom" ? "zoom" : provider,
+  );
   const accountEmail = useSelector((state) =>
     provider === "outlook"
       ? state.outlookUser.profile?.email
@@ -54,7 +61,11 @@ const CalendarInfoSection = ({ event }) => {
       : state.user.profile?.name,
   );
 
-  if (!calendar) return null;
+  // Zoom meetings have no calendar of their own to describe here (no
+  // calendar list, no access role, no owner) — this panel only makes sense
+  // for the two real calendar providers, and useCalendarInfo always returns
+  // null for "zoom" (see its comment), so this also covers that case.
+  if (event.provider === "zoom" || !calendar) return null;
 
   const calendarName = getCalendarDisplayName(calendar, t);
   const providerShortLabel = provider === "outlook" ? "Outlook" : "Google";

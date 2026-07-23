@@ -8,6 +8,13 @@ const GOOGLE_MEET_URL_REGEX = /https:\/\/meet\.google\.com\/[\w-]+/i;
 const TEAMS_MEETING_URL_REGEX =
   /https:\/\/teams\.(?:microsoft\.com\/l\/meetup-join|live\.com\/meet)\/[^\s"'<>]+/i;
 
+// Zoom join links carry the meeting id/password in the path and query string
+// (`/j/<id>?pwd=...`), on either the bare `zoom.us` host or a vanity/region
+// subdomain (`us02web.zoom.us`, a company's own `acme.zoom.us`, ...) — keep
+// capturing through those the same way the Teams regex does, rather than
+// stopping at the first non-word character.
+const ZOOM_MEETING_URL_REGEX = /https:\/\/(?:[\w-]+\.)?zoom\.us\/j\/[^\s"'<>]+/i;
+
 const firstMatch = (texts, regex) => {
   for (const text of texts) {
     const match = text?.match(regex);
@@ -27,3 +34,8 @@ export const extractGoogleMeetLink = (texts) => firstMatch(texts, GOOGLE_MEET_UR
 // populates that for its own Meet integration — so it's recovered from the
 // event's location or description text instead.
 export const extractTeamsMeetingLink = (texts) => firstMatch(texts, TEAMS_MEETING_URL_REGEX);
+
+// Neither Google nor Outlook has any native integration with Zoom, so a Zoom
+// invite pasted into either provider's event never gets a structured field —
+// it's always recovered from location/description text.
+export const extractZoomMeetingLink = (texts) => firstMatch(texts, ZOOM_MEETING_URL_REGEX);

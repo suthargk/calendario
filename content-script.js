@@ -287,6 +287,15 @@
 
   const duringDrag = (event) => {
     if (!dragState || event.pointerId !== dragState.pointerId) return;
+    // If the button was released outside the browser window, no pointerup
+    // ever reaches the page and dragState is left stuck "dragging" — the
+    // next pointermove near the grip (even just a hover, no button held)
+    // would otherwise resume dragging it. Treat a buttonless move as the
+    // drag having already ended.
+    if (event.buttons === 0) {
+      finishDrag();
+      return;
+    }
     const delta = event.clientY - dragState.startClientY;
     hit.style.top = `${clampTop(dragState.startTop + delta)}px`;
 
@@ -307,14 +316,19 @@
     wrap.style.transform = `rotate(${-tilt}deg)`;
   };
 
-  const endDrag = (event) => {
-    if (!dragState || event.pointerId !== dragState.pointerId) return;
+  const finishDrag = () => {
+    if (!dragState) return;
     grip.classList.remove("dragging");
     wrap.classList.remove("tilting");
     wrap.style.transform = "rotate(0deg)";
     const top = parseFloat(hit.style.top || "0") + ICON_SIZE / 2;
     chrome.storage?.local?.set({ [STORAGE_KEY]: top / window.innerHeight });
     dragState = null;
+  };
+
+  const endDrag = (event) => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    finishDrag();
   };
 
   grip.addEventListener("pointerdown", (event) => {
@@ -324,6 +338,18 @@
   grip.addEventListener("pointermove", duringDrag);
   grip.addEventListener("pointerup", endDrag);
   grip.addEventListener("pointercancel", endDrag);
+
+  // Belt-and-suspenders for releases the grip's own listeners never see:
+  // e.g. the pointer leaving the OS window entirely before button-up, or
+  // the tab/window losing focus mid-drag (alt-tab, switching tabs). Without
+  // these, dragState (and the "dragging"/"tilting" CSS classes) stays stuck
+  // until another drag happens to clean it up.
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", finishDrag);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) finishDrag();
+  });
 
   wrap.appendChild(iconBtn);
   wrap.appendChild(grip);

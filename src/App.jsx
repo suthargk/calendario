@@ -7,7 +7,7 @@ import Login from "./components/Auth/Login";
 import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
 import { useTranslation } from "./i18n";
-import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH } from "./store/actions";
+import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH, SET_ZOOM_USER_AUTH } from "./store/actions";
 import {
   fetchCalendarList,
   fetchEvents,
@@ -19,8 +19,10 @@ import {
   fetchOutlookCalendarList,
   fetchOutlookUserProfile,
 } from "./store/services/outlook";
+import { fetchZoomUserProfile } from "./store/services/zoom";
 import { checkAuthStatus } from "./store/services/googleAuth";
 import { checkAuthStatus as checkOutlookAuthStatus } from "./store/services/outlookAuth";
+import { checkAuthStatus as checkZoomAuthStatus } from "./store/services/zoomAuth";
 
 export const AccentColorContext = createContext({});
 
@@ -69,6 +71,14 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
         const { id: windowId } = await chrome.windows.getCurrent();
         if (cancelled) return;
         port = chrome.runtime.connect({ name: `calendario_sidepanel_${windowId}` });
+        port.onMessage.addListener((message) => {
+          // The launcher's toggle-close: chrome.sidePanel has no close(),
+          // and setOptions({enabled: false}) from the worker is unreliable
+          // at actually closing an open panel — but the panel closing
+          // *itself* always works. See the matching postMessage in
+          // background.js's CALENDARIO_OPEN_SIDE_PANEL handler.
+          if (message?.type === "CALENDARIO_CLOSE_SIDE_PANEL") window.close();
+        });
         port.onDisconnect.addListener(() => {
           // The service worker is ephemeral (MV3 tears it down after a bit
           // of idle time, or between alarm ticks) and can restart with no
@@ -168,6 +178,26 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
       });
     }
 
+    try {
+      const { isSignedIn, accessToken } = await checkZoomAuthStatus();
+
+      dispatch({
+        type: SET_ZOOM_USER_AUTH,
+        payload: { isSignedIn, access_token: accessToken },
+      });
+
+      if (isSignedIn && accessToken) {
+        isAnySignedIn = true;
+        await fetchZoomUserProfile(accessToken);
+      }
+    } catch (error) {
+      console.error("Error checking Zoom auth status:", error);
+      dispatch({
+        type: SET_ZOOM_USER_AUTH,
+        payload: { isSignedIn: false, access_token: null },
+      });
+    }
+
     if (isAnySignedIn) {
       fetchEvents({ setIsEventSectionLoading });
     }
@@ -249,7 +279,8 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
 
 const mapStateToProps = (state) => {
   return {
-    isUserSignedIn: state.user.isSignedIn || state.outlookUser.isSignedIn,
+    isUserSignedIn:
+      state.user.isSignedIn || state.outlookUser.isSignedIn || state.zoomUser.isSignedIn,
     isGoogleSignedIn: state.user.isSignedIn,
     currentFullDate: state.calendar,
   };

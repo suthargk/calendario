@@ -43,6 +43,8 @@
     "https://www.googleapis.com/*",
     "https://login.microsoftonline.com/*",
     "https://graph.microsoft.com/*",
+    "https://zoom.us/*",
+    "https://api.zoom.us/*",
     "http://*/*",
     "https://*/*"
   ],
@@ -56,5 +58,8 @@
   },
   "outlook": {
     "client_id": "f86c1b60-3040-4d58-91c9-0a291d14147f"
+  },
+  "zoom": {
+    "client_id": "1ftcySy4SJlz9vHyiuafA"
   }
 }

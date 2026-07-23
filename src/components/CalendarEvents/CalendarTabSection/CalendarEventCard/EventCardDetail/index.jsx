@@ -140,9 +140,11 @@ const EventCardDetail = ({
     ? "Google Meet"
     : hangoutLink?.includes("teams.microsoft.com") || hangoutLink?.includes("teams.live.com")
       ? "Microsoft Teams"
-      : event.provider === "outlook"
-        ? "Microsoft Teams"
-        : "Google Meet";
+      : hangoutLink?.includes("zoom.us") || event.provider === "zoom"
+        ? "Zoom"
+        : event.provider === "outlook"
+          ? "Microsoft Teams"
+          : "Google Meet";
   // `conferenceData.entryPoints` only ever exists for a calendar's own
   // native conferencing (Google's Meet integration) — any link recovered
   // from foreign/forwarded invite text has no such entry, so fall back to

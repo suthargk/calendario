@@ -14,13 +14,19 @@ const inflightFetch = { google: null, outlook: null };
 // showing a permanently blank calendar name. Shared by both the title block
 // and the footer so they don't each trigger their own fetch.
 const useCalendarInfo = (calendarId, provider) => {
+  // Zoom has no calendar list of its own (a meeting belongs directly to the
+  // signed-in user, not to one of several calendars) — falling through to
+  // the Google branch below would misattribute a Zoom meeting to whichever
+  // Google calendar happens to be primary, so it's handled separately and
+  // never triggers a fetch.
   const { calendarList, isLoaded } = useSelector((state) => {
+    if (provider === "zoom") return { calendarList: [], isLoaded: true };
     const slice = provider === "outlook" ? state.outlookCalendars : state.calendars;
     return { calendarList: slice.list, isLoaded: slice.list.length > 0 };
   });
 
   useEffect(() => {
-    if (isLoaded) return;
+    if (provider === "zoom" || isLoaded) return;
     const key = provider === "outlook" ? "outlook" : "google";
     if (!inflightFetch[key]) {
       const fetchList =

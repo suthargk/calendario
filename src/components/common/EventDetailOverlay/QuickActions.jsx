@@ -14,6 +14,7 @@ import Reminder from "../Reminder";
 const CALENDAR_HOME_URL = {
   google: "https://calendar.google.com/calendar/r",
   outlook: "https://outlook.office.com/calendar/view/month",
+  zoom: "https://zoom.us/meeting",
 };
 
 // There's no in-extension event editor or reminder editor — these are all

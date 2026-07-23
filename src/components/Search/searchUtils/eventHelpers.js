@@ -56,7 +56,7 @@ export const getUpcomingEvents = (events, limit = 5) => {
 };
 
 // Each suggestion carries its source event's provider along with the title
-// so the browse page can show the matching Gmail/Outlook icon on its chip.
+// so the browse page can show the matching Google Meet/Outlook icon on its chip.
 export const getSearchSuggestions = (events) => {
   const orderedByRelevance = getUpcomingEvents(events, events.length).concat(
     events
