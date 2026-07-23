@@ -2,16 +2,34 @@ import React, { useState } from "react";
 
 import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
+import LockIcon from "../../assets/icons/LockIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import ZoomIcon from "../../assets/icons/ZoomIcon";
+import loginHeroDark from "../../assets/login/login-hero-dark.png";
+import loginHeroLight from "../../assets/login/login-hero-light.png";
 import { useTranslation } from "../../i18n";
-import { SET_OUTLOOK_USER_AUTH, SET_USER_AUTH, SET_ZOOM_USER_AUTH } from "../../store/actions";
-import { fetchEvents, fetchHolidays, fetchUserProfile } from "../../store/services";
+import {
+  SET_OUTLOOK_USER_AUTH,
+  SET_USER_AUTH,
+  SET_ZOOM_USER_AUTH,
+} from "../../store/actions";
+import {
+  fetchEvents,
+  fetchHolidays,
+  fetchUserProfile,
+} from "../../store/services";
 import { fetchOutlookUserProfile } from "../../store/services/outlook";
 import { fetchZoomUserProfile } from "../../store/services/zoom";
 import { authenticateUser } from "../../store/services/googleAuth";
 import { authenticateUser as authenticateOutlookUser } from "../../store/services/outlookAuth";
 import { authenticateUser as authenticateZoomUser } from "../../store/services/zoomAuth";
+import { isSidePanelView } from "../Setting/Appearance/OpenMode";
+import FeatureGrid from "./FeatureGrid";
+import LanguageSwitcher from "./LanguageSwitcher";
+import ProviderCard from "./ProviderCard";
+
+const TERMS_OF_SERVICE_URL = "https://www.gauravsuthar.com/calendario/terms";
+const PRIVACY_POLICY_URL = "https://www.gauravsuthar.com/calendario/privacy";
 
 const Login = ({
   dispatch,
@@ -19,6 +37,7 @@ const Login = ({
   setIsHolidaySectionLoading,
 }) => {
   const { t } = useTranslation();
+  const isPanel = isSidePanelView();
   const [isLoading, setIsLoading] = useState(false);
   const [isOutlookLoading, setIsOutlookLoading] = useState(false);
   const [isZoomLoading, setIsZoomLoading] = useState(false);
@@ -43,8 +62,8 @@ const Login = ({
       fetchHolidays({ setIsHolidaySectionLoading });
       fetchUserProfile(accessToken);
     } catch (err) {
-      console.error('Authentication error:', err);
-      setError(err.message || 'Failed to sign in. Please try again.');
+      console.error("Authentication error:", err);
+      setError(err.message || "Failed to sign in. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -71,8 +90,8 @@ const Login = ({
       await fetchOutlookUserProfile(accessToken);
       fetchEvents({ setIsEventSectionLoading });
     } catch (err) {
-      console.error('Outlook authentication error:', err);
-      setError(err.message || 'Failed to sign in. Please try again.');
+      console.error("Outlook authentication error:", err);
+      setError(err.message || "Failed to sign in. Please try again.");
     } finally {
       setIsOutlookLoading(false);
     }
@@ -96,62 +115,141 @@ const Login = ({
       await fetchZoomUserProfile(accessToken);
       fetchEvents({ setIsEventSectionLoading });
     } catch (err) {
-      console.error('Zoom authentication error:', err);
-      setError(err.message || 'Failed to sign in. Please try again.');
+      console.error("Zoom authentication error:", err);
+      setError(err.message || "Failed to sign in. Please try again.");
     } finally {
       setIsZoomLoading(false);
     }
   };
 
+  const providers = [
+    {
+      id: "google",
+      Icon: GoogleIcon,
+      title: t("continueWithGoogle"),
+      subtitle: t("continueWithGoogleSubtitle"),
+      isLoading,
+      onClick: handleSignIn,
+    },
+    {
+      id: "outlook",
+      Icon: OutlookIcon,
+      title: t("continueWithOutlook"),
+      subtitle: t("continueWithOutlookSubtitle"),
+      isLoading: isOutlookLoading,
+      onClick: handleOutlookSignIn,
+    },
+    {
+      id: "zoom",
+      Icon: ZoomIcon,
+      title: t("continueWithZoom"),
+      subtitle: t("continueWithZoomSubtitle"),
+      isLoading: isZoomLoading,
+      onClick: handleZoomSignIn,
+    },
+  ];
+
+  const errorMessage = error && (
+    <div className="text-sm text-red-600 dark:text-red-400 text-center px-4">
+      {error}
+    </div>
+  );
+
   return (
-    <div className="flex justify-center items-center flex-col h-full w-full ">
-      <div className="flex items-center gap-2 text-gray-600 -ml-8 dark:text-slate-50">
-        <LogoIcon className="-rotate-12" width={35} height={35} />
-        <h1 className="text-xl font-medium text-gray-700 dark:text-slate-50">
-          Calendario
-        </h1>
-      </div>
-      <p className="font-light text-sm text-gray-600 text-center p-2 dark:text-slate-100">
-        {t("loginDescription")}
-      </p>
-
-      {error && (
-        <div className="mt-2 text-sm text-red-600 dark:text-red-400 text-center px-4">
-          {error}
+    <div className="h-full w-full overflow-y-auto overflow-x-hidden px-1 flex flex-col">
+      <div className="flex items-center justify-between py-1">
+        <div className="flex items-center gap-2 text-gray-600 dark:text-slate-50">
+          <LogoIcon className="-rotate-12" width={28} height={28} />
+          <h1 className="text-base font-medium text-gray-700 dark:text-slate-50">
+            Calendario
+          </h1>
         </div>
-      )}
+        <LanguageSwitcher />
+      </div>
 
-      <div className="mt-4 flex flex-col gap-2">
-        <button
-          onClick={handleSignIn}
-          disabled={isLoading}
-          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+      <div className="flex flex-col dark:justify-center dark:h-full">
+        <img
+          draggable={false}
+          src={loginHeroLight}
+          alt=""
+          aria-hidden="true"
+          className="w-full h-auto block dark:hidden"
+        />
+        <img
+          draggable={false}
+          src={loginHeroDark}
+          alt=""
+          aria-hidden="true"
+          className="w-full h-auto hidden dark:block"
+        />
+
+        <h2 className="mt-2 text-lg font-bold text-center text-gray-900 dark:text-slate-50 leading-tight">
+          {t("loginHeadlinePrimary")}
+          <br />
+          <span className="text-blue-600 dark:text-blue-400">
+            {t("loginHeadlineAccent")}
+          </span>
+        </h2>
+        <p className="font-light text-xs text-gray-600 text-center px-4 mt-1.5 dark:text-slate-300">
+          {t("loginSubtext")}
+        </p>
+
+        {errorMessage && <div className="mt-3">{errorMessage}</div>}
+
+        <div className="mt-4">
+          <div className="flex flex-col gap-1.5 w-full items-center">
+            {providers.map(
+              ({
+                id,
+                Icon,
+                title,
+                subtitle,
+                isLoading: providerLoading,
+                onClick,
+              }) => (
+                <ProviderCard
+                  key={id}
+                  Icon={Icon}
+                  title={title}
+                  subtitle={subtitle}
+                  loadingText={t("signingIn")}
+                  isLoading={providerLoading}
+                  onClick={onClick}
+                  isPanel={isPanel}
+                />
+              ),
+            )}
+          </div>
+        </div>
+
+        {isPanel && (
+          <>
+            <div className="mt-6 pt-4 border-t border-gray-100 dark:border-slate-700">
+              <FeatureGrid />
+            </div>
+          </>
+        )}
+      </div>
+      <div className="text-[10px] mt-auto dark:mt-0 -mx-1 pt-4 pb-2 flex items-center justify-center gap-1.5 text-gray-500 dark:text-slate-400 text-center flex-wrap">
+        <LockIcon width={11} height={11} className="shrink-0" />
+        <span>{t("legalAgreementPrefix")}</span>
+        <a
+          href={TERMS_OF_SERVICE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 dark:text-blue-400 hover:underline"
         >
-          <GoogleIcon width={20} height={20} />
-          <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
-            {isLoading ? t("signingIn") : t("signInWithGoogle")}
-          </p>
-        </button>
-        <button
-          onClick={handleOutlookSignIn}
-          disabled={isOutlookLoading}
-          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          {t("termsOfService")}
+        </a>
+        <span>{t("legalAgreementConjunction")}</span>
+        <a
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 dark:text-blue-400 hover:underline"
         >
-          <OutlookIcon width={20} height={20} />
-          <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
-            {isOutlookLoading ? t("signingIn") : t("signInWithOutlook")}
-          </p>
-        </button>
-        <button
-          onClick={handleZoomSignIn}
-          disabled={isZoomLoading}
-          className="flex items-center gap-2 border border-gray-200 dark:border-slate-700 dark:hover:bg-slate-800 px-4 py-1.5 rounded-lg duration-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <ZoomIcon width={20} height={20} />
-          <p className="text-sm font-medium text-gray-600 dark:text-slate-50">
-            {isZoomLoading ? t("signingIn") : t("signInWithZoom")}
-          </p>
-        </button>
+          {t("privacyPolicy")}
+        </a>
       </div>
     </div>
   );

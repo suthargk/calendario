@@ -1,4 +1,5 @@
 import React, { memo, useContext, useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import CalendarTop from "../Calendar/CalendarTop";
 import { AccentColorContext } from "../../App";
 import PrevChevron from "../../assets/icons/PrevChevron";
@@ -15,6 +16,7 @@ const MinimalisticCalendarTop = ({
 }) => {
   const { t } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
+  const shouldReduceMotion = useReducedMotion();
   const [onPrevMonthMouseOver, setOnPrevMonthMouseOver] = useState(false);
   const [onNextMonthMouseOver, setOnNextMonthMouseOver] = useState(false);
 
@@ -45,8 +47,26 @@ const MinimalisticCalendarTop = ({
           <ToolTip direction="left" text={t("previousMonth")} />
         )}
       </button>
-      <div style={{ fontSize: "15px" }} className="select-none">
-        {format}
+      <div
+        style={{ fontSize: "15px" }}
+        className="select-none relative flex items-center justify-center"
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={format}
+            initial={{ opacity: 0, scale: 0.8, filter: "blur(5px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, scale: 0.8, filter: "blur(5px)" }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 400, damping: 35 }
+            }
+            className="inline-block whitespace-nowrap"
+          >
+            {format}
+          </motion.span>
+        </AnimatePresence>
       </div>
       <button
         onClick={handleNextMonth}

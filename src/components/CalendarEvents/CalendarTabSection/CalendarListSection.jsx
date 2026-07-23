@@ -275,7 +275,9 @@ const CalendarListSection = ({
   return (
     <motion.div
       ref={listRef}
-      key={tabActive}
+      // Keyed on the selected day as well as the tab, so picking another
+      // date remounts the list and replays the entrance animation.
+      key={`${tabActive}-${currentFullDate.year}-${currentFullDate.month}-${currentFullDate.date}`}
       initial={{ y: 10, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: -10, opacity: 0 }}

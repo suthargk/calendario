@@ -3,22 +3,16 @@ export const getPrevNextFiveDates = ({
   currentDay,
   daysInPreviousMonth,
   daysInMonth,
+  radius = 3,
 }) => {
-  return new Array(7).fill(null).map((_, index) => {
-    let prevNextTwoDays = currentDay - 3 + index;
-    let prevNextTwoDates = currentDate - 3 + index;
+  return new Array(radius * 2 + 1).fill(null).map((_, index) => {
+    const offset = index - radius;
+    const day = (((currentDay + offset) % 7) + 7) % 7;
+    let date = currentDate + offset;
 
-    let day = prevNextTwoDays;
-    if (prevNextTwoDays > 6) {
-      day = prevNextTwoDays - 7;
-    } else if (prevNextTwoDays < 0) {
-      day = 7 - -prevNextTwoDays;
-    }
-
-    if (prevNextTwoDates < 1) {
-      prevNextTwoDates = daysInPreviousMonth + prevNextTwoDates;
+    if (date < 1) {
       return {
-        date: prevNextTwoDates,
+        date: daysInPreviousMonth + date,
         day,
         isCurrentMonthDate: false,
         isPrevMonthDate: true,
@@ -26,10 +20,9 @@ export const getPrevNextFiveDates = ({
       };
     }
 
-    if (prevNextTwoDates > daysInMonth) {
-      prevNextTwoDates = prevNextTwoDates - daysInMonth;
+    if (date > daysInMonth) {
       return {
-        date: prevNextTwoDates,
+        date: date - daysInMonth,
         day,
         isCurrentMonthDate: false,
         isPrevMonthDate: false,
@@ -38,7 +31,7 @@ export const getPrevNextFiveDates = ({
     }
 
     return {
-      date: prevNextTwoDates,
+      date,
       day,
       isCurrentMonthDate: true,
       isPrevMonthDate: false,
