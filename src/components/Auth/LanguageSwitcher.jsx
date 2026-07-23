@@ -90,14 +90,18 @@ const LanguageSwitcher = () => {
                 onClick={() => {
                   localStorage.setItem(LANGUAGE_STORAGE_KEY, option.value);
                   window.dispatchEvent(
-                    new CustomEvent(LANGUAGE_CHANGE_EVENT, { detail: option.value }),
+                    new CustomEvent(LANGUAGE_CHANGE_EVENT, {
+                      detail: option.value,
+                    }),
                   );
                   setIsOpen(false);
                 }}
                 className="flex items-center gap-2 w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
               >
                 <span className="w-4 shrink-0 flex justify-center">
-                  {isSelected && <CheckedIcon className="text-blue-600 dark:text-blue-400" />}
+                  {isSelected && (
+                    <CheckedIcon className="text-blue-600 dark:text-blue-400" />
+                  )}
                 </span>
                 <span className="shrink-0">{FLAG_EMOJI[option.value]}</span>
                 <span className="flex-1 min-w-0 truncate text-gray-700 dark:text-slate-200">
@@ -109,12 +113,6 @@ const LanguageSwitcher = () => {
               </button>
             );
           })}
-
-          <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-slate-700 text-xs text-gray-500 dark:text-slate-400">
-            <GlobeOutlineIcon width={13} height={13} />
-            <span className="flex-1">{t("moreLanguages")}</span>
-            <NextChevron className="w-2 h-3 text-gray-300 dark:text-slate-600" />
-          </div>
         </div>
       )}
     </div>

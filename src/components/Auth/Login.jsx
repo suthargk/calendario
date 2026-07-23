@@ -4,7 +4,7 @@ import GoogleIcon from "../../assets/logo/GoogleIcon";
 import LogoIcon from "../../assets/logo/LogoIcon";
 import LockIcon from "../../assets/icons/LockIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
-import ZoomIcon from "../../assets/icons/ZoomIcon";
+import ZoomOriginalIcon from "../../assets/icons/ZoomOriginalIcon";
 import loginHeroDark from "../../assets/login/login-hero-dark.png";
 import loginHeroLight from "../../assets/login/login-hero-light.png";
 import { useTranslation } from "../../i18n";
@@ -141,7 +141,7 @@ const Login = ({
     },
     {
       id: "zoom",
-      Icon: ZoomIcon,
+      Icon: ZoomOriginalIcon,
       title: t("continueWithZoom"),
       subtitle: t("continueWithZoomSubtitle"),
       isLoading: isZoomLoading,
@@ -175,13 +175,15 @@ const Login = ({
           aria-hidden="true"
           className="w-full h-auto block dark:hidden"
         />
-        <img
-          draggable={false}
-          src={loginHeroDark}
-          alt=""
-          aria-hidden="true"
-          className="w-full h-auto hidden dark:block"
-        />
+        <div className="hidden dark:flex items-center justify-center -mx-3 -my-4 px-3 py-4 rounded-[2rem] bg-[radial-gradient(ellipse_65%_65%_at_50%_42%,rgba(59,130,246,0.30),rgba(99,102,241,0.14)_40%,transparent_72%)]">
+          <img
+            draggable={false}
+            src={loginHeroDark}
+            alt=""
+            aria-hidden="true"
+            className="w-full h-auto"
+          />
+        </div>
 
         <h2 className="mt-2 text-lg font-bold text-center text-gray-900 dark:text-slate-50 leading-tight">
           {t("loginHeadlinePrimary")}
