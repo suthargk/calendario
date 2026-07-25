@@ -152,6 +152,7 @@ const CalendarHeader = ({
                 <Calendar
                   setReset={setReset}
                   reset={reset}
+                  onClose={() => setIsFullCalendar(false)}
                   setIsEventSectionLoading={setIsEventSectionLoading}
                   setIsHolidaySectionLoading={setIsHolidaySectionLoading}
                 />

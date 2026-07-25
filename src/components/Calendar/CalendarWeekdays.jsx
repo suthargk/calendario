@@ -20,7 +20,7 @@ const CalendarWeekdays = () => {
         return (
           <th
             key={index}
-            className="p-2 text-center text-gray-500 dark:text-slate-400"
+            className="p-0.5 text-center text-[11px] font-normal text-gray-500 dark:text-slate-400"
           >
             {weekday}
           </th>
