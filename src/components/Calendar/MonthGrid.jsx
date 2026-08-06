@@ -3,13 +3,19 @@ import { useContext } from "react";
 import dayjs from "dayjs";
 
 import { AccentColorContext } from "../../App";
-import { bgColor, outlineColor, ringColor, textColor } from "../../color";
+import {
+  bgColor,
+  outlineColor,
+  ringColor,
+  subtleBgColor,
+  textColor,
+} from "../../color";
 import { getRowDates } from "../../utils";
 import CalendarWeekdays from "./CalendarWeekdays";
 
 const ROWS = 6;
 
-const MonthDayCell = ({ rowDate, isToday, isSelected, onSelect }) => {
+const MonthDayCell = ({ rowDate, isToday, isSelected, isInRange, onSelect }) => {
   const { accentColor } = useContext(AccentColorContext);
 
   return (
@@ -25,6 +31,8 @@ const MonthDayCell = ({ rowDate, isToday, isSelected, onSelect }) => {
             ? `${bgColor[accentColor].light} text-white hover:brightness-110`
             : isToday
             ? `font-semibold ${textColor[accentColor].dark} ring-1 ${ringColor[accentColor].dark} ${ringColor[accentColor].darkMode.dark} hover:bg-gray-100 dark:hover:bg-slate-700`
+            : isInRange
+            ? `${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} hover:brightness-95`
             : "hover:bg-gray-100 dark:hover:bg-slate-700"
         }`}
       >
@@ -38,7 +46,12 @@ const MonthDayCell = ({ rowDate, isToday, isSelected, onSelect }) => {
 // it computes its own layout (no Redux dependency), so browsing months in
 // the popover never touches the app's actual selected date or triggers a
 // fetch — only onSelectDay does that, in the parent.
-const MonthGrid = ({ viewYear, viewMonth, selectedDate, onSelectDay }) => {
+//
+// Two selection modes: the main calendar popover passes a single
+// `selectedDate`; the search filters' custom-range picker instead passes
+// `range` ({ from, to } dayjs values, either possibly null) — the endpoints
+// render as selected pills and the days between them get a subtle tint.
+const MonthGrid = ({ viewYear, viewMonth, selectedDate, onSelectDay, range }) => {
   const monthStart = dayjs(new Date(viewYear, viewMonth, 1));
   const firstDayOfMonth = Number(monthStart.format("d"));
   const daysInMonth = monthStart.daysInMonth();
@@ -77,14 +90,27 @@ const MonthGrid = ({ viewYear, viewMonth, selectedDate, onSelectDay }) => {
             <tr key={rowIndex} className="text-gray-800 dark:text-slate-200">
               {rowDates.map((rowDate, index) => {
                 const cellDate = resolveCellDate(rowDate);
+                const cellDay = dayjs(
+                  new Date(cellDate.year, cellDate.month, cellDate.date)
+                );
                 const isToday =
                   today.date() === cellDate.date &&
                   today.month() === cellDate.month &&
                   today.year() === cellDate.year;
-                const isSelected =
-                  selectedDate.date === cellDate.date &&
-                  selectedDate.month === cellDate.month &&
-                  selectedDate.year === cellDate.year;
+                const isSelected = range
+                  ? Boolean(
+                      (range.from && cellDay.isSame(range.from, "day")) ||
+                        (range.to && cellDay.isSame(range.to, "day"))
+                    )
+                  : selectedDate.date === cellDate.date &&
+                    selectedDate.month === cellDate.month &&
+                    selectedDate.year === cellDate.year;
+                const isInRange = Boolean(
+                  range?.from &&
+                    range?.to &&
+                    cellDay.isAfter(range.from, "day") &&
+                    cellDay.isBefore(range.to, "day")
+                );
 
                 return (
                   <MonthDayCell
@@ -92,6 +118,7 @@ const MonthGrid = ({ viewYear, viewMonth, selectedDate, onSelectDay }) => {
                     rowDate={rowDate}
                     isToday={isToday}
                     isSelected={isSelected}
+                    isInRange={isInRange}
                     onSelect={() => onSelectDay(cellDate)}
                   />
                 );

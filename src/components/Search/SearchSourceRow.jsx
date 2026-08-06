@@ -4,24 +4,33 @@ import CheckedRoundedIcon from "../../assets/icons/CheckedRoundedIcon";
 import GmailIcon from "../../assets/icons/GmailIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
+import ZoomIcon from "../../assets/icons/ZoomIcon";
 import { getCalendarDisplayName } from "../../hooks/useCalendarInfo";
 import { useTranslation } from "../../i18n";
 
 // One calendar's live status inside SearchProgressPanel: still searching,
 // responded with a count, or failed. `source.calendar` is the matching entry
 // from the provider's calendarList (see buildSearchSources in searchUtils.js)
-// — it can be null if that list hasn't loaded yet, in which case the row
-// falls back to a generic provider label instead of the real calendar name.
+// — it can be null if that list hasn't loaded yet (or, for Zoom, always —
+// Zoom has no calendar list of its own), in which case the row falls back
+// to a generic provider label instead of the real calendar name.
 const SearchSourceRow = ({ source }) => {
   const { t } = useTranslation();
   const { provider, calendar, status, count } = source;
 
-  const ProviderIcon = provider === "outlook" ? OutlookIcon : GmailIcon;
+  const ProviderIcon =
+    provider === "outlook"
+      ? OutlookIcon
+      : provider === "zoom"
+        ? ZoomIcon
+        : GmailIcon;
   const name = calendar
     ? getCalendarDisplayName(calendar, t)
     : provider === "outlook"
       ? "Outlook"
-      : "Google";
+      : provider === "zoom"
+        ? "Zoom"
+        : "Google";
   const dotColor = calendar?.backgroundColor || "#9CA3AF";
 
   return (
@@ -30,7 +39,6 @@ const SearchSourceRow = ({ source }) => {
         className="h-1.5 w-1.5 rounded-full shrink-0"
         style={{ backgroundColor: dotColor }}
       />
-      <ProviderIcon width={11} height={11} className="shrink-0 text-gray-400 dark:text-slate-400" />
       <span className="flex-1 min-w-0 text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap overflow-hidden text-ellipsis">
         {name}
       </span>
@@ -50,9 +58,7 @@ const SearchSourceRow = ({ source }) => {
             height={11}
             className="text-green-500 dark:text-green-400"
           />
-          <span className="tabular-nums text-right inline-block min-w-[1.25rem]">
-            {count}
-          </span>{" "}
+          <span className="tabular-nums text-right inline-block">{count}</span>
           {t("events")}
         </span>
       )}

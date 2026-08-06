@@ -49,7 +49,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // event (calendar interop, or a link pasted by hand) has no structured
 // field of its own, so it's recovered from the location/description text
 // instead, the same way a Meet link is recovered from an Outlook event.
-const normalizeGoogleEvent = (item, calendarId, calendarColor) => ({
+const normalizeGoogleEvent = (item, calendarId, calendarColor, calendarName) => ({
   ...item,
   calendarId,
   provider: "google",
@@ -63,6 +63,10 @@ const normalizeGoogleEvent = (item, calendarId, calendarColor) => ({
   // recognizes a calendar by, same value already shown as the dot next to
   // each calendar in FilterPanel/SearchProgressPanel.
   calendarColor,
+  // The calendar's display name (its `summary`), resolved the same way —
+  // lets search's `calendar:` operator match on what the user actually
+  // calls the calendar rather than its opaque id.
+  calendarName: calendarName || null,
 });
 
 // Google's Calendar API enforces a per-user QPS/burst limit that a batch of
@@ -175,9 +179,9 @@ const fetchGoogleEventItems = async ({
   };
 
   const fetchForCalendar = async (calendarId) => {
-    const calendarColor =
-      store.getState().calendars.list.find((cal) => cal.id === calendarId)?.backgroundColor ||
-      null;
+    const matchingCalendar = store.getState().calendars.list.find((cal) => cal.id === calendarId);
+    const calendarColor = matchingCalendar?.backgroundColor || null;
+    const calendarName = matchingCalendar?.summary || null;
     const request = () =>
       axios.get(
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
@@ -205,7 +209,7 @@ const fetchGoogleEventItems = async ({
         res = await request();
       }
       const items = (res.data.items || []).map((item) =>
-        normalizeGoogleEvent(item, calendarId, calendarColor)
+        normalizeGoogleEvent(item, calendarId, calendarColor, calendarName)
       );
       // Google always includes cancelled/deleted tombstones in a
       // singleEvents=false (masters) response regardless of `q` — it can't

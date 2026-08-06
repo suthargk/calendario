@@ -32,7 +32,10 @@ const EventDetailOverlayTitle = ({
 }) => {
   const { t } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
-  const organizerName = organizer.displayName || organizer.email || "";
+  // A cancelled-occurrence skeleton reaches this overlay with no organizer
+  // at all (see hydrateCancelledEvents in Search/searchUtils/eventHelpers.js)
+  // — the whole "by <organizer>" row is skipped below when there's no name.
+  const organizerName = organizer?.displayName || organizer?.email || "";
   const initials = organizerName ? generateUserProfile(organizerName) : "";
   const status = STATUS_STYLES[meetingStatus];
   const calendar = useCalendarInfo(calendarId, provider);
@@ -62,22 +65,24 @@ const EventDetailOverlayTitle = ({
             {summary ? summary : t("noTitle")}
           </h1>
 
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">{t("by")}</span>
-            {initials && (
-              <div
-                className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-medium uppercase ${accentBadgeClassName}`}
-              >
-                {initials}
-              </div>
-            )}
-            <span className="min-w-0 text-xs text-gray-700 dark:text-slate-200 truncate">
-              {organizerName}
-            </span>
-            <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded-full ${accentBadgeClassName}`}>
-              {t("organizer")}
-            </span>
-          </div>
+          {organizerName && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">{t("by")}</span>
+              {initials && (
+                <div
+                  className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-medium uppercase ${accentBadgeClassName}`}
+                >
+                  {initials}
+                </div>
+              )}
+              <span className="min-w-0 text-xs text-gray-700 dark:text-slate-200 truncate">
+                {organizerName}
+              </span>
+              <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded-full ${accentBadgeClassName}`}>
+                {t("organizer")}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

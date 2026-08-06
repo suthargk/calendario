@@ -57,7 +57,7 @@ const RESPONSE_STATUS_MAP = {
 const toUtcIso = (graphDateTime) =>
   graphDateTime.endsWith("Z") ? graphDateTime : `${graphDateTime}Z`;
 
-const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor) => {
+const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor, calendarName) => {
   const attendees = (event.attendees || []).map((attendee) => {
     const email = attendee.emailAddress?.address;
     const self =
@@ -130,6 +130,10 @@ const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor) => {
     // calendar's own assigned color, resolved from the calendar list at
     // fetch time.
     calendarColor: calendarColor || null,
+    // Same for the calendar's display name — Outlook's calendar list is
+    // itself normalized to expose it as `.summary` (see line ~505 below), so
+    // this reads identically to the Google half.
+    calendarName: calendarName || null,
     reminders: event.isReminderOn
       ? {
           useDefault: false,
@@ -245,9 +249,11 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds
   const refreshOnce = makeRefreshOnce();
 
   const fetchForCalendar = async (calendarId) => {
-    const calendarColor = store
+    const matchingCalendar = store
       .getState()
-      .outlookCalendars.list.find((cal) => cal.id === calendarId)?.backgroundColor;
+      .outlookCalendars.list.find((cal) => cal.id === calendarId);
+    const calendarColor = matchingCalendar?.backgroundColor;
+    const calendarName = matchingCalendar?.summary;
     const request = () =>
       axios.get(calendarViewUrl(calendarId), {
         headers: {
@@ -273,7 +279,7 @@ export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds
         res = await request();
       }
       const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor),
+        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName),
       );
       // Left unfiltered — same reasoning as the Google half in
       // services/index.js: the search page's own query-aware filtering
@@ -315,9 +321,11 @@ const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarP
   const refreshOnce = makeRefreshOnce();
 
   const fetchForCalendar = async (calendarId) => {
-    const calendarColor = store
+    const matchingCalendar = store
       .getState()
-      .outlookCalendars.list.find((cal) => cal.id === calendarId)?.backgroundColor;
+      .outlookCalendars.list.find((cal) => cal.id === calendarId);
+    const calendarColor = matchingCalendar?.backgroundColor;
+    const calendarName = matchingCalendar?.summary;
     const request = () =>
       axios.get(urlFor(calendarId), {
         headers: {
@@ -338,7 +346,7 @@ const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarP
         res = await request();
       }
       const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor),
+        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName),
       );
       // Left unfiltered — same reasoning as the Google half in
       // services/index.js: the search page's own query-aware filtering

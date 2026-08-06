@@ -127,6 +127,21 @@ export const parseCustomDateRangeValue = (value) => {
   return match ? { from: match[1], to: match[2] } : null;
 };
 
+// Resolves a `when:` chip's raw value (a preset id like "next-week" or a
+// custom "<from>..<to>" range) into a concrete [from, to] dayjs pair, or null
+// if it's unrecognized. Shared by buildChipPredicate's per-event check
+// (queryParser.js) and searchProviderEvents' request-narrowing fetch
+// (searchExecution.js) so the two can't drift on what a given value means.
+export const resolveWhenChipRange = (value) => {
+  const needle = (value || "").toLowerCase();
+  const customRange = parseCustomDateRangeValue(needle);
+  if (customRange) {
+    return [dayjs(customRange.from).startOf("day"), dayjs(customRange.to).endOf("day")];
+  }
+  const dateRangeFn = DATE_RANGE_KEYWORDS[WHEN_TO_DATE_RANGE_KEY[needle]];
+  return dateRangeFn ? dateRangeFn(dayjs()) : null;
+};
+
 // `has:` operator values FilterPanel's event-type buttons drive — a subset
 // of HAS_OPERATOR_VALUES' vocabulary (the aliases like "meetings"/
 // "attachment" exist for typed queries, not needed as separate buttons).
@@ -140,7 +155,11 @@ export const EVENT_TYPE_FILTER_OPTIONS = [
 // time to bucket by time-of-day, and their length isn't a meaningful
 // duration to compare against timed events, so both filters below treat
 // them as a non-match rather than e.g. always-morning or zero-length.
-const isAllDayEvent = (event) => !event.start?.dateTime;
+// A cancelled occurrence has no `start` at all, only `originalStartTime`
+// (see getEventStart in eventHelpers.js) — checking that too keeps a
+// cancelled timed occurrence from reading as all-day.
+const isAllDayEvent = (event) =>
+  !(event.start?.dateTime || event.originalStartTime?.dateTime);
 
 // `time:` operator values — buckets by the local hour the event *starts*,
 // half-open so the boundaries don't double-count (a 12:00 event is
@@ -440,6 +459,118 @@ export const ORGANIZER_FILTER_OPTIONS = [
   { id: "me", labelKey: "organizedByMe" },
   { id: "others", labelKey: "invitedByOthers" },
 ];
+
+// Every field whose value comes from a fixed vocabulary rather than free
+// text (attendee:/from:/color: — anything goes there, so there's nothing to
+// autocomplete or flag as a typo). Reuses the same *_FILTER_OPTIONS arrays
+// FilterPanel renders as buttons, so a suggestion's label is always the
+// exact translated text the user would also see there. true/false aren't
+// rendered as buttons anywhere (the panel exposes these three as plain
+// toggles instead), but are listed here so a typed `awaiting:false` etc.
+// isn't wrongly flagged as an unrecognized value.
+const BOOLEAN_VALUE_OPTIONS = [
+  { id: "true", labelKey: "booleanTrue" },
+  { id: "false", labelKey: "booleanFalse" },
+];
+
+export const FIELD_VALUE_OPTIONS = {
+  when: [...DATE_FILTER_OPTIONS, ...PAST_DATE_FILTER_OPTIONS],
+  has: EVENT_TYPE_FILTER_OPTIONS,
+  time: TIME_OF_DAY_FILTER_OPTIONS,
+  duration: DURATION_FILTER_OPTIONS,
+  rsvp: RSVP_STATUS_FILTER_OPTIONS,
+  status: EVENT_STATUS_FILTER_OPTIONS,
+  recurring: RECURRING_FILTER_OPTIONS,
+  size: SIZE_FILTER_OPTIONS,
+  platform: VIDEO_PLATFORM_FILTER_OPTIONS,
+  location: LOCATION_FILTER_OPTIONS,
+  organizer: ORGANIZER_FILTER_OPTIONS,
+  description: DESCRIPTION_FILTER_OPTIONS,
+  filetype: FILETYPE_FILTER_OPTIONS,
+  awaiting: BOOLEAN_VALUE_OPTIONS,
+  conflicts: BOOLEAN_VALUE_OPTIONS,
+  external: BOOLEAN_VALUE_OPTIONS,
+};
+
+export const hasFixedVocabulary = (field) => Boolean(FIELD_VALUE_OPTIONS[field]);
+
+// `has:` and `when:` each accept a wider vocabulary than what
+// FIELD_VALUE_OPTIONS/FilterPanel offer as buttons — has:'s aliases (see
+// HAS_OPERATOR_VALUES) and when:'s custom "<from>..<to>" range aren't
+// suggested by autocomplete (the buttons are the canonical/discoverable
+// form) but are still valid, so they shouldn't get flagged as a typo either.
+export const isKnownFieldValue = (field, value) => {
+  const needle = (value || "").toLowerCase();
+  if (!needle) return true;
+  const options = FIELD_VALUE_OPTIONS[field];
+  if (options?.some((option) => option.id === needle)) return true;
+  if (field === "has") return Boolean(HAS_OPERATOR_VALUES[needle]);
+  if (field === "when") return Boolean(parseCustomDateRangeValue(needle));
+  return !options;
+};
+
+// Suggestions for the field-value autocomplete dropdown — every vocabulary
+// value whose id starts with whatever's been typed so far after the colon.
+export const getFieldValueSuggestions = (field, partialValue) => {
+  const options = FIELD_VALUE_OPTIONS[field];
+  if (!options) return [];
+  const needle = (partialValue || "").toLowerCase();
+  return options.filter((option) => option.id.startsWith(needle));
+};
+
+const levenshteinDistance = (a, b) => {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dist = Array.from({ length: rows }, (_, i) => {
+    const row = new Array(cols).fill(0);
+    row[0] = i;
+    return row;
+  });
+  for (let j = 1; j < cols; j++) dist[0][j] = j;
+
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dist[i][j] = Math.min(
+        dist[i - 1][j] + 1,
+        dist[i][j - 1] + 1,
+        dist[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return dist[rows - 1][cols - 1];
+};
+
+// Nearest known value for a field's unrecognized input, for a "did you
+// mean" suggestion — null if nothing is close enough to be worth surfacing
+// (an unrelated word shouldn't get "corrected" into a random vocabulary
+// value purely for being the least-bad match among a short, unrelated
+// list). The threshold scales with word length since a fixed distance would
+// be too lenient on short ids ("yes"/"no") and too strict on long ones.
+const SUGGESTION_MAX_DISTANCE_RATIO = 0.4;
+
+export const findClosestFieldValue = (field, value) => {
+  const options = FIELD_VALUE_OPTIONS[field];
+  const needle = (value || "").toLowerCase();
+  if (!options || !needle) return null;
+
+  let best = null;
+  let bestDistance = Infinity;
+  options.forEach(({ id }) => {
+    const distance = levenshteinDistance(needle, id);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = id;
+    }
+  });
+
+  if (!best || bestDistance === 0) return null;
+  const maxDistance = Math.max(
+    1,
+    Math.ceil(Math.max(needle.length, best.length) * SUGGESTION_MAX_DISTANCE_RATIO)
+  );
+  return bestDistance <= maxDistance ? best : null;
+};
 
 // `external:true` — at least one other attendee's email domain differs from
 // the signed-in user's own. There's no separately-stored "my email" to read

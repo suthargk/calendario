@@ -87,6 +87,20 @@ export const formatDurationShort = (totalMinutes) => {
   return `${hours}h ${minutes}m`;
 };
 
+// Calendar-day span (inclusive) between two instants, ignoring time-of-day —
+// e.g. Jul 30 11pm -> Aug 2 1am is 4 days, not the ~3.1 that dividing the raw
+// millisecond gap by 86400000 would give, and doing it this way instead of
+// via UTC-day math sidesteps DST-transition drift.
+export const getCalendarDaySpan = (startDateTime, endDateTime) => {
+  const start = new Date(startDateTime);
+  const end = new Date(endDateTime);
+  const toDayNumber = (date) =>
+    Math.floor(
+      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000,
+    );
+  return toDayNumber(end) - toDayNumber(start) + 1;
+};
+
 export const formatEventDateTime = (dateTime, timeFormat) => {
   const hourMode = timeFormat === "24" ? "24" : "12";
   const date = parseEventInstant(dateTime);
@@ -94,6 +108,7 @@ export const formatEventDateTime = (dateTime, timeFormat) => {
   if (!date) {
     return {
       fullDate: "",
+      shortDate: "",
       time: "",
       hourMinute: "",
       period: null,
@@ -106,10 +121,19 @@ export const formatEventDateTime = (dateTime, timeFormat) => {
     year: "numeric",
   }).format(date);
 
+  // Year-less variant for compact spots (card time range, inline detail row)
+  // that disambiguate an overnight/multi-day event without the extra width
+  // a full "MMM dd, yyyy" date would take.
+  const shortDate = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+  }).format(date);
+
   const { time, hourMinute, period } = formatTimeParts(date, hourMode);
 
   return {
     fullDate,
+    shortDate,
     time,
     hourMinute,
     period,

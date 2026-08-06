@@ -35,7 +35,7 @@ const ProviderCard = ({
         <SpinnerIcon
           width={14}
           height={14}
-          className="shrink-0 text-gray-300 dark:text-slate-600 fill-blue-600 dark:fill-blue-400"
+          className="shrink-0 text-blue-600 dark:text-blue-400"
         />
       )}
     </button>

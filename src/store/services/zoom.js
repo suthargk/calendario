@@ -108,6 +108,10 @@ const normalizeZoomMeeting = (meeting, attendees) => {
     hangoutLink: meeting.join_url,
     htmlLink: meeting.join_url,
     calendarColor: ZOOM_BRAND_COLOR,
+    // Zoom has no calendar list of its own (see buildSearchSources in
+    // searchUtils/searchExecution.js) — every meeting reads as belonging to
+    // this one synthetic "Zoom" calendar, so `calendar:zoom` matches it.
+    calendarName: "Zoom",
     reminders: { useDefault: false, overrides: [] },
   };
 };
@@ -145,6 +149,10 @@ const normalizeZoomOccurrence = (meeting, occurrence, attendees) => {
     hangoutLink: meeting.join_url,
     htmlLink: meeting.join_url,
     calendarColor: ZOOM_BRAND_COLOR,
+    // Zoom has no calendar list of its own (see buildSearchSources in
+    // searchUtils/searchExecution.js) — every meeting reads as belonging to
+    // this one synthetic "Zoom" calendar, so `calendar:zoom` matches it.
+    calendarName: "Zoom",
     reminders: { useDefault: false, overrides: [] },
   };
 };

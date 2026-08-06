@@ -30,6 +30,7 @@ import {
   getEventLeftBorderColorClass,
   HeadingTextColor,
   outlineColor,
+  subtleBgColor,
   textColor,
 } from "../../../../color";
 import { useTranslation } from "../../../../i18n";
@@ -62,8 +63,15 @@ const CalendarEventCard = ({
     summary,
     hangoutLink = "",
     description = "",
-    start,
-    end,
+    // A cancelled occurrence can arrive with no start/end at all (Google
+    // returns those as skeletons — see hydrateCancelledEvents in
+    // Search/searchUtils/eventHelpers.js). The search path hydrates them
+    // before they get here, but default to empty objects so any other
+    // caller degrades to the "All day"/blank-time rendering the
+    // null-safe formatters below produce instead of crashing on
+    // `start.dateTime`.
+    start = {},
+    end = {},
     organizer,
     attendees = [],
     color,
@@ -91,6 +99,12 @@ const CalendarEventCard = ({
     () => formatEventDateTime(end.dateTime, timeFormat),
     [end.dateTime, timeFormat],
   );
+
+  // Overnight/multi-day events need the end date spelled out somewhere, or
+  // e.g. "10:00 PM - 1:00 AM" reads as ending before it starts.
+  const isCrossDay =
+    Boolean(start.dateTime && end.dateTime) &&
+    startTimeFormat.shortDate !== endTimeFormat.shortDate;
 
   const [now, setNow] = useState(() => new Date());
 
@@ -276,11 +290,24 @@ const CalendarEventCard = ({
             )}
           </div>
           <p
-            className={`text-xs opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400`}
+            className={`text-xs opacity-75 dark:opacity-100 ${textColor[color].darkest} dark:text-slate-400 flex items-center gap-1.5`}
           >
-            {start.dateTime
-              ? `${startTimeFormat.time} - ${endTimeFormat.time}`
-              : t("allDay")}
+            {start.dateTime ? (
+              <>
+                <span>
+                  {startTimeFormat.time} - {endTimeFormat.time}
+                </span>
+                {isCrossDay && (
+                  <span
+                    className={`shrink-0 inline-flex items-center px-1.5 rounded-full text-[10px] font-medium border ${subtleBgColor[color].light} ${subtleBgColor[color].darkMode.dark} ${borderColor[color].dark} ${borderColor[color].darkMode.dark} ${textColor[color].dark}`}
+                  >
+                    {endTimeFormat.shortDate}
+                  </span>
+                )}
+              </>
+            ) : (
+              t("allDay")
+            )}
           </p>
           {isOpen && (
             <p

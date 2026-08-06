@@ -9,10 +9,19 @@ import NextChevron from "../../assets/icons/NextChevron";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import ZoomIcon from "../../assets/icons/ZoomIcon";
 import useTimeFormat from "../../hooks/useTimeFormat";
-import { bgColor, borderColor, outlineColor, subtleBgColor } from "../../color";
+import {
+  bgColor,
+  borderColor,
+  outlineColor,
+  subtleBgColor,
+  textColor,
+} from "../../color";
 import { useTranslation } from "../../i18n";
-import { formatEventDateTime } from "../../utils/timeFormat";
-import { getEventStart } from "./searchUtils";
+import {
+  formatEventDateTime,
+  getCalendarDaySpan,
+} from "../../utils/timeFormat";
+import { getEventEnd, getEventStart } from "./searchUtils";
 
 const HighlightedText = ({ text, query }) => {
   if (!query) return text;
@@ -49,15 +58,44 @@ const SearchEventRow = ({
   const { accentColor } = useContext(AccentColorContext);
 
   const startDateTime = getEventStart(event);
-  const isAllDay = !event.start?.dateTime;
+  const endDateTime = getEventEnd(event);
+  // originalStartTime covers cancelled occurrences, which carry no `start`
+  // at all (same fallback as getEventStart) — without it a cancelled timed
+  // event would render as "All day".
+  const isAllDay = !(event.start?.dateTime || event.originalStartTime?.dateTime);
 
-  const { fullDate, time } = useMemo(
+  const { fullDate, shortDate, time } = useMemo(
     () => formatEventDateTime(startDateTime, timeFormat),
     [startDateTime, timeFormat],
   );
 
+  const endFormat = useMemo(
+    () => formatEventDateTime(endDateTime, timeFormat),
+    [endDateTime, timeFormat],
+  );
+
+  // All-day multi-day events store an exclusive `end.date` (a day past the
+  // last shown day), so span math only applies to timed events here — same
+  // scope as the cross-day badge on the main calendar card.
+  const isMultiDay =
+    !isAllDay && Boolean(endDateTime) && shortDate !== endFormat.shortDate;
+
+  const dateLabel = isMultiDay
+    ? new Date(startDateTime).getFullYear() ===
+      new Date(endDateTime).getFullYear()
+      ? `${shortDate} – ${endFormat.fullDate}`
+      : `${fullDate} – ${endFormat.fullDate}`
+    : fullDate;
+
+  const dayCount = isMultiDay
+    ? getCalendarDaySpan(startDateTime, endDateTime)
+    : null;
+
   const timeLabel = isAllDay ? t("allDay") : time;
   const colorDotClass = bgColor[event.color]?.dark || "bg-blue-500";
+  const dayCountBadgeClasses = event.color
+    ? `${subtleBgColor[event.color].light} ${subtleBgColor[event.color].darkMode.dark} ${borderColor[event.color].dark} ${borderColor[event.color].darkMode.dark} ${textColor[event.color].dark}`
+    : "bg-gray-100 dark:bg-slate-700 border-gray-200 dark:border-slate-600 text-gray-600 dark:text-slate-300";
   const providerIcon =
     event.provider === "outlook" ? (
       <OutlookIcon width={14} height={14} className="shrink-0" />
@@ -110,11 +148,28 @@ const SearchEventRow = ({
         className={`z-10 shrink-0 w-2 h-2 rounded-full ${colorDotClass}`}
       ></span>
       <div className="z-10 flex-1 min-w-0">
-        <p className="text-sm text-gray-700 dark:text-slate-50 whitespace-nowrap overflow-hidden text-ellipsis">
-          <HighlightedText text={event.summary || t("noTitle")} query={query} />
+        <p className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-slate-50">
+          <span className="min-w-0 whitespace-nowrap overflow-hidden text-ellipsis">
+            <HighlightedText
+              text={event.summary || t("noTitle")}
+              query={query}
+            />
+          </span>
+          {event.status === "cancelled" && (
+            <span className="shrink-0 text-[10px] font-medium leading-none px-1.5 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+              {t("cancelled")}
+            </span>
+          )}
+          {isMultiDay && (
+            <span
+              className={`shrink-0 text-[10px] font-medium leading-none px-1.5 py-0.5 rounded-full border ${dayCountBadgeClasses}`}
+            >
+              {dayCount}d
+            </span>
+          )}
         </p>
-        <p className="text-xs text-gray-500 dark:text-slate-400 whitespace-nowrap overflow-hidden text-ellipsis">
-          {fullDate} · {timeLabel}
+        <p className="text-[11px] text-gray-500 dark:text-slate-400 whitespace-nowrap overflow-hidden text-ellipsis">
+          {dateLabel} · {timeLabel}
           {event.location ? ` · ${event.location}` : ""}
         </p>
       </div>

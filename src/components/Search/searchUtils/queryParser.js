@@ -3,31 +3,61 @@ import dayjs from "dayjs";
 import { getEventEnd, getEventStart } from "./eventHelpers";
 import {
   COLOR_TEST,
-  DATE_RANGE_KEYWORDS,
   DESCRIPTION_TESTS,
   DURATION_TESTS,
   EVENT_STATUS_TESTS,
+  FIELD_VALUE_OPTIONS,
   FILETYPE_TESTS,
+  findClosestFieldValue,
   hasAttendeesAwaitingResponse,
+  hasFixedVocabulary,
   HAS_OPERATOR_VALUES,
   hasExternalAttendees,
+  isKnownFieldValue,
   LOCATION_TESTS,
   ORGANIZER_TESTS,
-  parseCustomDateRangeValue,
   PLATFORM_TESTS,
   RECURRING_TESTS,
+  resolveWhenChipRange,
   RSVP_STATUS_TESTS,
   SIZE_TESTS,
   TIME_OF_DAY_TESTS,
-  WHEN_TO_DATE_RANGE_KEY,
 } from "./filterFields";
+
+// Field names OPERATOR_TOKEN_RE (below) recognizes — kept as its own list so
+// findTokenAtCaret can check a bare "field:" prefix the same way even before
+// enough of the value has been typed for that regex to match a full token
+// (it requires at least one value character).
+const OPERATOR_FIELD_NAMES = [
+  "attendee",
+  "attendees",
+  "from",
+  "calendar",
+  "has",
+  "when",
+  "time",
+  "duration",
+  "status",
+  "rsvp",
+  "awaiting",
+  "recurring",
+  "size",
+  "platform",
+  "location",
+  "conflicts",
+  "organizer",
+  "external",
+  "description",
+  "filetype",
+  "color",
+];
 
 // Recognizes "field:value" operator tokens anywhere in a query — e.g.
 // "attendee:alex has:meeting from:google standup" — alongside plain free
 // text. A value can be quoted to include spaces or a comma-separated list
 // ('attendee:"Alex Kim, Sam, Priya"' — see buildChipPredicate).
 const OPERATOR_TOKEN_RE =
-  /\b(attendees?|from|has|when|time|duration|status|rsvp|awaiting|recurring|size|platform|location|conflicts|organizer|external|description|filetype|color):("[^"]*"|\S+)/gi;
+  /\b(attendees?|from|calendar|has|when|time|duration|status|rsvp|awaiting|recurring|size|platform|location|conflicts|organizer|external|description|filetype|color):("[^"]*"|\S+)/gi;
 
 const stripQuotes = (value) =>
   value.length >= 2 && value.startsWith('"') && value.endsWith('"')
@@ -92,6 +122,120 @@ export const tokenizeQueryForHighlight = (query) => {
 export const removeQueryToken = (query, raw) =>
   query.replace(raw, " ").replace(/\s+/g, " ").trim();
 
+// Swaps one previously-parsed chip's exact raw token for a new one (e.g.
+// "time:mornign" -> "time:morning") — the "apply this fix" half of the
+// did-you-mean flow below, mirroring removeQueryToken's "just cut it out"
+// approach of operating on the exact substring rather than re-serializing
+// the whole query.
+export const replaceQueryToken = (query, raw, nextToken) =>
+  query.replace(raw, nextToken);
+
+// The whitespace-delimited token the caret currently sits inside (or at the
+// end of), split into its field/value halves if it looks like an operator
+// token being typed. Used to drive the field-value autocomplete dropdown
+// while the user is still mid-token — a bare "time:" (no value yet, or a
+// partial one like "time:mo") has nothing for OPERATOR_TOKEN_RE to match
+// (it requires at least one value character), so that regex alone can't
+// tell the dropdown what to show until the user has already finished typing.
+export const findTokenAtCaret = (query, caretIndex) => {
+  let start = caretIndex;
+  while (start > 0 && !/\s/.test(query[start - 1])) start -= 1;
+  let end = caretIndex;
+  while (end < query.length && !/\s/.test(query[end])) end += 1;
+
+  const token = query.slice(start, end);
+  const match = /^([a-zA-Z]+):(.*)$/.exec(token);
+  if (!match) return null;
+
+  const field = match[1].toLowerCase();
+  if (!OPERATOR_FIELD_NAMES.includes(field)) return null;
+
+  return { field, value: match[2], start, end };
+};
+
+// Same completed-token shape as parseSearchQuery's chips, but only the
+// subset that should visually convert into an inline pill inside the search
+// bar right now (see index.jsx) — stricter than "parses as a chip" (used
+// everywhere else, for filtering/typo-detection/badge counts), which treats
+// any "field:value" as complete the instant a value character follows the
+// colon. That blanket rule is fine for filtering (an unrecognized value
+// just matches everything — see buildChipPredicate) but would be jarring
+// here: "duration:u" would snap into a pill after a single keystroke, well
+// before the user finished typing "under-30".
+//
+// A fixed-vocabulary field (when/time/duration/...) confirms the instant
+// its value exactly matches a known id — that's the "recognize as soon as
+// it's valid" behavior the inline-chip UI is for. A free-text field
+// (attendee:/from:/color:) has no vocabulary to validate against, so
+// there's no way to tell "done typing" from "still typing" except by
+// whether anything follows it in the query — it only confirms once the
+// user has moved on to something else. `isProperPrefixOfAnother` guards a
+// narrow edge case in has:'s vocabulary (attendee vs. attendees): without
+// it, typing "has:attendee" would confirm immediately, one keystroke before
+// the user could finish typing "has:attendees".
+export const getConfirmedChips = (query) => {
+  const chips = [];
+  const re = new RegExp(OPERATOR_TOKEN_RE.source, "gi");
+  let match;
+
+  while ((match = re.exec(query))) {
+    const [full, rawField, rawValue] = match;
+    const field = rawField.toLowerCase();
+    const value = stripQuotes(rawValue);
+    if (!value) continue;
+
+    const start = match.index;
+    const end = start + full.length;
+    const hasTrailingContent = end !== query.length;
+
+    let isConfirmed;
+    if (hasFixedVocabulary(field)) {
+      const needle = value.toLowerCase();
+      const isProperPrefixOfAnother = FIELD_VALUE_OPTIONS[field]?.some(
+        (option) => option.id !== needle && option.id.startsWith(needle)
+      );
+      isConfirmed = isKnownFieldValue(field, value) && (!isProperPrefixOfAnother || hasTrailingContent);
+    } else {
+      isConfirmed = hasTrailingContent;
+    }
+
+    if (isConfirmed) chips.push({ field, value, raw: full, start, end });
+  }
+
+  return chips;
+};
+
+// The query text that isn't part of any confirmed chip (see above) — plain
+// free-text words, an in-progress partial token, or a completed-but-
+// unrecognized one (a typo like time:mornign, which findSuggestableChipTypos
+// below still flags even though it stays plain text here rather than a
+// pill). This is what the search bar's actual <input> displays and edits;
+// confirmed chips render as separate pill elements before it.
+export const getUnconfirmedQueryText = (query, confirmedChips) => {
+  let result = "";
+  let lastIndex = 0;
+  confirmedChips.forEach((chip) => {
+    result += query.slice(lastIndex, chip.start);
+    lastIndex = chip.end;
+  });
+  result += query.slice(lastIndex);
+  return result.replace(/\s+/g, " ").trimStart();
+};
+
+// Completed operator chips whose value doesn't match its field's fixed
+// vocabulary but has a close-enough vocabulary value to suggest instead —
+// surfaced as an inline "did you mean" hint rather than left as a silently-
+// ignored filter (see buildChipPredicate below, which treats an
+// unrecognized value as "match everything" for that field, so a typo like
+// time:mornign currently fails open instead of erroring).
+export const findSuggestableChipTypos = (chips) =>
+  chips
+    .filter(
+      (chip) => hasFixedVocabulary(chip.field) && !isKnownFieldValue(chip.field, chip.value)
+    )
+    .map((chip) => ({ ...chip, suggestion: findClosestFieldValue(chip.field, chip.value) }))
+    .filter((chip) => chip.suggestion);
+
 // ANDs every operator chip into a single predicate: attendee: substring-
 // matches an attendee's name/email, from: substring-matches the organizer's
 // name/email (so "from:google" matches "alex@google.com"), has: checks the
@@ -149,22 +293,25 @@ export const buildChipPredicate = (chips) => {
           event.organizer?.displayName?.toLowerCase().includes(needle)
         );
       }
+      if (field === "calendar") {
+        // calendarName is resolved from the calendar list at fetch time (see
+        // normalizeGoogleEvent/normalizeOutlookEvent) and can be null if that
+        // calendar wasn't found there (e.g. one that's since been removed) —
+        // falls back to the raw id so a query like `calendar:zoom` or
+        // `calendar:primary` still matches.
+        return (
+          event.calendarName?.toLowerCase().includes(needle) ||
+          event.calendarId?.toLowerCase().includes(needle)
+        );
+      }
       if (field === "has") {
         const test = HAS_OPERATOR_VALUES[needle];
         return test ? test(event) : true;
       }
       if (field === "when") {
-        const customRange = parseCustomDateRangeValue(needle);
-        let from;
-        let to;
-        if (customRange) {
-          from = dayjs(customRange.from).startOf("day");
-          to = dayjs(customRange.to).endOf("day");
-        } else {
-          const dateRangeFn = DATE_RANGE_KEYWORDS[WHEN_TO_DATE_RANGE_KEY[needle]];
-          if (!dateRangeFn) return true;
-          [from, to] = dateRangeFn(dayjs());
-        }
+        const range = resolveWhenChipRange(needle);
+        if (!range) return true;
+        const [from, to] = range;
         const start = dayjs(getEventStart(event));
         const end = dayjs(getEventEnd(event));
         return start.valueOf() <= to.valueOf() && end.valueOf() >= from.valueOf();

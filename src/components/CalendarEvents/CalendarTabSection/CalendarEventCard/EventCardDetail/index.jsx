@@ -105,12 +105,21 @@ const EventCardDetail = ({
   // lives on the master.
   const isRecurringEvent = Boolean(event.recurringEventId);
 
+  // Same rationale as the collapsed card: without this an overnight event's
+  // time row reads as ending before it starts.
+  const isCrossDay =
+    Boolean(event.start?.dateTime && event.end?.dateTime) &&
+    startTimeFormat.shortDate !== endTimeFormat.shortDate;
+
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
   const [moreOptionMenuPosition, setMoreOptionMenuPosition] = useState(null);
   const moreOptionButtonRef = useRef(null);
   const moreOptionMenuRef = useRef(null);
   const [isAlertOverlayOpen, setIsAlertOverlayOpen] = useState(false);
-  const organizerName = organizer.displayName || organizer.email;
+  // A cancelled-occurrence skeleton has no organizer at all (see
+  // hydrateCancelledEvents in Search/searchUtils/eventHelpers.js) — its
+  // organizer row below is skipped rather than shown blank.
+  const organizerName = organizer?.displayName || organizer?.email;
   const [isButtonLoading, setIsButtonLoading] = useState(false);
   const [isEventDetailOverlayOpen, setIsEventDetailOverlayOpen] =
     useState(false);
@@ -368,7 +377,9 @@ const EventCardDetail = ({
           }
         >
           <p className="text-sm dark:text-slate-50">
-            {startTimeFormat.time} - {endTimeFormat.time}
+            {isCrossDay
+              ? `${startTimeFormat.shortDate}, ${startTimeFormat.time} - ${endTimeFormat.shortDate}, ${endTimeFormat.time}`
+              : `${startTimeFormat.time} - ${endTimeFormat.time}`}
           </p>
         </EventCardDetailItem>
 
@@ -409,19 +420,21 @@ const EventCardDetail = ({
           }
         />
 
-        <EventCardDetailItem
-          icon={
-            <OrganizerIcon
-              width={14}
-              height={14}
-              className="text-gray-600 dark:text-slate-50"
-            />
-          }
-        >
-          <p className="text-sm dark:text-slate-50">
-            {truncateText(organizerName)}
-          </p>
-        </EventCardDetailItem>
+        {organizerName && (
+          <EventCardDetailItem
+            icon={
+              <OrganizerIcon
+                width={14}
+                height={14}
+                className="text-gray-600 dark:text-slate-50"
+              />
+            }
+          >
+            <p className="text-sm dark:text-slate-50">
+              {truncateText(organizerName)}
+            </p>
+          </EventCardDetailItem>
+        )}
 
         {hangoutLink ? (
           <EventCardDetailItem
@@ -581,7 +594,7 @@ const EventCardDetail = ({
               className="relative flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-500 bg-red-500 p-1.5 text-sm font-medium text-white duration-200 hover:border-red-400 hover:bg-red-400 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-500 dark:hover:bg-red-500"
             >
               {isButtonLoading ? (
-                <SpinnerIcon width={14} height={14} className="fill-white" />
+                <SpinnerIcon width={14} height={14} className="text-white" />
               ) : (
                 <TrashIcon width={14} height={14} />
               )}

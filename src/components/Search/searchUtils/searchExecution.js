@@ -7,8 +7,13 @@ import {
   searchEventItems,
   searchEventOccurrenceItems,
 } from "../../../store/services";
-import { eventMatchesQuery, getEventEnd, getEventStart } from "./eventHelpers";
-import { findConflictingEventKeys, getSmartFilter } from "./filterFields";
+import {
+  eventMatchesQuery,
+  getEventEnd,
+  getEventStart,
+  hydrateCancelledEvents,
+} from "./eventHelpers";
+import { findConflictingEventKeys, getSmartFilter, resolveWhenChipRange } from "./filterFields";
 import { buildChipPredicate, parseSearchQuery, wantsCancelledEvents } from "./queryParser";
 
 // Colors already assigned to events currently loaded in the main calendar
@@ -35,6 +40,7 @@ export const buildSearchSources = ({
   isOutlookSignedIn,
   outlookCalendarList,
   outlookEnabledIds,
+  isZoomSignedIn,
 }) => {
   const sources = [];
 
@@ -70,14 +76,33 @@ export const buildSearchSources = ({
     });
   }
 
+  // Zoom has no calendar list of its own (see fetchZoomEventsForRange /
+  // searchZoomEvents in store/services/zoom.js) — every meeting belongs
+  // directly to the signed-in user, reported under the single synthetic
+  // "zoom" calendarId those always use, so there's exactly one source row
+  // rather than one per calendar.
+  if (isZoomSignedIn) {
+    sources.push({
+      key: "zoom-zoom",
+      provider: "zoom",
+      calendarId: "zoom",
+      calendar: null,
+      status: "pending",
+      count: 0,
+    });
+  }
+
   return sources;
 };
 
 // The same key scheme buildSearchSources uses, applied to a single
 // onCalendarProgress event — lets the search UI find which source row a
 // progress update belongs to.
-export const searchSourceKey = (provider, calendarId) =>
-  provider === "outlook" ? `outlook-${calendarId ?? "default"}` : `google-${calendarId}`;
+export const searchSourceKey = (provider, calendarId) => {
+  if (provider === "outlook") return `outlook-${calendarId ?? "default"}`;
+  if (provider === "zoom") return "zoom-zoom";
+  return `google-${calendarId}`;
+};
 
 export const searchProviderEvents = async (
   query,
@@ -86,11 +111,28 @@ export const searchProviderEvents = async (
   const normalizedQuery = query.trim().toLowerCase();
   const { chips } = parseSearchQuery(query);
   const includeCancelled = wantsCancelledEvents(chips);
-  // Chip operators (attendee:/from:/has:) take priority: a query built out of
-  // them isn't a phrase either provider's own text search understands, so it
-  // skips getSmartFilter and always falls to the broad-fetch-then-locally-
-  // filter path below, same as a property keyword does.
-  const smartFilter = chips.length ? null : getSmartFilter(normalizedQuery);
+
+  // A `when:` chip (FilterPanel's date buttons, or a custom "<from>..<to>"
+  // range) carries a concrete date range same as a typed "today"/"next week"
+  // phrase does — it should narrow the actual fetch the same way, not fall
+  // through to the broad default window below just because it's a chip.
+  // Any *other* chips alongside it (attendee:/status:/...) still get
+  // enforced afterward by searchEvents' local buildChipPredicate pass over
+  // whatever this narrowed fetch returns.
+  const whenChip = chips.find((chip) => chip.field === "when");
+  const whenRange = whenChip ? resolveWhenChipRange(whenChip.value) : null;
+
+  // Chip operators (attendee:/from:/has:) take priority over the rest of
+  // getSmartFilter: a query built out of them isn't a phrase either
+  // provider's own text search understands, so it skips getSmartFilter and
+  // falls to the broad-fetch-then-locally-filter path below, same as a
+  // property keyword does — unless a when: chip above already resolved a
+  // date range to fetch instead.
+  const smartFilter = whenRange
+    ? { kind: "dateRange", from: whenRange[0], to: whenRange[1] }
+    : chips.length
+      ? null
+      : getSmartFilter(normalizedQuery);
 
   // A date-scoped term ("today", "next week", ...) fetches just that range —
   // unioning in a literal text search for the term itself let any event whose
@@ -105,9 +147,9 @@ export const searchProviderEvents = async (
       calendarIds,
       signal,
     });
-    return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
-      (event) => includeCancelled || event.status !== "cancelled"
-    );
+    return hydrateCancelledEvents(
+      getColorOnEventCard({ items }, getExistingColoredItems())
+    ).filter((event) => includeCancelled || event.status !== "cancelled");
   }
 
   // A property term ("meeting", "attachments", ...) or a chip query can't be
@@ -119,9 +161,9 @@ export const searchProviderEvents = async (
     calendarIds,
     signal,
   });
-  return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
-    (event) => includeCancelled || event.status !== "cancelled"
-  );
+  return hydrateCancelledEvents(
+    getColorOnEventCard({ items }, getExistingColoredItems())
+  ).filter((event) => includeCancelled || event.status !== "cancelled");
 };
 
 // "Show more months": occurrence-only search over an additional window.
@@ -129,9 +171,9 @@ export const searchProviderEvents = async (
 export const fetchMoreEventOccurrences = async (query, { timeMin, timeMax }) => {
   const includeCancelled = wantsCancelledEvents(parseSearchQuery(query).chips);
   const items = await searchEventOccurrenceItems({ query, timeMin, timeMax });
-  return getColorOnEventCard({ items }, getExistingColoredItems()).filter(
-    (event) => includeCancelled || event.status !== "cancelled"
-  );
+  return hydrateCancelledEvents(
+    getColorOnEventCard({ items }, getExistingColoredItems())
+  ).filter((event) => includeCancelled || event.status !== "cancelled");
 };
 
 // Store events win over search-index copies of the same event: they carry the
@@ -158,8 +200,10 @@ export const searchEvents = (events, query) => {
   // own final filter for the server-matched (non-chip) path below — unless
   // the query explicitly opted in via `status:cancelled`, the one case with
   // any reason to check for them at all.
+  // Hydrated here too (not just in searchProviderEvents) because this path
+  // also receives store events from the main view, which arrive un-hydrated.
   const candidates = wantsCancelledEvents(chips)
-    ? events
+    ? hydrateCancelledEvents(events)
     : events.filter((event) => event.status !== "cancelled");
 
   // `conflicts:true` narrows the candidate array itself (see

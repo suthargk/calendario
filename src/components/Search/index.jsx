@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import { AccentColorContext } from "../../App";
+import AlertCircleIcon from "../../assets/icons/AlertCircleIcon";
 import AttendeeOutlineIcon from "../../assets/icons/AttendeeOutlineIcon";
 import CalendarCheckIcon from "../../assets/icons/CalendarCheckIcon";
 import CalendarIcon from "../../assets/icons/CalendarIcon";
@@ -16,6 +17,7 @@ import GoogleMeetIcon from "../../assets/icons/GoogleMeetIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import ZoomIcon from "../../assets/icons/ZoomIcon";
 import PaperclipIcon from "../../assets/icons/PaperclipIcon";
+import RefreshIcon from "../../assets/icons/RefreshIcon";
 import SearchIcon from "../../assets/icons/SearchIcon";
 import SparkleIcon from "../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
@@ -37,6 +39,7 @@ import {
   SEARCH_OCCURRENCE_WINDOW_MONTHS,
 } from "../../store/services";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
+import FieldValueAutocomplete from "./FieldValueAutocomplete";
 import FilterPanel from "./FilterPanel";
 import HighlightedQueryText from "./HighlightedQueryText";
 import SearchEventRow from "./SearchEventRow";
@@ -46,16 +49,23 @@ import {
   buildSearchSources,
   clearRecentSearches,
   fetchMoreEventOccurrences,
+  findSuggestableChipTypos,
+  findTokenAtCaret,
+  getConfirmedChips,
   getEventStart,
+  getFieldValueSuggestions,
   getRecentSearches,
   getSearchSuggestions,
   getSmartFilter,
+  getUnconfirmedQueryText,
   getUpcomingEvents,
+  hasFixedVocabulary,
   isSearchResultPast,
   mergeEventLists,
   parseSearchQuery,
   removeQueryToken,
   removeRecentSearch,
+  replaceQueryToken,
   saveRecentSearch,
   searchEvents,
   searchProviderEvents,
@@ -163,7 +173,7 @@ const SectionTitle = ({ children, action, accent }) => {
   return (
     <div className="flex items-center justify-between px-2.5">
       <h3
-        className={`text-xs font-medium uppercase tracking-wide ${
+        className={`text-[11px] font-medium uppercase tracking-wide ${
           accent
             ? `${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
             : "text-gray-400 dark:text-slate-400"
@@ -186,11 +196,15 @@ const SearchPage = ({
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
   isGoogleSignedIn,
+  googleEmail,
   googleCalendarList,
   googleCalendarEnabledIds,
   isOutlookSignedIn,
+  outlookEmail,
   outlookCalendarList,
   outlookCalendarEnabledIds,
+  isZoomSignedIn,
+  zoomEmail,
 }) => {
   const { t, language } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
@@ -249,12 +263,15 @@ const SearchPage = ({
   // only to actually stop the superseded request instead of just ignoring
   // its result.
   const remoteSearchAbortRef = useRef(null);
-  // The popover itself and the button that opens it — excluded from the
-  // click-outside listener below (see its own comment) so the button's own
-  // onClick, which already toggles isFilterPanelOpen, doesn't get instantly
-  // undone by that listener treating the same click as "outside".
+  // The popover itself and the whole search box (input, chips, and the
+  // filter/close buttons all live inside it) — excluded from the click-
+  // outside listener below (see its own comment) so neither the filter
+  // button's own onClick (which already toggles isFilterPanelOpen) nor a
+  // click into the query itself gets instantly undone by that listener
+  // treating the same click as "outside".
   const filterPanelRef = useRef(null);
   const filterButtonRef = useRef(null);
+  const searchBoxRef = useRef(null);
   // The just-expanded card (see openEventKey, below) — focused once it
   // mounts so Tab continues from inside it instead of from wherever the
   // clicked row used to be before it unmounted.
@@ -262,6 +279,11 @@ const SearchPage = ({
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
+  // Past this length the search icon's left gutter (pl-9, see the bar
+  // below) is better spent on chip/text room than on a decorative icon —
+  // the box's border and placeholder already make it obvious this is a
+  // search field without it.
+  const isQueryTooLongForIcon = trimmedQuery.length > 20;
   // Quick filters/Recent searches/Suggestions/Upcoming events are the
   // browse-mode shortcuts for when there's nothing else on screen yet. The
   // filter panel is the same feature at a coarser zoom level ("full
@@ -272,20 +294,55 @@ const SearchPage = ({
   // branch takes over instead, panel or no panel.
   const showBrowseSection = !isSearching;
 
-  // The operator chips (attendee:/from:/has:) recognized in the current
-  // query — rendered as a removable pill row under the input, mirroring the
-  // raw text still shown inside it. Recomputed straight from `query` so a
-  // chip disappears the instant its token is edited or removed, without
-  // waiting on the debounced remote search below.
+  // Every operator chip (attendee:/from:/has:/...) recognized in the
+  // current query, blanket rule — any "field:value" counts the instant a
+  // value character follows the colon. Used for the things that don't need
+  // to wait for the user to finish typing a *valid* value: the Filters
+  // badge count, the predicate the search itself runs (via searchEvents),
+  // and typo detection (a typo is still "a complete token", just an
+  // unrecognized one). Recomputed straight from `query` so all three stay
+  // in sync with it, without waiting on the debounced remote search below.
   const queryChips = useMemo(() => parseSearchQuery(query).chips, [query]);
 
-  // Segments for coloring the operator syntax inline, directly inside the
-  // input, the same field-muted/value-accented split as the chip row below
-  // it — recomputed alongside queryChips for the same reason.
-  const highlightSegments = useMemo(
-    () => (queryChips.length ? tokenizeQueryForHighlight(query) : null),
-    [query, queryChips.length],
+  // The stricter subset of queryChips that should actually render as an
+  // inline pill inside the search bar right now — see getConfirmedChips's
+  // own comment for why this has to be pickier than "parses as a chip"
+  // (converting "duration:u" into a pill after one keystroke would be
+  // exactly the "UI interrupting the user's keyboard workflow" this is
+  // meant to avoid).
+  const confirmedChips = useMemo(() => getConfirmedChips(query), [query]);
+
+  // Whatever's left of the query once every confirmed chip's own text is
+  // pulled out — this, not the raw `query`, is what the search bar's actual
+  // <input> displays and edits; confirmed chips render as separate pill
+  // elements before it (see the render below).
+  const leftoverText = useMemo(
+    () => getUnconfirmedQueryText(query, confirmedChips),
+    [query, confirmedChips],
   );
+
+  // Rebuilds the full query string from the current confirmed chips plus a
+  // new leftover-text value — the inverse of the split above, and the only
+  // path that's allowed to call setQuery for an edit that originates in the
+  // trailing <input> (typing, autocomplete picks, chip-boundary Backspace).
+  // Chips already in the query re-parse identically on the next render (see
+  // getConfirmedChips), so this round-trips safely.
+  const commitLeftoverText = (newLeftoverText) => {
+    const prefix = confirmedChips.map((chip) => chip.raw).join(" ");
+    setQuery(prefix ? `${prefix} ${newLeftoverText}` : newLeftoverText);
+  };
+
+  // Segments for coloring operator syntax inline, directly inside the
+  // trailing <input> — an in-progress "field:" prefix, or a completed-but-
+  // unrecognized token (a typo, still showing the did-you-mean banner
+  // below) both stay as plain leftover text rather than a pill, so this
+  // still has something to color even though confirmed tokens never reach
+  // it. Recomputed off leftoverText (not the full query) since that's what
+  // the input itself now renders.
+  const highlightSegments = useMemo(() => {
+    const { chips } = parseSearchQuery(leftoverText);
+    return chips.length ? tokenizeQueryForHighlight(leftoverText) : null;
+  }, [leftoverText]);
 
   // Badge count for the Filters toggle button: every operator chip
   // FilterPanel itself can produce (when:/has:/attendee:/from:), plus the
@@ -323,9 +380,245 @@ const SearchPage = ({
   // input's width.
   const [inputScrollLeft, setInputScrollLeft] = useState(0);
 
+  // Drives the field-value autocomplete dropdown (see FieldValueAutocomplete)
+  // and the "unknown value" hint below — both keyed off where the caret
+  // actually is, which the input's own onSelect keeps this in sync with
+  // (fires on every keyboard/mouse caret move, not just typing).
+  const [caretIndex, setCaretIndex] = useState(0);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [autocompleteActiveIndex, setAutocompleteActiveIndex] = useState(0);
+  // Remembers which exact token position the user last hit Escape on, so
+  // the dropdown stays closed for that token until they move the caret
+  // elsewhere — without this it would reopen on the very next re-render
+  // (nothing else about the query/caret changed).
+  const [dismissedTokenKey, setDismissedTokenKey] = useState(null);
+  // The raw text of a "did you mean" hint the user dismissed via its own
+  // close button — compared by exact substring, so editing the token at all
+  // (which changes its raw text) naturally un-dismisses it.
+  const [dismissedChipTypoRaw, setDismissedChipTypoRaw] = useState(null);
+  // A proper LIFO undo history for query *removals* — every explicit
+  // removal (a single chip's ×, Backspace-removes-last-chip, Escape's
+  // clear-to-browse-page shortcut, the × clear button) pushes the query as
+  // it was right before that removal via pushUndoSnapshot (called at each
+  // of those call sites, not inferred here). One Undo/Ctrl+Z pops exactly
+  // one step — remove duration:under-30 then time:morning then when:today
+  // one at a time, and three undos in a row bring each one back in reverse
+  // order, the same way a text editor's undo stack would. A single-slot
+  // "last removed" tracker can't do this: it would only ever be able to
+  // restore whichever chip happened to be removed *last*.
+  const [undoStack, setUndoStack] = useState([]);
+  // Guards against the query *growing* being misread as "new content typed"
+  // (see the effect below, which invalidates the whole stack on growth) —
+  // set right before handleUndoClear's own setQuery call, which also grows
+  // the query (that's what restoring a removal looks like), so that one
+  // specific growth needs to be exempted from the same check.
+  const isRestoringUndoRef = useRef(false);
+  const previousQueryForUndoRef = useRef(query);
+  const undoDismissTimerRef = useRef(null);
+
+  const pushUndoSnapshot = (previousQuery) => {
+    if (!previousQuery.trim()) return;
+    // Capped rather than unbounded — nothing past a handful of steps back
+    // is a snapshot anyone's realistically trying to reach via undo, and an
+    // unbounded array here would just be a slow memory leak for a session
+    // with a lot of searching.
+    setUndoStack((stack) => [...stack, previousQuery].slice(-10));
+    clearTimeout(undoDismissTimerRef.current);
+    // Auto-dismiss the whole history rather than letting it linger forever
+    // — long enough to register and act on, short enough that it doesn't
+    // become a stale offer to restore a removal from way earlier in the
+    // session. Every new removal within the window pushes this back out.
+    undoDismissTimerRef.current = setTimeout(() => setUndoStack([]), 6000);
+  };
+
+  // New content — typed fresh, an autocomplete pick, a quick filter/recent
+  // search, a FilterPanel selection — invalidates the whole pending undo
+  // history instead of just leaving it stale: handleUndoClear replaces the
+  // *entire* query with a popped snapshot, so leaving stale entries around
+  // would risk silently discarding content the user added after the
+  // removal they're not even trying to undo. A removal never grows the
+  // query, so comparing trimmed lengths is enough to tell "content was
+  // added" apart from "content was removed" without needing to know which
+  // specific call site was responsible — except undo's own restore, which
+  // also grows the query and has to explicitly opt out via the ref above.
+  useEffect(() => {
+    const previous = previousQueryForUndoRef.current;
+    previousQueryForUndoRef.current = query;
+
+    if (isRestoringUndoRef.current) {
+      isRestoringUndoRef.current = false;
+      return;
+    }
+
+    if (query.trim().length > previous.trim().length) {
+      setUndoStack([]);
+      clearTimeout(undoDismissTimerRef.current);
+    }
+  }, [query]);
+
+  useEffect(() => () => clearTimeout(undoDismissTimerRef.current), []);
+
+  const handleUndoClear = () => {
+    if (!undoStack.length) return;
+    const previous = undoStack[undoStack.length - 1];
+    isRestoringUndoRef.current = true;
+    setUndoStack((stack) => stack.slice(0, -1));
+    setQuery(previous);
+    inputRef.current?.focus();
+  };
+
+  // Cmd/Ctrl+Z is the standard keyboard undo gesture — window-level (like
+  // the Escape handler below) so it fires regardless of which element on
+  // the page currently has focus, matching how a browser's own native undo
+  // wouldn't be scoped to one field either. Only intercepted while there's
+  // actually something to restore, so it doesn't swallow e.g. an in-progress
+  // native text-edit undo inside some other focused field on the page.
+  useEffect(() => {
+    if (!undoStack.length) return;
+
+    const onKeyDown = (e) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "z"
+      ) {
+        e.preventDefault();
+        handleUndoClear();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [undoStack]);
+
+  // activeToken/caretIndex are read against leftoverText (what the <input>
+  // actually contains), not the full query — a raw DOM selectionStart is
+  // only ever meaningful relative to whatever string the browser's own
+  // input element currently holds.
+  const activeToken = useMemo(
+    () => findTokenAtCaret(leftoverText, caretIndex),
+    [leftoverText, caretIndex],
+  );
+  const autocompleteSuggestions = useMemo(
+    () =>
+      activeToken && hasFixedVocabulary(activeToken.field)
+        ? getFieldValueSuggestions(activeToken.field, activeToken.value)
+        : [],
+    [activeToken],
+  );
+  const activeTokenKey = activeToken
+    ? `${activeToken.start}:${activeToken.field}`
+    : null;
+  const isAutocompleteOpen =
+    isInputFocused &&
+    !isFilterPanelOpen &&
+    autocompleteSuggestions.length > 0 &&
+    activeTokenKey !== dismissedTokenKey;
+
+  useEffect(() => {
+    setAutocompleteActiveIndex(0);
+  }, [activeTokenKey]);
+
+  // Inserts the picked suggestion's id in place of whatever partial value
+  // was typed for the active token, with a trailing space so typing
+  // continues straight into the next word instead of extending the value
+  // that was just completed. The chosen id is always a real vocabulary
+  // value, so this new token confirms into a pill on the very next render —
+  // no explicit caret bookkeeping needed here, the browser's own default
+  // (cursor at the end of whatever's left in the now-shorter <input>) is
+  // already the right place to keep typing from.
+  const applyAutocompleteSuggestion = (option) => {
+    if (!activeToken || !option) return;
+    const before = leftoverText.slice(0, activeToken.start);
+    const after = leftoverText.slice(activeToken.end).replace(/^\s+/, "");
+    commitLeftoverText(`${before}${activeToken.field}:${option.id} ${after}`);
+    inputRef.current?.focus();
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (isAutocompleteOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        setAutocompleteActiveIndex((prev) =>
+          e.key === "ArrowDown"
+            ? (prev + 1) % autocompleteSuggestions.length
+            : (prev - 1 + autocompleteSuggestions.length) %
+              autocompleteSuggestions.length,
+        );
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        applyAutocompleteSuggestion(
+          autocompleteSuggestions[autocompleteActiveIndex],
+        );
+      } else if (e.key === "Escape") {
+        // Closes just the dropdown — stopPropagation keeps this from also
+        // reaching the window-level Escape handler below, which would
+        // otherwise clear the whole query/close the page for the same
+        // keypress.
+        e.stopPropagation();
+        setDismissedTokenKey(activeTokenKey);
+      }
+      return;
+    }
+
+    // Backspace against an empty trailing input steps back into the chip
+    // row instead of doing nothing — the same "delete the last tag" affordance
+    // most chip/tag inputs give, so removing a just-confirmed chip doesn't
+    // require reaching for its own small × button.
+    if (
+      e.key === "Backspace" &&
+      leftoverText === "" &&
+      confirmedChips.length > 0
+    ) {
+      e.preventDefault();
+      handleRemoveQueryChip(confirmedChips[confirmedChips.length - 1]);
+    }
+  };
+
+  // Every completed operator token whose value isn't recognized but is
+  // close enough to a real one to suggest a fix for (see
+  // findSuggestableChipTypos) — suppressed while the autocomplete dropdown
+  // for that same token is open (the user is still mid-edit, so the two
+  // would otherwise show contradictory UI for the same word at once).
+  const chipTypos = useMemo(
+    () => findSuggestableChipTypos(queryChips),
+    [queryChips],
+  );
+  const visibleChipTypo = isAutocompleteOpen
+    ? null
+    : chipTypos.find((chip) => chip.raw !== dismissedChipTypoRaw) || null;
+
+  const applyChipTypoFix = (chipTypo) => {
+    setQuery((prev) =>
+      replaceQueryToken(
+        prev,
+        chipTypo.raw,
+        `${chipTypo.field}:${chipTypo.suggestion}`,
+      ),
+    );
+    inputRef.current?.focus();
+  };
+
   const handleRemoveQueryChip = (chip) => {
+    pushUndoSnapshot(query);
     setQuery((prev) => removeQueryToken(prev, chip.raw));
     inputRef.current?.focus();
+  };
+
+  // FilterPanel's onQueryChange covers both directions — picking a value
+  // adds/replaces a chip, turning one off (or Clear all/Reset) removes one.
+  // Only the latter should feed the undo stack (comparing lengths is enough
+  // to tell them apart, same as the effect above that invalidates it on
+  // growth) — snapshotting on every single filter pick would let "undo"
+  // revert a filter the user just deliberately added, not the removal
+  // they're actually trying to recover from.
+  const handleFilterPanelQueryChange = (nextQuery) => {
+    if (nextQuery.trim().length < query.trim().length) {
+      pushUndoSnapshot(query);
+    }
+    setQuery(nextQuery);
   };
 
   // Every calendar FilterPanel can offer a checkbox for, independent of
@@ -342,6 +635,7 @@ const SearchPage = ({
         isOutlookSignedIn,
         outlookCalendarList,
         outlookEnabledIds: outlookCalendarEnabledIds,
+        isZoomSignedIn,
       }),
     [
       isGoogleSignedIn,
@@ -350,6 +644,7 @@ const SearchPage = ({
       isOutlookSignedIn,
       outlookCalendarList,
       outlookCalendarEnabledIds,
+      isZoomSignedIn,
     ],
   );
 
@@ -398,6 +693,7 @@ const SearchPage = ({
         isOutlookSignedIn,
         outlookCalendarList,
         outlookEnabledIds: outlookCalendarEnabledIds,
+        isZoomSignedIn,
       }),
     );
 
@@ -442,6 +738,13 @@ const SearchPage = ({
     const handleCalendarProgress = ({ provider, calendarId, items, error }) => {
       if (latestQueryRef.current !== queryToRun) return;
       const key = searchSourceKey(provider, calendarId);
+      // A non-recurring event has nothing to expand, so Google's "expanded
+      // occurrences" and "series masters" halves (see searchGoogleEvents)
+      // both return it identically — mergeCalendarProgress concatenates the
+      // two halves' `items` without deduping, so every one-off match here
+      // arrives twice. Dedupe the same way the final rendered list does
+      // (dedupeSearchResults), or this source's count double-counts them.
+      const dedupedItems = dedupeSearchResults(items);
       // `items` now always includes cancelled events (the fetch layer no
       // longer strips them — see store/services/index.js and outlook.js) so
       // that a `status:cancelled` filter has something to find. Excluding
@@ -451,8 +754,8 @@ const SearchPage = ({
       // trusting the provider's own server-side text match — needs its own
       // explicit filter here.
       const matchedItems = hasClientSideFilter
-        ? searchEvents(items, queryToRun)
-        : items.filter((event) => event.status !== "cancelled");
+        ? searchEvents(dedupedItems, queryToRun)
+        : dedupedItems.filter((event) => event.status !== "cancelled");
       setSearchSources((prev) =>
         prev.map((source) =>
           source.key === key
@@ -464,9 +767,9 @@ const SearchPage = ({
             : source,
         ),
       );
-      if (items.length) {
-        // The chip/smart-filter branch pushes the raw (cancelled-inclusive)
-        // `items` — safe, since searchResults' own memo re-derives
+      if (dedupedItems.length) {
+        // The chip/smart-filter branch pushes the deduped (cancelled-
+        // inclusive) items — safe, since searchResults' own memo re-derives
         // remoteMatches via searchEvents (cancelled-aware) on every change
         // to remoteResults, not just once here. The plain-text branch has no
         // such re-derivation downstream (remoteMatches uses remoteResults
@@ -475,7 +778,7 @@ const SearchPage = ({
         // leak into the results for the lifetime of that search.
         setRemoteResults((prev) => [
           ...prev,
-          ...(hasClientSideFilter ? items : matchedItems),
+          ...(hasClientSideFilter ? dedupedItems : matchedItems),
         ]);
       }
     };
@@ -530,6 +833,9 @@ const SearchPage = ({
         .map((source) => source.calendarId),
       outlook: failedSources
         .filter((source) => source.provider === "outlook")
+        .map((source) => source.calendarId),
+      zoom: failedSources
+        .filter((source) => source.provider === "zoom")
         .map((source) => source.calendarId),
     };
 
@@ -674,11 +980,12 @@ const SearchPage = ({
   // week" search sorts oldest-first, so Today would otherwise land at the
   // bottom), then one section per month in chronological order. `labelKey`
   // marks the translatable sections so they re-label on language change
-  // without being a memo dependency; the `index` carried per item stays
-  // aligned with the flat topLevelResults order that arrow-key navigation
-  // runs over. Grouping by a key map (rather than a contiguous scan) also
-  // merges a month's matches into one section even when Today/Tomorrow used
-  // to split them.
+  // without being a memo dependency; the `index` carried per item is
+  // re-derived below to match this final on-screen order (see that
+  // comment), which is what arrow-key navigation actually runs over via
+  // visualTopLevelResults. Grouping by a key map (rather than a contiguous
+  // scan) also merges a month's matches into one section even when Today/
+  // Tomorrow used to split them.
   const groupedTopLevelResults = useMemo(() => {
     const today = dayjs();
     const tomorrow = today.add(1, "day");
@@ -686,7 +993,7 @@ const SearchPage = ({
     const groupsByKey = new Map();
     const keyOrder = [];
 
-    topLevelResults.forEach((item, index) => {
+    topLevelResults.forEach((item) => {
       const start = dayjs(getEventStart(item.event));
       let groupKey;
       let labelKey = null;
@@ -720,7 +1027,7 @@ const SearchPage = ({
         keyOrder.push(groupKey);
       }
 
-      group.items.push({ item, index });
+      group.items.push(item);
     });
 
     const leadingKeys = ["today", "tomorrow"].filter((key) =>
@@ -730,10 +1037,37 @@ const SearchPage = ({
       (key) => key !== "today" && key !== "tomorrow",
     );
 
-    return [...leadingKeys, ...remainingKeys].map((key) =>
-      groupsByKey.get(key),
-    );
+    // `index` is re-derived here, in this final on-screen order, rather
+    // than reused from topLevelResults' chronological position: a plain-
+    // text query has no date floor, so a past match can sort earliest in
+    // topLevelResults while still being visually pushed after Today/
+    // Tomorrow by the reorder above. Keying the arrow-key index off the
+    // chronological position instead of this one used to desync the
+    // highlighted row from the direction of travel — pressing Down could
+    // jump the highlight to a row rendered above the current one. See
+    // visualTopLevelResults below, which arrow-key navigation actually
+    // walks.
+    let runningIndex = 0;
+    return [...leadingKeys, ...remainingKeys].map((key) => {
+      const group = groupsByKey.get(key);
+      return {
+        ...group,
+        items: group.items.map((item) => ({ item, index: runningIndex++ })),
+      };
+    });
   }, [topLevelResults, language]);
+
+  // The flat sequence arrow-key navigation walks for the top-level search
+  // results: groupedTopLevelResults' final on-screen order (Today/Tomorrow
+  // first), not topLevelResults' raw chronological order — see the `index`
+  // comment above.
+  const visualTopLevelResults = useMemo(
+    () =>
+      groupedTopLevelResults.flatMap((group) =>
+        group.items.map(({ item }) => item),
+      ),
+    [groupedTopLevelResults],
+  );
 
   const seriesOccurrences = useMemo(() => {
     if (!openSeries) return [];
@@ -804,13 +1138,13 @@ const SearchPage = ({
     if (openSeries) {
       return seriesOccurrences.map((event) => ({ kind: "single", event }));
     }
-    return topLevelResults;
+    return visualTopLevelResults;
   }, [
     isSearching,
     isFilterPanelOpen,
     openSeries,
     seriesOccurrences,
-    topLevelResults,
+    visualTopLevelResults,
     upcomingEvents,
   ]);
 
@@ -836,6 +1170,7 @@ const SearchPage = ({
         setOpenSeries(null);
         inputRef.current?.focus();
       } else if (isSearching) {
+        pushUndoSnapshot(query);
         setQuery("");
         inputRef.current?.focus();
       } else {
@@ -847,7 +1182,15 @@ const SearchPage = ({
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [isFilterPanelOpen, isSearching, onClose, openEventKey, openSeries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isFilterPanelOpen,
+    isSearching,
+    onClose,
+    openEventKey,
+    openSeries,
+    query,
+  ]);
 
   // Closes the filter popover when a click lands outside both it and the
   // button that opens it — the standard "click away to dismiss" a floating
@@ -859,7 +1202,17 @@ const SearchPage = ({
     const onPointerDown = (e) => {
       if (
         filterPanelRef.current?.contains(e.target) ||
-        filterButtonRef.current?.contains(e.target)
+        // Covers the filter button, the query input, its chips, and the
+        // clear/close buttons — a click anywhere in the search box itself
+        // (not just the filter toggle) should never count as "outside",
+        // so the user can keep editing the query while the panel stays
+        // open instead of it closing out from under them.
+        searchBoxRef.current?.contains(e.target) ||
+        // DateRangeCalendar portals its popover straight into `.app` (to
+        // escape this panel's own overflow clipping), which puts it
+        // outside filterPanelRef's subtree — this marker is how it opts
+        // back out of being treated as "outside click" here.
+        e.target.closest?.("[data-filter-panel-popover]")
       ) {
         return;
       }
@@ -988,7 +1341,7 @@ const SearchPage = ({
   // Row activation: series entries drill into their occurrence list, plain
   // events expand inline into their full detail card (accordion — opening
   // one closes any other). `index` is this event's position in whichever
-  // list is currently navigable (topLevelResults / seriesOccurrences /
+  // list is currently navigable (visualTopLevelResults / seriesOccurrences /
   // upcomingEvents) — passing it syncs arrow-key navigation to start from
   // whatever was just clicked, instead of from wherever activeIndex was
   // last left (e.g. the top, if the user hadn't touched the arrow keys
@@ -1186,162 +1539,291 @@ const SearchPage = ({
       onKeyDown={handleKeyDown}
     >
       <div className="relative">
-        <div className="flex items-center gap-2">
-          <label htmlFor="search-events-input" className="relative flex-1">
+        {/* Used to be a flex row of three siblings — this box, a separate
+            Filters button, a separate close button — each with its own
+            border/padding. Now the filter toggle and page-close button live
+            inside this same bordered box (pinned top-right, see the cluster
+            below) instead: one shared border instead of three, and the
+            width that used to go to two extra bordered buttons + the gaps
+            between all three now goes to fitting more chips per row — the
+            popup is only 350px wide, so that space matters. */}
+        <label
+          ref={searchBoxRef}
+          htmlFor="search-events-input"
+          className="relative block"
+        >
+          {!isQueryTooLongForIcon && (
             <SearchIcon className="text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
-            <input
-              id="search-events-input"
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setInputScrollLeft(e.target.scrollLeft);
-              }}
-              onScroll={(e) => setInputScrollLeft(e.currentTarget.scrollLeft)}
-              spellCheck={false}
-              autoComplete="off"
-              style={{
-                borderWidth: 1,
-                paddingBottom: "5px",
-                paddingTop: "5px",
-                // The real text is made invisible whenever there's a colored
-                // overlay to show instead (see highlightSegments/the div right
-                // below this) — the caret itself stays visible via the
-                // caret-* classes below, set explicitly rather than left to
-                // "currentColor", which would otherwise resolve against this
-                // same (transparent) color and disappear along with the text.
-                color: highlightSegments ? "transparent" : undefined,
-              }}
-              className={`pl-9 pr-8 py-1.5 border-gray-200 dark:border-slate-700 rounded-xl w-full text-sm text-gray-600 caret-gray-600 dark:caret-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
-              placeholder={t("searchEventsPlaceholder")}
-            />
-            {/* Colored mirror of the input's own text, layered on top of it —
-              the input's real text is transparent (see above) so only this
-              shows. pointer-events-none lets clicks/drags fall straight
-              through to the real input underneath. Must match the input's
-              padding/font exactly (text-sm included — this is a sibling of
-              the input, not a descendant, so it doesn't pick that up via
-              inheritance) or the two visibly drift apart; inputScrollLeft
-              keeps it aligned once the query outgrows the input's width and
-              starts scrolling internally. */}
-            {highlightSegments && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pl-9 pr-8 flex items-center pointer-events-none text-sm"
-                style={{ paddingBottom: "5px", paddingTop: "5px" }}
+          )}
+          {/* The bordered/rounded/focus-ring bar itself — used to live on
+                the <input> directly, back when the input was the only thing
+                in it. Now it also has to host confirmed-chip pills before
+                the input (see confirmedChips/leftoverText above), wrapping
+                onto further lines once a row fills up, so the box (and its
+                padding reserving room for the icon/clear-button below) moved
+                up to this wrapper instead. */}
+          <div
+            onKeyDown={handleChipRowKeyDown}
+            onClick={(e) => {
+              // A click on empty space in the bar (not on a chip's own
+              // button) should behave like clicking a plain input anywhere
+              // inside itself — focus the trailing text field.
+              if (e.target === e.currentTarget) inputRef.current?.focus();
+            }}
+            style={{ borderWidth: 1 }}
+            className={`flex flex-wrap items-center gap-0.5 ${isQueryTooLongForIcon ? "pl-2" : "pl-9"} pr-20 py-1.5 border-gray-200 dark:border-slate-700 ${isFilterPanelOpen ? "rounded-t-xl" : "rounded-xl"} w-full dark:bg-slate-800 transition-shadow duration-150 ${focusRingClass}`}
+          >
+            {confirmedChips.map((chip, index) => (
+              <button
+                key={`${chip.raw}-${index}`}
+                type="button"
+                onClick={() => handleRemoveQueryChip(chip)}
+                className={`flex items-center gap-1 max-w-full shrink-0 text-[11px] leading-none font-medium pl-2 pr-1.5 py-1 rounded-full ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${focusRingClass}`}
               >
-                {/* overflow-hidden lives on this inner wrapper rather than the
-                  padded one above: overflow clips to a box's own edges, not
-                  its padding, so putting it on the outer (padded) div let a
-                  far-scrolled translateX push text left past the padding and
-                  under the search icon. This wrapper's edges start exactly
-                  where the padding ends, so a translated span is clipped
-                  right there instead of bleeding into the icon/clear-button
-                  gutters. */}
-                <div className="w-full h-full overflow-hidden">
-                  {/* inline-block, not the default inline: CSS transform has no
-                  visual effect on non-replaced inline elements. This used to
-                  be a flex item (a direct child of the old single-div
-                  overlay), which auto-blockified it and hid the issue —
-                  once it moved under this plain-block wrapper (see above),
-                  the translateX below silently stopped moving anything. */}
-                  <span
-                    className="whitespace-pre inline-block"
-                    style={{ transform: `translateX(-${inputScrollLeft}px)` }}
-                  >
-                    {highlightSegments.map((segment, index) => {
-                      if (segment.type === "field") {
-                        return (
-                          <span
-                            key={index}
-                            className="text-gray-500 dark:text-slate-400"
-                          >
-                            {segment.text}
-                          </span>
-                        );
-                      }
-                      if (segment.type === "value") {
-                        // Color only, deliberately no font-weight change: this
-                        // overlay sits on top of the real (invisible, regular-
-                        // weight) input text, and the browser still positions
-                        // the native caret against that real text's character
-                        // widths — a bolder value here would render wider than
-                        // the regular-weight text underneath it, making the
-                        // visible caret drift out of alignment with the colored
-                        // glyphs above it.
-                        return (
-                          <span
-                            key={index}
-                            className={`${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
-                          >
-                            {segment.text}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span
-                          key={index}
-                          className="text-gray-600 dark:text-slate-200"
-                        >
-                          {segment.text}
-                        </span>
-                      );
-                    })}
+                <span className="min-w-0 whitespace-nowrap overflow-hidden text-ellipsis">
+                  <span className="text-gray-500 dark:text-slate-400 mr-0.5">
+                    {chip.field}:
                   </span>
-                </div>
-              </div>
-            )}
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
-              {isRemoteLoading ? (
-                <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
-              ) : query ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    inputRef.current?.focus();
-                  }}
-                  aria-label={t("clearSearch")}
-                  className={`p-0.5 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
+                  <span
+                    className={`font-semibold ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
+                  >
+                    {chip.value}
+                  </span>
+                </span>
+                <CloseSolidIcon className="w-2.5 h-2.5 shrink-0 opacity-70 text-gray-500 dark:text-slate-400" />
+              </button>
+            ))}
+            {/* The live-editable remainder — plain search words, an
+                  in-progress "field:" token not yet valid enough to confirm,
+                  or a completed-but-unrecognized one (flagged separately by
+                  the did-you-mean banner below). min-w so it always claims
+                  enough room to keep typing in, wrapping to its own line
+                  once a row of chips leaves less than that free. */}
+            <div className="relative flex-1 min-w-[80px]">
+              <input
+                id="search-events-input"
+                ref={inputRef}
+                type="text"
+                value={leftoverText}
+                onChange={(e) => {
+                  commitLeftoverText(e.target.value);
+                  setInputScrollLeft(e.target.scrollLeft);
+                }}
+                onScroll={(e) => setInputScrollLeft(e.currentTarget.scrollLeft)}
+                // Fires on every caret move, keyboard or mouse — the single
+                // signal findTokenAtCaret needs to know which token (if
+                // any) the autocomplete dropdown should be driven by.
+                onSelect={(e) => setCaretIndex(e.target.selectionStart)}
+                onFocus={() => setIsInputFocused(true)}
+                onBlur={() => setIsInputFocused(false)}
+                onKeyDown={handleInputKeyDown}
+                role="combobox"
+                aria-expanded={isAutocompleteOpen}
+                aria-autocomplete="list"
+                aria-controls="search-field-autocomplete-listbox"
+                aria-activedescendant={
+                  isAutocompleteOpen
+                    ? `search-field-autocomplete-option-${autocompleteSuggestions[autocompleteActiveIndex]?.id}`
+                    : undefined
+                }
+                spellCheck={false}
+                autoComplete="off"
+                style={{
+                  // The real text is made invisible whenever there's a
+                  // colored overlay to show instead (see highlightSegments/
+                  // the div right below this) — the caret itself stays
+                  // visible via the caret-* classes below, set explicitly
+                  // rather than left to "currentColor", which would
+                  // otherwise resolve against this same (transparent)
+                  // color and disappear along with the text.
+                  color: highlightSegments ? "transparent" : undefined,
+                }}
+                className="block w-full min-w-0 p-0 border-0 bg-transparent text-sm text-gray-600 caret-gray-600 dark:caret-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-400 dark:text-slate-200 placeholder:font-light placeholder:text-sm focus:outline-none focus:ring-0"
+                placeholder={
+                  confirmedChips.length === 0
+                    ? t("searchEventsPlaceholder")
+                    : ""
+                }
+              />
+              {/* Colored mirror of the input's own text, layered on top of
+                  it — the input's real text is transparent (see above) so
+                  only this shows. pointer-events-none lets clicks/drags fall
+                  straight through to the real input underneath. Must match
+                  the input's font exactly (text-sm included — this is a
+                  sibling of the input, not a descendant, so it doesn't pick
+                  that up via inheritance) or the two visibly drift apart;
+                  inputScrollLeft keeps it aligned once the leftover text
+                  outgrows the input's width and starts scrolling
+                  internally. */}
+              {highlightSegments && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 flex items-center pointer-events-none text-sm"
                 >
-                  <CloseSolidIcon className="w-3.5 h-3.5" />
-                </button>
-              ) : null}
+                  {/* overflow-hidden lives on this inner wrapper rather
+                      than the one above: overflow clips to a box's own
+                      edges, and this wrapper's edges are exactly the visible
+                      input area, so a translated span clips right there
+                      instead of bleeding into neighboring chips. */}
+                  <div className="w-full h-full overflow-hidden">
+                    {/* inline-block, not the default inline: CSS transform
+                      has no visual effect on non-replaced inline elements.
+                      This used to be a flex item (a direct child of the old
+                      single-div overlay), which auto-blockified it and hid
+                      the issue — once it moved under this plain-block
+                      wrapper (see above), the translateX below silently
+                      stopped moving anything. */}
+                    <span
+                      className="whitespace-pre inline-block"
+                      style={{ transform: `translateX(-${inputScrollLeft}px)` }}
+                    >
+                      {highlightSegments.map((segment, index) => {
+                        if (segment.type === "field") {
+                          return (
+                            <span
+                              key={index}
+                              className="text-gray-500 dark:text-slate-400"
+                            >
+                              {segment.text}
+                            </span>
+                          );
+                        }
+                        if (segment.type === "value") {
+                          // Color only, deliberately no font-weight
+                          // change: this overlay sits on top of the real
+                          // (invisible, regular-weight) input text, and
+                          // the browser still positions the native caret
+                          // against that real text's character widths — a
+                          // bolder value here would render wider than the
+                          // regular-weight text underneath it, making the
+                          // visible caret drift out of alignment with the
+                          // colored glyphs above it.
+                          return (
+                            <span
+                              key={index}
+                              className={`${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
+                            >
+                              {segment.text}
+                            </span>
+                          );
+                        }
+                        return (
+                          <span
+                            key={index}
+                            className="text-gray-600 dark:text-slate-200"
+                          >
+                            {segment.text}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {isAutocompleteOpen && (
+                <FieldValueAutocomplete
+                  suggestions={autocompleteSuggestions}
+                  activeIndex={autocompleteActiveIndex}
+                  onHover={setAutocompleteActiveIndex}
+                  onSelect={applyAutocompleteSuggestion}
+                  focusRingClass={focusRingClass}
+                />
+              )}
             </div>
-          </label>
-          <button
-            ref={filterButtonRef}
-            onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-            aria-label={t("filters")}
-            aria-expanded={isFilterPanelOpen}
-            className={`relative p-[7px] border rounded-lg duration-300 ${focusRingClass} ${
-              isFilterPanelOpen || activeFilterCount > 0
-                ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
-                : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
-            }`}
-          >
-            <FilterIcon className="w-4 h-4" />
-            {activeFilterCount > 0 && (
-              <span
-                className={`absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
+          </div>
+          {/* Pinned to the box's own top-right corner (not vertically
+                centered over its full height) so it stays put in the same
+                spot regardless of how many chip rows are wrapped below it —
+                the alternative (a plain trailing flex item) would let it
+                drift down to whatever row the input currently sits on,
+                which is exactly the kind of "the close button moved" jump a
+                user reaching for it wouldn't expect. */}
+          <div className="absolute right-1.5 top-[5px] flex items-center gap-1">
+            {isRemoteLoading ? (
+              <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
+            ) : query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  pushUndoSnapshot(query);
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
+                aria-label={t("clearSearch")}
+                className={`p-1 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
               >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={onClose}
-            className={`p-[3px] text-gray-400 dark:text-slate-400 border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg ${focusRingClass}`}
-          >
-            <CloseSolidIcon className="w-5 h-5" />
-          </button>
-        </div>
+                <CloseSolidIcon className="w-4 h-4" />
+              </button>
+            ) : null}
+            <button
+              ref={filterButtonRef}
+              onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+              aria-label={t("filters")}
+              aria-expanded={isFilterPanelOpen}
+              className={`relative p-1 border rounded-lg duration-300 ${focusRingClass} ${
+                isFilterPanelOpen || activeFilterCount > 0
+                  ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
+                  : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700"
+              }`}
+            >
+              <FilterIcon className="w-3.5 h-3.5" />
+              {activeFilterCount > 0 && (
+                <span
+                  className={`absolute -top-1 -right-1 min-w-[13px] h-[13px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            {/* Hidden while the filter panel is open — it sits directly
+                above the panel's own Done/Reset footer, and having two
+                different "leave" affordances stacked right on top of each
+                other there read as visual clutter more than a real choice.
+                Escape and clicking outside the panel still close it.
+                Collapses its own width (rather than framer's `layout` prop
+                on the filter button above, tried first) — `layout` FLIP-
+                animates via a transform, and it measured this button as
+                already at its final position within one frame, then spent
+                the next ~450ms spring-correcting a separate ~4px wobble on
+                top of that, which read as a snap-then-jitter rather than one
+                clean move. Animating this element's own width to/from 0
+                (the same overflow-hidden + AnimatePresence pattern already
+                used for the chip-summary card in FilterPanel.jsx and the
+                undo toast below) drives a real synchronous layout change
+                every frame instead, so the filter button just reflows next
+                to it for free — no projection math involved. */}
+            <AnimatePresence initial={false}>
+              {!isFilterPanelOpen && (
+                <motion.div
+                  key="close-search"
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: "auto", opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: "easeInOut" }}
+                  className="overflow-hidden"
+                >
+                  <button
+                    onClick={onClose}
+                    aria-label={t("close")}
+                    className={`p-1 border border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 duration-300 rounded-lg ${focusRingClass}`}
+                  >
+                    <CloseSolidIcon className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </label>
 
         {/* Floats over the browse/results content below rather than
             pushing it down — see the click-outside and Escape handling
             above, and FilterPanel's own comment on why it carries its own
-            opaque background now. */}
+            opaque background now. layout: the search box above can grow
+            (chip row wrapping onto extra lines) without any animation of
+            its own, but since this panel is anchored to top: 100% of that
+            box, its offset still changes when that happens — layout makes
+            framer-motion glide this panel to the new position instead of
+            snapping there in the same frame. */}
         <AnimatePresence>
           {isFilterPanelOpen && (
             <motion.div
@@ -1350,60 +1832,105 @@ const SearchPage = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.15 }}
-              className="absolute left-0 right-0 top-full mt-2 z-20"
+              className="absolute left-0 right-0 top-full z-30"
             >
               <FilterPanel
                 query={query}
-                onQueryChange={setQuery}
+                onQueryChange={handleFilterPanelQueryChange}
                 sources={filterableSources}
                 selectedCalendarKeys={selectedCalendarKeys}
                 onToggleCalendarKey={handleToggleCalendarKey}
                 onClearCalendars={() => setSelectedCalendarKeys(null)}
                 focusRingClass={focusRingClass}
+                resultCount={topLevelResults.length}
+                onClose={() => setIsFilterPanelOpen(false)}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Decomposed view of the raw query's recognized attendee:/from:/has:
-          operator tokens — the input above keeps showing the exact typed
-          text unchanged; these mirror it so each operator can be reviewed
-          and removed on its own without hand-editing the text. */}
-      {queryChips.length > 0 && (
-        <div
-          className="flex flex-wrap gap-1.5 mt-2"
-          onKeyDown={handleChipRowKeyDown}
-        >
-          {queryChips.map((chip, index) => (
-            <button
-              key={`${chip.raw}-${index}`}
-              type="button"
-              onClick={() => handleRemoveQueryChip(chip)}
-              className={`flex items-center gap-1.5 max-w-full text-xs font-medium pl-2.5 pr-1.5 py-1 rounded-full ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${focusRingClass}`}
-            >
-              {/* The field name (muted) and its value (bold, in the accent
-                  color) get distinct treatments either side of the colon —
-                  the value is the part worth scanning for at a glance.
-                  min-w-0 lets this shrink below its content size so
-                  text-ellipsis can actually kick in on a long
-                  comma-separated value (e.g. attendee:"a, b, c") instead of
-                  the chip just growing to fit and blowing out the row. */}
-              <span className="min-w-0 whitespace-nowrap overflow-hidden text-ellipsis">
-                <span className="text-gray-500 dark:text-slate-400">
-                  {chip.field}:
-                </span>{" "}
-                <span
-                  className={`font-semibold ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`}
-                >
-                  {chip.value}
-                </span>
-              </span>
-              <CloseSolidIcon className="w-3 h-3 shrink-0 opacity-70 text-gray-500 dark:text-slate-400" />
-            </button>
-          ))}
+      {/* A completed field:value token whose value isn't in that field's
+          fixed vocabulary — buildChipPredicate silently treats it as "match
+          everything" for that field (see its own comment), so without this
+          a typo like time:mornign would just fail open with no feedback
+          that the filter never actually applied. */}
+      {visibleChipTypo && (
+        <div className="flex items-center gap-2 mt-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+          <AlertCircleIcon width={13} height={13} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">
+            {t("unknownValueLabel")}{" "}
+            <span className="font-semibold">
+              {visibleChipTypo.field}:{visibleChipTypo.value}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => applyChipTypoFix(visibleChipTypo)}
+            className={`shrink-0 font-semibold underline underline-offset-2 hover:opacity-80 rounded ${focusRingClass}`}
+          >
+            {t("didYouMeanLabel")} {visibleChipTypo.suggestion}?
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissedChipTypoRaw(visibleChipTypo.raw)}
+            aria-label={t("dismissLabel")}
+            className={`shrink-0 p-0.5 text-amber-500 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-200 rounded-full ${focusRingClass}`}
+          >
+            <CloseSolidIcon className="w-3 h-3" />
+          </button>
         </div>
       )}
+
+      {/* Offered after any removal — a single chip's ×, Backspace-removes-
+          last-chip, a filter toggled off in the panel, Escape's/Back's own
+          clear-to-browse-page shortcut, the × button — since there's
+          otherwise no way back for a filter that took real effort to build
+          (see pushUndoSnapshot above for exactly what counts, and why it's
+          a stack rather than a single slot: each Undo click/Ctrl+Z here
+          only pops the *most recent* removal, so removing three chips one
+          at a time and undoing three times brings each one back in
+          reverse). Self-dismisses after a few seconds, or immediately once
+          there's new content to protect instead. */}
+      {/* Animated in/out (height + opacity) rather than plain conditional
+          rendering — both its appearance (right after a removal) and its
+          disappearance (the 6s self-dismiss, or handleUndoClear) used to be
+          an instant pop/vanish that read as a layout glitch. overflow-hidden
+          on the outer motion.div is what makes the "auto" height animatable
+          at all; mt-2 stays on the inner div (rather than this one) so it
+          collapses away as part of the height:0 exit instead of leaving a
+          gap once the content itself has zero height. */}
+      <AnimatePresence>
+        {undoStack.length > 0 && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="flex items-center gap-2 mt-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs text-gray-600 dark:text-slate-300">
+              <RefreshIcon
+                width={13}
+                height={13}
+                className="shrink-0 text-gray-400 dark:text-slate-500"
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {trimmedQuery
+                  ? t("filterRemovedLabel")
+                  : t("queryClearedLabel")}
+              </span>
+              <button
+                type="button"
+                onClick={handleUndoClear}
+                className={`shrink-0 font-semibold underline underline-offset-2 hover:opacity-80 rounded ${focusRingClass}`}
+              >
+                {t("undoLabel")}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
           regions — see Setting/index.jsx's identical comment. It's still
@@ -1446,10 +1973,18 @@ const SearchPage = ({
                 expanded event's detail card pushes the list past one
                 screen. */}
               {!openSeries && (
-                <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
+                // will-change-transform promotes this to its own GPU
+                // compositing layer — without it, a scrolled-under row
+                // (each one already composited via its own framer-motion
+                // opacity/transform animation) can paint above this sticky
+                // element despite the lower z-index, a known browser
+                // compositing-order quirk when a sticky element has no
+                // transform/opacity of its own to be promoted by.
+                <div className="sticky top-0 z-20 bg-white dark:bg-slate-900 will-change-transform">
                   <BackButton
                     accent
                     onClick={() => {
+                      pushUndoSnapshot(query);
                       setQuery("");
                       inputRef.current?.focus();
                     }}
@@ -1467,6 +2002,9 @@ const SearchPage = ({
                 <SearchProgressPanel
                   sources={searchSources}
                   onRetry={handleRetryFailedSources}
+                  googleEmail={googleEmail}
+                  outlookEmail={outlookEmail}
+                  zoomEmail={zoomEmail}
                 />
               )}
               {!openSeries && isRemoteLoading && searchResults.length > 0 && (
@@ -1487,8 +2025,9 @@ const SearchPage = ({
                     >
                       {/* Sticky for the same reason as the top-level back
                       button: an expanded occurrence's detail card can push
-                      this well past one screen. */}
-                      <div className="sticky top-0 z-10 flex items-center gap-2 bg-white dark:bg-slate-900">
+                      this well past one screen. will-change-transform: see
+                      the matching comment on the top-level back button. */}
+                      <div className="sticky top-0 z-20 flex items-center gap-2 bg-white dark:bg-slate-900 will-change-transform">
                         <BackButton
                           accent
                           onClick={() => {
@@ -1586,20 +2125,18 @@ const SearchPage = ({
                   )}
                 </AnimatePresence>
               ) : isRemoteLoading ? (
-                // Once searchSources is populated, the progress panel above
-                // already communicates the loading state per calendar — these
-                // generic skeleton rows are only needed as a fallback for the
-                // brief moment before that list is built (or if signed into no
-                // provider at all, where sources never appear).
-                searchSources.length === 0 && (
-                  <div className="space-y-0.5">
-                    {Array.from({ length: SKELETON_ROW_COUNT }).map(
-                      (_, index) => (
-                        <SearchEventRowSkeleton key={index} />
-                      ),
-                    )}
-                  </div>
-                )
+                // The progress panel above only shows a compact "Searching…"
+                // header while a search is in flight (no per-calendar
+                // breakdown — see SearchProgressPanel) — these skeleton rows
+                // are what actually communicates "results are coming" until
+                // the first ones land.
+                <div className="space-y-0.5">
+                  {Array.from({ length: SKELETON_ROW_COUNT }).map(
+                    (_, index) => (
+                      <SearchEventRowSkeleton key={index} />
+                    ),
+                  )}
+                </div>
               ) : (
                 <motion.div
                   initial={{ opacity: 0, y: 4 }}
@@ -1649,7 +2186,7 @@ const SearchPage = ({
                       <button
                         key={labelKey}
                         onClick={() => applyQuickQuery(filterQuery)}
-                        className={`flex items-center gap-2 text-xs font-medium px-2.5 py-2 rounded-xl border whitespace-nowrap ${focusRingClass} ${
+                        className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1.5 rounded-xl border whitespace-nowrap ${focusRingClass} ${
                           isPrimary
                             ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light} ${QUICK_FILTER_ACCENT_INTERACTIVE[accentColor]}`
                             : "border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800"
@@ -1696,7 +2233,7 @@ const SearchPage = ({
                             height={14}
                             className="shrink-0 text-gray-400 dark:text-slate-400"
                           />
-                          <span className="text-sm text-gray-600 dark:text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">
+                          <span className="text-xs text-gray-600 dark:text-slate-200 whitespace-nowrap overflow-hidden text-ellipsis">
                             <HighlightedQueryText query={recentQuery} />
                           </span>
                         </button>
@@ -1726,7 +2263,7 @@ const SearchPage = ({
                       <button
                         key={title}
                         onClick={() => applyQuickQuery(title)}
-                        className={`flex items-center gap-2 max-w-full text-xs px-2.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 ${focusRingClass}`}
+                        className={`flex items-center gap-1.5 max-w-full text-[11px] px-2 py-1.5 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 ${focusRingClass}`}
                       >
                         {index === 0 ? (
                           <SparkleIcon
@@ -1813,11 +2350,15 @@ const mapStateToProps = (state) => {
     currentMonth: state.calendar.month,
     currentYear: state.calendar.year,
     isGoogleSignedIn: state.user.isSignedIn,
+    googleEmail: state.user.profile?.email,
     googleCalendarList: state.calendars.list,
     googleCalendarEnabledIds: state.calendars.enabledIds,
     isOutlookSignedIn: state.outlookUser.isSignedIn,
+    outlookEmail: state.outlookUser.profile?.email,
     outlookCalendarList: state.outlookCalendars.list,
     outlookCalendarEnabledIds: state.outlookCalendars.enabledIds,
+    isZoomSignedIn: state.zoomUser.isSignedIn,
+    zoomEmail: state.zoomUser.profile?.email,
   };
 };
 
