@@ -42,6 +42,7 @@ import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
 import FieldValueAutocomplete from "./FieldValueAutocomplete";
 import FilterPanel from "./FilterPanel";
 import HighlightedQueryText from "./HighlightedQueryText";
+import { translateNaturalLanguageQuery } from "./naturalLanguageSearch";
 import SearchEventRow from "./SearchEventRow";
 import SearchEventRowSkeleton from "./SearchEventRowSkeleton";
 import SearchProgressPanel from "./SearchProgressPanel";
@@ -75,6 +76,12 @@ import {
 } from "./searchUtils";
 
 const REMOTE_SEARCH_DEBOUNCE_MS = 500;
+// Slightly longer than the remote-search debounce above so a natural-
+// language phrase ("next week", "google meet") doesn't rewrite itself out
+// from under the user while they're still mid-sentence — this fires once
+// typing actually pauses, same idea as the field-value autocomplete
+// dropdown waiting for a caret move rather than reacting to every keystroke.
+const NL_CONVERT_DEBOUNCE_MS = 700;
 const SKELETON_ROW_COUNT = 5;
 
 // Discoverability shortcuts for the smart search terms in searchUtils.js
@@ -407,6 +414,13 @@ const SearchPage = ({
   // "last removed" tracker can't do this: it would only ever be able to
   // restore whichever chip happened to be removed *last*.
   const [undoStack, setUndoStack] = useState([]);
+  // Which of the two things that push onto undoStack most recently did so —
+  // a plain removal (chip ×, Backspace, Escape/Back's clear-to-browse-page,
+  // the × clear button) or an automatic natural-language conversion (see the
+  // effect below) — so the toast that follows can show the right icon/copy
+  // for whichever one it actually was, while both still share the exact
+  // same stack/Undo button/6s dismiss.
+  const [lastUndoReason, setLastUndoReason] = useState("removal");
   // Guards against the query *growing* being misread as "new content typed"
   // (see the effect below, which invalidates the whole stack on growth) —
   // set right before handleUndoClear's own setQuery call, which also grows
@@ -416,13 +430,14 @@ const SearchPage = ({
   const previousQueryForUndoRef = useRef(query);
   const undoDismissTimerRef = useRef(null);
 
-  const pushUndoSnapshot = (previousQuery) => {
+  const pushUndoSnapshot = (previousQuery, reason = "removal") => {
     if (!previousQuery.trim()) return;
     // Capped rather than unbounded — nothing past a handful of steps back
     // is a snapshot anyone's realistically trying to reach via undo, and an
     // unbounded array here would just be a slow memory leak for a session
     // with a lot of searching.
     setUndoStack((stack) => [...stack, previousQuery].slice(-10));
+    setLastUndoReason(reason);
     clearTimeout(undoDismissTimerRef.current);
     // Auto-dismiss the whole history rather than letting it linger forever
     // — long enough to register and act on, short enough that it doesn't
@@ -518,6 +533,43 @@ const SearchPage = ({
   useEffect(() => {
     setAutocompleteActiveIndex(0);
   }, [activeTokenKey]);
+
+  // Natural-language search: after typing pauses, recognized phrases in the
+  // still-unconfirmed leftover text ("next week", "google meet", "with
+  // Amit", ...) rewrite themselves into the same field:value operator syntax
+  // a hand-typed chip uses — getConfirmedChips then pills them up on the very
+  // next render exactly like any other chip, no separate rendering path
+  // needed. Skipped while the field-value autocomplete dropdown is open —
+  // that's a different, higher-priority "still editing this token" signal,
+  // and firing both at once would show contradictory UI for the same word.
+  // Idempotent by construction (see translateNaturalLanguageQuery): once a
+  // phrase converts, the resulting tokens confirm into pills and leave the
+  // effect nothing left to re-match, so this can't loop.
+  useEffect(() => {
+    if (!leftoverText.trim() || isAutocompleteOpen) return;
+
+    const timer = setTimeout(() => {
+      const result = translateNaturalLanguageQuery(leftoverText);
+      if (
+        result.matches.length > 0 &&
+        result.query.trim() !== leftoverText.trim()
+      ) {
+        // Reuses the same undo-stack machinery a chip removal does (see
+        // pushUndoSnapshot/isRestoringUndoRef above) — an automatic rewrite
+        // the user didn't explicitly ask for needs the same one-click way
+        // back if it guessed wrong, and isRestoringUndoRef is exactly the
+        // signal that tells the length-based invalidation effect (below)
+        // this particular growth is not "new content typed", the same way
+        // it already exempts handleUndoClear's own restore.
+        pushUndoSnapshot(query, "nlConvert");
+        isRestoringUndoRef.current = true;
+        commitLeftoverText(result.query);
+      }
+    }, NL_CONVERT_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leftoverText, isAutocompleteOpen]);
 
   // Inserts the picked suggestion's id in place of whatever partial value
   // was typed for the active token, with a trailing space so typing
@@ -1910,15 +1962,25 @@ const SearchPage = ({
             className="overflow-hidden"
           >
             <div className="flex items-center gap-2 mt-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs text-gray-600 dark:text-slate-300">
-              <RefreshIcon
-                width={13}
-                height={13}
-                className="shrink-0 text-gray-400 dark:text-slate-500"
-              />
+              {lastUndoReason === "nlConvert" ? (
+                <SparkleIcon
+                  width={13}
+                  height={13}
+                  className="shrink-0 text-gray-400 dark:text-slate-500"
+                />
+              ) : (
+                <RefreshIcon
+                  width={13}
+                  height={13}
+                  className="shrink-0 text-gray-400 dark:text-slate-500"
+                />
+              )}
               <span className="min-w-0 flex-1 truncate">
-                {trimmedQuery
-                  ? t("filterRemovedLabel")
-                  : t("queryClearedLabel")}
+                {lastUndoReason === "nlConvert"
+                  ? t("nlAutoConvertedLabel")
+                  : trimmedQuery
+                    ? t("filterRemovedLabel")
+                    : t("queryClearedLabel")}
               </span>
               <button
                 type="button"

@@ -387,6 +387,7 @@ const translations = {
     dismissLabel: "Dismiss",
     queryClearedLabel: "Query cleared",
     filterRemovedLabel: "Filter removed",
+    nlAutoConvertedLabel: "Turned your words into filters",
     undoLabel: "Undo",
     close: "Close",
     colorLabel: "Color",

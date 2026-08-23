@@ -55,8 +55,13 @@ const OPERATOR_FIELD_NAMES = [
 // Recognizes "field:value" operator tokens anywhere in a query — e.g.
 // "attendee:alex has:meeting from:google standup" — alongside plain free
 // text. A value can be quoted to include spaces or a comma-separated list
-// ('attendee:"Alex Kim, Sam, Priya"' — see buildChipPredicate).
-const OPERATOR_TOKEN_RE =
+// ('attendee:"Alex Kim, Sam, Priya"' — see buildChipPredicate). Exported so
+// the natural-language translator (see ../naturalLanguageSearch) can mask
+// out already-valid operator tokens before scanning free text for phrases —
+// without that, converting a manually-typed-but-not-yet-confirmed
+// "time:morning" would collide with the NL rule that also recognizes the
+// bare word "morning".
+export const OPERATOR_TOKEN_RE =
   /\b(attendees?|from|calendar|has|when|time|duration|status|rsvp|awaiting|recurring|size|platform|location|conflicts|organizer|external|description|filetype|color):("[^"]*"|\S+)/gi;
 
 const stripQuotes = (value) =>
