@@ -5,7 +5,6 @@
 html,
 body {
   background-color: #fff;
-  height: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -15,6 +14,19 @@ body {
 html.dark,
 html.dark body {
   background-color: #0f172a;
+}
+
+/* Chrome auto-sizes a popup's native window from the document's own layout
+   size — a percentage height here is circular (100% of a window Chrome is
+   simultaneously trying to derive FROM this very layout), which can make it
+   re-measure and resize the window repeatedly instead of settling once,
+   with nothing in the DOM ever changing to explain it. Pin body to exactly
+   what .app renders at (see App.jsx) so there's nothing left to recompute.
+   The side panel doesn't hit this: its viewport comes from the panel dock,
+   not an auto-sizing algorithm, so it gets height/width: 100% below instead. */
+body {
+  width: 350px;
+  height: 600px;
 }
 
 /* Side-panel-only layout overrides. main.jsx adds the `sidepanel` class when
@@ -48,8 +60,12 @@ html.sidepanel body {
      content — and .app's w-full resolves against body, making the panel only
      as wide as the current screen's intrinsic content (Settings tabs visibly
      resized the whole app when switching). Pin body to the viewport so w-full
-     is stable; .app's max-w still caps it on wide panels. */
+     is stable; .app's max-w still caps it on wide panels. Height, unlike the
+     popup case above, is safe as a percentage here — the side panel's
+     viewport comes from the browser's panel dock, not from Chrome trying to
+     auto-size a native window from this same layout. */
   width: 100%;
+  height: 100%;
 }
 
 ::-webkit-scrollbar {

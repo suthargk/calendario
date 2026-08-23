@@ -18,9 +18,13 @@ const rootReducer = combineReducers({
   events: eventsReducer,
 });
 
-const logger = createLogger();
+// redux-logger clones and diffs the full state tree synchronously on every
+// single dispatch (and console-logs it) — real, measurable main-thread work
+// that has no business running in the shipped extension, only during local
+// development.
+const middleware = import.meta.env.DEV ? [createLogger()] : [];
 
-const store = createStore(rootReducer, undefined, applyMiddleware(logger));
+const store = createStore(rootReducer, undefined, applyMiddleware(...middleware));
 
 export { calendarReducer, userReducer };
 export default store;

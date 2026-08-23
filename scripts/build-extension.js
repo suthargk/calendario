@@ -52,14 +52,49 @@ if (fs.existsSync(backgroundSrcPath)) {
   throw new Error("Missing background.js in project root");
 }
 
-// Copy the page launcher content script to dist
-const contentScriptSrcPath = path.join(rootDir, "content-script.js");
-const contentScriptDistPath = path.join(distDir, "content-script.js");
-if (fs.existsSync(contentScriptSrcPath)) {
-  fs.copyFileSync(contentScriptSrcPath, contentScriptDistPath);
-  console.log("Copied content-script.js to dist");
+// Copy the background/*.js modules it loads via importScripts — see the
+// comment at the top of background.js for why this is importScripts rather
+// than a bundler step.
+const backgroundDirSrcPath = path.join(rootDir, "background");
+const backgroundDirDistPath = path.join(distDir, "background");
+if (fs.existsSync(backgroundDirSrcPath)) {
+  fs.mkdirSync(backgroundDirDistPath, { recursive: true });
+  const backgroundModuleFiles = fs
+    .readdirSync(backgroundDirSrcPath)
+    .filter((file) => file.endsWith(".js"));
+  backgroundModuleFiles.forEach((file) => {
+    fs.copyFileSync(
+      path.join(backgroundDirSrcPath, file),
+      path.join(backgroundDirDistPath, file),
+    );
+  });
+  console.log(
+    `Copied ${backgroundModuleFiles.length} background/*.js modules to dist`,
+  );
 } else {
-  throw new Error("Missing content-script.js in project root");
+  throw new Error("Missing background/ directory in project root");
+}
+
+// Copy the page launcher content script modules to dist — listed as
+// multiple files directly in manifest.json's content_scripts.js array
+// (they all share one isolated-world global scope, same reasoning as
+// background.js's importScripts split), so no bundler step is needed here.
+const contentScriptDirSrcPath = path.join(rootDir, "content-script");
+const contentScriptDirDistPath = path.join(distDir, "content-script");
+if (fs.existsSync(contentScriptDirSrcPath)) {
+  fs.mkdirSync(contentScriptDirDistPath, { recursive: true });
+  const contentScriptFiles = fs
+    .readdirSync(contentScriptDirSrcPath)
+    .filter((file) => file.endsWith(".js"));
+  contentScriptFiles.forEach((file) => {
+    fs.copyFileSync(
+      path.join(contentScriptDirSrcPath, file),
+      path.join(contentScriptDirDistPath, file),
+    );
+  });
+  console.log(`Copied ${contentScriptFiles.length} content-script/*.js modules to dist`);
+} else {
+  throw new Error("Missing content-script/ directory in project root");
 }
 
 // Copy icon assets to dist

@@ -1,0 +1,55 @@
+/**
+ * Shared storage keys / endpoints / alarm names for the background service
+ * worker. Classic (non-module) script — loaded via importScripts from
+ * background.js, so these are plain globals, not exports.
+ */
+/* exported ACCESS_TOKEN_KEY, ENABLED_CALENDAR_IDS_KEY, OUTLOOK_ACCESS_TOKEN_KEY,
+   OUTLOOK_REFRESH_TOKEN_KEY, OUTLOOK_TOKEN_EXPIRES_AT_KEY,
+   OUTLOOK_ENABLED_CALENDAR_IDS_KEY, OUTLOOK_LOGIN_HINT_KEY, TIME_FORMAT_KEY,
+   OPEN_MODE_KEY, OUTLOOK_AUTHORIZE_ENDPOINT, OUTLOOK_TOKEN_ENDPOINT,
+   OUTLOOK_SCOPES, ZOOM_ACCESS_TOKEN_KEY, ZOOM_REFRESH_TOKEN_KEY,
+   ZOOM_TOKEN_EXPIRES_AT_KEY, ZOOM_USER_ID_KEY, ZOOM_AUTHORIZE_ENDPOINT,
+   ZOOM_TOKEN_ENDPOINT, ZOOM_SCOPES, POLL_TICK_MESSAGE_TYPE, BADGE_ALARM_NAME,
+   TRANSITION_ALARM_NAME, OUTLOOK_PROBE_ALARM_2MIN, OUTLOOK_PROBE_ALARM_30MIN,
+   BADGE_BG_COLOR, BADGE_TEXT_COLOR */
+
+const ACCESS_TOKEN_KEY = "google_access_token";
+const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
+const OUTLOOK_ACCESS_TOKEN_KEY = "outlook_access_token";
+const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
+const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";
+const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
+// Cached from the ID token's `preferred_username` claim after every
+// successful sign-in. Passed as `login_hint` on prompt=none requests —
+// without it Microsoft can't tell which account's SSO session to check
+// silently and just refuses with "interaction_required: Session information
+// is not sufficient for single-sign-on", even moments after a fresh
+// interactive login. See the comment above runOutlookAuthCodeFlow.
+const OUTLOOK_LOGIN_HINT_KEY = "outlook_login_hint";
+const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
+const OPEN_MODE_KEY = "open_mode"; // "popup" | "sidepanel" — mirrors src/components/Setting/Appearance/OpenMode.jsx
+const OUTLOOK_AUTHORIZE_ENDPOINT =
+  "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+const OUTLOOK_TOKEN_ENDPOINT =
+  "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+const OUTLOOK_SCOPES =
+  "openid profile email offline_access User.Read Calendars.ReadWrite";
+const ZOOM_ACCESS_TOKEN_KEY = "zoom_access_token";
+const ZOOM_REFRESH_TOKEN_KEY = "zoom_refresh_token";
+const ZOOM_TOKEN_EXPIRES_AT_KEY = "zoom_token_expires_at";
+// Mirrors ZOOM_USER_ID_KEY in src/store/services/zoom.js.
+const ZOOM_USER_ID_KEY = "zoom_user_id";
+const ZOOM_AUTHORIZE_ENDPOINT = "https://zoom.us/oauth/authorize";
+const ZOOM_TOKEN_ENDPOINT = "https://zoom.us/oauth/token";
+// Granular scopes (Zoom's current scope system) — read-only: this extension
+// only ever displays the signed-in user's own scheduled meetings, never
+// creates or edits them.
+const ZOOM_SCOPES =
+  "user:read:user meeting:read:meeting meeting:read:list_meetings";
+const POLL_TICK_MESSAGE_TYPE = "CALENDARIO_POLL_TICK";
+const BADGE_ALARM_NAME = "calendario-badge-refresh";
+const TRANSITION_ALARM_NAME = "calendario-badge-transition";
+const OUTLOOK_PROBE_ALARM_2MIN = "calendario-outlook-probe-2min";
+const OUTLOOK_PROBE_ALARM_30MIN = "calendario-outlook-probe-30min";
+const BADGE_BG_COLOR = "#524cfc"; // matches the Calendario icon's blue-violet face
+const BADGE_TEXT_COLOR = "#ffffff";
