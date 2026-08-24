@@ -67,5 +67,5 @@ export default function useSearchPageActions({
     />
   );
 
-  return { applyQuickQuery, handleSelectEvent, renderEventRow };
+  return { applyQuickQuery, handleSelectEvent, renderEventRow, isSearchResultPast };
 }
