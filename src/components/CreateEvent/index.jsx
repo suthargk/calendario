@@ -301,7 +301,13 @@ const SheetContent = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                // Close the dialog itself too: it lives inside the sheet, which
+                // stays mounted while it slides away, so the dialog gets to
+                // play its own exit instead of vanishing when the sheet does.
+                setIsDiscardOpen(false);
+                onClose();
+              }}
               className="w-full rounded-lg border border-red-500 bg-red-500 p-1.5 text-sm font-medium text-white duration-200 hover:bg-red-400 dark:border-red-600 dark:bg-red-600"
             >
               {t("discard")}
