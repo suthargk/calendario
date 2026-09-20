@@ -1,3 +1,7 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { animate, motion, useMotionValue } from "framer-motion";
+
 import BackButton from "../../common/BackButton";
 import CloseIcon from "../../../assets/icons/CloseIcon";
 import DownChevronIcon from "../../../assets/icons/DownChevronIcon";
@@ -181,6 +185,7 @@ export const FieldButton = ({
   ariaLabel,
   chevron = "down",
   compact = false,
+  disabled = false,
 }) => {
   const accent = useAccentClasses();
   return (
@@ -188,10 +193,11 @@ export const FieldButton = ({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`${getFieldClass(compact)} text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
+      disabled={disabled}
+      className={`${getFieldClass(compact)} text-left tabular-nums disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
         active
           ? `${accent.tint} ${accent.border}`
-          : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+          : "border-gray-200 bg-white enabled:hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:enabled:hover:bg-slate-700"
       }`}
     >
       <RowIcon>{icon}</RowIcon>
@@ -390,61 +396,153 @@ export const SheetBody = ({ children, className = "" }) => (
   </div>
 );
 
-// Two-or-more option pill group: a gray track with the chosen option lifted
-// on a white pill (Event | Task, Single | Range, AM | PM, ...).
-export const Segmented = ({ options, value, onChange, label, size = "md" }) => {
+// A SheetBody for a sheet that hugs its content: it tracks its content's
+// height and animates to it when that changes (a section appearing or going
+// away), so the sheet glides instead of jumping. The sheet is a column with
+// a max height, so a body taller than the room left still shrinks and
+// scrolls. Clipped while moving, so a growing body doesn't flash a scrollbar.
+export const AutoHeightSheetBody = ({ children }) => {
+  const contentRef = useRef(null);
+  const height = useMotionValue("auto");
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    let animation = null;
+
+    const measure = () => {
+      const next = content.offsetHeight;
+      if (next === height.get()) return;
+      animation?.stop();
+      // The first measurement just pins the natural height; later ones glide.
+      if (height.get() === "auto") return height.set(next);
+      setIsAnimating(true);
+      animation = animate(height, next, {
+        duration: 0.22,
+        ease: "easeOut",
+        onComplete: () => setIsAnimating(false),
+      });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      animation?.stop();
+    };
+  }, [height]);
+
+  return (
+    <motion.div
+      style={{ height }}
+      // tabIndex -1: same opt-out as SheetBody.
+      tabIndex={-1}
+      className={`min-h-0 shrink ${isAnimating ? "overflow-hidden" : "overflow-y-auto"}`}
+    >
+      <div ref={contentRef} className="space-y-3 px-3.5 pb-3 pt-1">
+        {children}
+      </div>
+    </motion.div>
+  );
+};
+
+const STEP_BUTTON =
+  "flex h-full w-7 shrink-0 items-center justify-center text-gray-600 transition-colors enabled:hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:enabled:hover:bg-slate-700";
+
+// A number with − and + buttons around it. Typing still works; the value is
+// pulled back to `min` when the field is left empty.
+export const Stepper = ({
+  value,
+  onChange,
+  min = 1,
+  max,
+  label,
+  decreaseLabel,
+  increaseLabel,
+}) => {
   const accent = useAccentClasses();
+  const current = Number(value) || 0;
+  const clamp = (n) => Math.min(max ?? Infinity, Math.max(min, n));
 
   return (
     <div
-      role="radiogroup"
+      role="group"
       aria-label={label}
-      className="flex rounded-lg bg-gray-100 p-[2px] dark:bg-slate-700"
+      className={`flex h-8 shrink-0 items-stretch overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-600 dark:bg-slate-800 focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 ${accent.focus}`}
     >
-      {options.map((option) => {
-        const isSelected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={isSelected}
-            disabled={option.disabled}
-            title={option.title}
-            onClick={() => onChange(option.value)}
-            className={`min-w-0 flex-1 truncate rounded-md px-2 text-[12px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${accent.focus} ${
-              size === "sm" ? "py-1" : "py-1.5"
-            } ${
-              isSelected
-                ? "bg-white text-gray-900 shadow-sm dark:bg-slate-500 dark:text-white"
-                : "text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white"
-            }`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
+      <button
+        type="button"
+        aria-label={decreaseLabel}
+        disabled={current <= min}
+        onClick={() => onChange(clamp(current - 1))}
+        className={STEP_BUTTON}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+          <path d="M1.5 5h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={value}
+        aria-label={label}
+        onChange={(e) => {
+          const raw = e.target.value;
+          onChange(raw === "" ? "" : Math.min(max ?? Infinity, Math.floor(Number(raw))));
+        }}
+        onBlur={() => {
+          if (!(current >= min)) onChange(min);
+        }}
+        className="w-10 min-w-0 bg-transparent text-center text-[13px] font-medium tabular-nums text-gray-900 outline-none [appearance:textfield] dark:text-slate-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        aria-label={increaseLabel}
+        disabled={current >= (max ?? Infinity)}
+        onClick={() => onChange(clamp(current + 1))}
+        className={STEP_BUTTON}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+          <path
+            d="M1.5 5h7M5 1.5v7"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
     </div>
   );
 };
 
-export const NumberField = ({ value, onChange, min = 1, max, label }) => {
+// A native dropdown dressed like the other fields — native so the list, the
+// keyboard handling and the screen-reader behavior come for free.
+export const SelectField = ({ value, onChange, options, label }) => {
   const accent = useAccentClasses();
 
   return (
-    <input
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      value={value}
-      aria-label={label}
-      onChange={(e) => {
-        const raw = e.target.value;
-        onChange(raw === "" ? "" : Math.min(max ?? Infinity, Math.floor(Number(raw))));
-      }}
-      className={`h-8 w-14 rounded-lg border border-gray-200 bg-white text-center text-[13px] font-medium tabular-nums text-gray-900 outline-0 [appearance:textfield] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${accent.focus}`}
-    />
+    <div className="relative min-w-0">
+      <select
+        value={value}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.value)}
+        className={`h-8 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white pl-2.5 pr-7 text-[13px] text-gray-900 outline-0 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus}`}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <DownChevronIcon
+        width={14}
+        height={14}
+        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500"
+      />
+    </div>
   );
 };
 
@@ -459,25 +557,53 @@ export const Badge = ({ children }) => {
   );
 };
 
-// A radio-style row whose label is the button, leaving room for controls
-// beside it (a date chip, a number field) that can't nest inside one.
+// A radio row: dot, label, and — beside them — the controls that only apply
+// while it's chosen (a date chip, a stepper). Those sit in a <fieldset> so
+// they're genuinely disabled, and dimmed, until the row is selected.
 export const ChoiceRow = ({ label, selected, onSelect, children }) => {
   const accent = useAccentClasses();
 
   return (
-    <div className={`${rowClass} gap-2`}>
+    <div className={`${rowClass} gap-2.5`}>
       <button
         type="button"
         role="radio"
         aria-checked={selected}
         onClick={onSelect}
-        className={`min-w-0 flex-1 self-stretch truncate text-left text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-50 ${accent.focus}`}
+        className={`flex min-w-0 flex-1 items-center gap-2.5 self-stretch text-left text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-50 ${accent.focus}`}
       >
-        {label}
+        <RadioDot selected={selected} />
+        <span className="truncate">{label}</span>
       </button>
-      {children}
-      <span className="w-4 shrink-0">{selected && <Checkmark />}</span>
+      {children && (
+        <fieldset
+          disabled={!selected}
+          className={`m-0 flex min-w-0 items-center gap-2 border-0 p-0 transition-opacity ${
+            selected ? "" : "opacity-45"
+          }`}
+        >
+          {children}
+        </fieldset>
+      )}
     </div>
+  );
+};
+
+// A full-row radio option (monthly/yearly pattern, missing-date behavior).
+export const RadioRow = ({ label, selected, onSelect }) => {
+  const accent = useAccentClasses();
+
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={`${rowClass} gap-2.5 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] dark:hover:bg-slate-700/50 ${accent.focus}`}
+    >
+      <RadioDot selected={selected} />
+      <span className="min-w-0 flex-1 text-gray-900 dark:text-slate-50">{label}</span>
+    </button>
   );
 };
 

@@ -32,6 +32,9 @@ const VIEWS = {
 // Pages that open as a second sheet stacked over the form instead of
 // replacing what's in the first one.
 const OVERLAY_VIEWS = new Set(["repeat", "customRepeat", "timezone", "timezoneRegion"]);
+// Overlays short enough to hug their content instead of filling the sheet's
+// height, so a compact form isn't left floating over a screenful of white.
+const COMPACT_OVERLAYS = new Set(["customRepeat"]);
 const OVERLAY_LABEL_KEYS = {
   repeat: "repeat",
   customRepeat: "repeatCustomTitle",
@@ -237,7 +240,9 @@ const SheetContent = ({
               onDragEnd={(_, info) => {
                 if (info.offset.y > DISMISS_DRAG_PX) back(overlayDepth);
               }}
-              className="absolute inset-x-[13px] bottom-[13px] top-5 z-[32] flex flex-col rounded-[22px] bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10"
+              className={`absolute inset-x-[13px] bottom-[13px] z-[32] flex flex-col rounded-[22px] ${
+                COMPACT_OVERLAYS.has(view.name) ? "max-h-[calc(100%-20px)]" : "top-5"
+              } bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10`}
             >
               <div
                 onPointerDown={(e) => overlayDragControls.start(e)}
