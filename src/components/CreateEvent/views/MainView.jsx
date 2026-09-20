@@ -13,12 +13,11 @@ import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
 import { useCreateEvent } from "../CreateEventContext";
 import {
-  formatConflictTitles,
   formatDate,
   formatTime,
   formatTimeZone,
 } from "../formatters";
-import { fill, getRepeatLabel } from "../repeatLabels";
+import { getRepeatLabel } from "../repeatLabels";
 import { findConflicts, getFormInterval } from "../useDayAgenda";
 import {
   FieldButton,
@@ -27,12 +26,12 @@ import {
   PrimaryButton,
   Row,
   RowIcon,
-  SecondaryButton,
   SheetBody,
   SheetFooter,
   SheetHeader,
   Stack,
 } from "../parts/ui";
+import ConflictNotice from "../parts/ConflictNotice";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import DateChipPicker from "../parts/DateChipPicker";
 import DescriptionSection from "../sections/DescriptionSection";
@@ -318,11 +317,9 @@ const MainView = () => {
           <DateTimeBlock label={t("ends")} field="end" />
 
           {conflicts.length > 0 && (
-            <p className="text-[11px] text-red-600 dark:text-red-400">
-              {fill(t("conflictsWith"), { title: formatConflictTitles(conflicts, t) })}
-            </p>
+            <ConflictNotice conflicts={conflicts} onFindTime={() => go("schedule")} />
           )}
-          {!form.allDay && (
+          {!form.allDay && conflicts.length === 0 && (
             <LinkButton icon={<SparkleIcon width={14} height={14} />} onClick={() => go("schedule")}>
               {t("findATime")}
             </LinkButton>
@@ -385,7 +382,6 @@ const MainView = () => {
       )}
 
       <SheetFooter>
-        <SecondaryButton onClick={requestClose}>{t("cancel")}</SecondaryButton>
         <PrimaryButton onClick={submit} disabled={Boolean(formError) || isSubmitting}>
           {isSubmitting && <SpinnerIcon width={13} height={13} className="text-white" />}
           {t("createEvent")}

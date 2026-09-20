@@ -21,7 +21,6 @@ import {
   Group,
   PrimaryButton,
   RadioRow,
-  SecondaryButton,
   SectionLabel,
   SelectField,
   SheetFooter,
@@ -272,7 +271,6 @@ const CustomRepeatView = () => {
         )}
       </AutoHeightSheetBody>
       <SheetFooter>
-        <SecondaryButton onClick={() => back()}>{t("cancel")}</SecondaryButton>
         <PrimaryButton
           disabled={Boolean(error)}
           onClick={() => {

@@ -31,9 +31,13 @@ const EmptyCalendarListSection = ({ isGoogleSignedIn }) => {
         <button
           type="button"
           onClick={openCreateEvent}
-          className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode} ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
+          className={`group flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode} ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
         >
-          <PlusIcon width={16} height={16} />
+          <PlusIcon
+            width={16}
+            height={16}
+            className="transition-transform duration-200 ease-out motion-reduce:transition-none group-hover:rotate-90 group-focus-visible:rotate-90"
+          />
           {t("createEvent")}
         </button>
       )}

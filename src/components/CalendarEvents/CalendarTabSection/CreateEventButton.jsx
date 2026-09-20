@@ -17,7 +17,8 @@ import { getOutlookCreateEventUrl } from "../../../utils/createEventUrl";
 //
 // It's a round icon-only button that floats over the bottom right of the
 // list; its label slides open on hover or keyboard focus, and stays open on
-// touch devices, which have no hover to reveal it.
+// touch devices, which have no hover to reveal it. The plus turns a quarter
+// as the label opens.
 const CreateEventButton = ({
   currentFullDate,
   isGoogleSignedIn,
@@ -60,7 +61,11 @@ const CreateEventButton = ({
       {visibleProviders.map(({ key, label, href, onClick }) => {
         const content = (
           <>
-            <PlusIcon width={14} height={14} className="shrink-0" />
+            <PlusIcon
+              width={14}
+              height={14}
+              className="shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none group-hover:rotate-90 group-focus-visible:rotate-90"
+            />
             <span className="overflow-hidden whitespace-nowrap text-xs font-semibold transition-[max-width,margin,opacity] duration-200 ease-out motion-reduce:transition-none max-w-0 ml-0 opacity-0 group-hover:max-w-[12rem] group-hover:ml-2 group-hover:opacity-100 group-focus-visible:max-w-[12rem] group-focus-visible:ml-2 group-focus-visible:opacity-100 [@media(hover:none)]:max-w-[12rem] [@media(hover:none)]:ml-2 [@media(hover:none)]:opacity-100">
               {getLabel(label)}
             </span>
