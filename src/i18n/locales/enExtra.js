@@ -40,6 +40,7 @@ export default {
     openInMaps: "Open in Maps",
     timeZone: "Time zone",
     viewFullCalendar: "View full calendar",
+    createEvent: "Create Event",
     settingThingsUp: "Setting things up...",
     checkingSignInStatus: "Checking your sign-in status",
     searchEventsPlaceholder: "Search events...",

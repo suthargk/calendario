@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import AppFooter from './common/AppFooter';
 import CalendarEvents from './CalendarEvents';
 import CalendarHeader from './CalendarHeader';
+import CreateEventHost from './CreateEvent/CreateEventHost';
 import MinimalisticCalendar from './MinimalisticCalendar';
 import SearchPage from './Search';
 import Setting from './Setting';
@@ -92,6 +93,10 @@ const CalendarApp = ({
         onPendingEventOpened={() => setPendingOpenEventId(null)}
       />
       <AppFooter />
+      <CreateEventHost
+        setIsEventSectionLoading={setIsEventSectionLoading}
+        setIsHolidaySectionLoading={setIsHolidaySectionLoading}
+      />
     </div>
   );
 };

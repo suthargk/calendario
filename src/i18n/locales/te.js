@@ -122,6 +122,7 @@ export default {
   rsvpNo: "కాదు",
   allTimesLocal: "అన్ని సమయాలు మీ స్థానిక సమయంలో చూపబడతాయి",
   viewFullCalendar: "పూర్తి క్యాలెండర్‌ను చూడండి",
+  createEvent: "ఈవెంట్ సృష్టించండి",
   settingThingsUp: "సెటప్ చేస్తోంది...",
   checkingSignInStatus: "మీ సైన్-ఇన్ స్థితిని తనిఖీ చేస్తోంది",
   organizer: "నిర్వాహకుడు",

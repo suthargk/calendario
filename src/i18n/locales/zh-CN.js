@@ -118,6 +118,7 @@ export default {
   rsvpNo: "否",
   allTimesLocal: "所有时间均以您的本地时间显示",
   viewFullCalendar: "查看完整日历",
+  createEvent: "创建日程",
   settingThingsUp: "正在设置...",
   checkingSignInStatus: "正在检查您的登录状态",
   organizer: "组织者",

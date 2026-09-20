@@ -16,6 +16,9 @@ const Tab = ({
   underLineColor,
   layoutId = "event_tabs",
   className,
+  // A tab that's shown but can't be chosen yet (e.g. Task in Create Event).
+  disabled = false,
+  title,
 }) => {
   const { accentColor } = useContext(AccentColorContext);
   const tabValue = value || label;
@@ -23,13 +26,17 @@ const Tab = ({
   return (
     <button
       id={tabValue}
+      disabled={disabled}
+      title={title}
       onClick={(e) => {
         handleTab(tabValue);
       }}
       style={{
         WebkitTapHighlightColor: "transparent",
       }}
-      className={`relative flex items-center w-full justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
+      className={`relative flex items-center w-full justify-center ${
+        disabled ? "cursor-not-allowed opacity-50" : ""
+      } focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} ${
         tabActive === tabValue
           ? "text-gray-900 dark:text-slate-50"
           : "text-gray-500 dark:text-slate-400"

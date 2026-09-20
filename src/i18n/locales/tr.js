@@ -121,6 +121,7 @@ export default {
   rsvpNo: "Hayır",
   allTimesLocal: "Tüm saatler yerel saatinizde gösterilir",
   viewFullCalendar: "Tam takvimi görüntüle",
+  createEvent: "Etkinlik oluştur",
   settingThingsUp: "Hazırlanıyor...",
   checkingSignInStatus: "Oturum açma durumunuz kontrol ediliyor",
   organizer: "Organizatör",

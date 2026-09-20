@@ -55,6 +55,7 @@ export default {
     rsvpOverlaySubtitle: "दूसरों को बताएं कि क्या आप शामिल होंगे.",
     allTimesLocal: "सभी समय आपके स्थानीय समय में दिखाए जाते हैं",
     viewFullCalendar: "पूरा कैलेंडर देखें",
+    createEvent: "इवेंट बनाएँ",
     settingThingsUp: "सेटअप हो रहा है...",
     checkingSignInStatus: "आपकी साइन-इन स्थिति जांची जा रही है",
     organizer: "आयोजक",

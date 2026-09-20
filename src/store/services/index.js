@@ -9,6 +9,7 @@ dayjs.extend(utc);
 export { fetchCalendarList, setCalendarEnabled } from './calendarList';
 export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEvent } from './eventMutations';
 export { fetchEvents } from './eventFetch';
+export { createGoogleEvent } from './googleEventCreate';
 export { fetchEventsInRange } from './eventRangeFetch';
 export { searchEventItems, searchEventOccurrenceItems } from './eventSearch';
 export { normalizeGoogleEvent, fetchGoogleEventItems } from './googleEventFetch';

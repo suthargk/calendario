@@ -58,6 +58,7 @@ export default {
     rsvpOverlaySubtitle: "Lassen Sie andere wissen, ob Sie teilnehmen.",
     allTimesLocal: "Alle Zeiten werden in Ihrer Ortszeit angezeigt",
     viewFullCalendar: "Vollständigen Kalender anzeigen",
+    createEvent: "Termin erstellen",
     settingThingsUp: "Wird eingerichtet...",
     checkingSignInStatus: "Ihr Anmeldestatus wird überprüft",
     organizer: "Organisator",

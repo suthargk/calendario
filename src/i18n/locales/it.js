@@ -81,6 +81,7 @@ export default {
   rsvpNo: "No",
   allTimesLocal: "Tutti gli orari sono mostrati nel tuo orario locale",
   viewFullCalendar: "Visualizza calendario completo",
+  createEvent: "Crea evento",
   settingThingsUp: "Configurazione in corso...",
   checkingSignInStatus: "Verifica dello stato di accesso in corso",
   seeAll: "Vedi tutto",

@@ -58,6 +58,7 @@ export default {
     rsvpOverlaySubtitle: "Avisa a los demás si te vas a unir.",
     allTimesLocal: "Todas las horas se muestran en tu hora local",
     viewFullCalendar: "Ver calendario completo",
+    createEvent: "Crear evento",
     settingThingsUp: "Configurando todo...",
     checkingSignInStatus: "Comprobando tu estado de inicio de sesión",
     organizer: "Organizador",

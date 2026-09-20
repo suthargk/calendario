@@ -121,6 +121,7 @@ export default {
   rsvpNo: "いいえ",
   allTimesLocal: "すべての時間はローカル時間で表示されます",
   viewFullCalendar: "完全なカレンダーを表示",
+  createEvent: "予定を作成",
   settingThingsUp: "設定中...",
   checkingSignInStatus: "サインイン状態を確認しています",
   organizer: "主催者",

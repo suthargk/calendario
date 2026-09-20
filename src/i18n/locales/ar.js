@@ -119,6 +119,7 @@ export default {
   rsvpNo: "لا",
   allTimesLocal: "تُعرض جميع الأوقات بتوقيتك المحلي",
   viewFullCalendar: "عرض التقويم الكامل",
+  createEvent: "إنشاء حدث",
   settingThingsUp: "جارٍ التهيئة...",
   checkingSignInStatus: "التحقق من حالة تسجيل دخولك",
   organizer: "المنظّم",

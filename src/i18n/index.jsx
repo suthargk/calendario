@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import ar from "./locales/ar";
 import bn from "./locales/bn";
+import createEventEn from "./locales/createEventEn";
 import deCore from "./locales/deCore";
 import deExtra from "./locales/deExtra";
 import enCore from "./locales/enCore";
@@ -45,7 +46,7 @@ export const languageOptions = [
 // under the per-file line budget — `es` is merged in locales/es.js instead
 // of inline here, since locales/pt.js and locales/it.js (themselves
 // {...es, ...overrides}) need that same merged object too.
-const en = { ...enCore, ...enExtra };
+const en = { ...enCore, ...enExtra, ...createEventEn };
 const hi = { ...hiCore, ...hiExtra };
 const fr = { ...frCore, ...frExtra };
 const de = { ...deCore, ...deExtra };
