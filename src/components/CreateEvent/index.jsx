@@ -13,10 +13,7 @@ import useCreateEventSubmit from "./useCreateEventSubmit";
 import useDayAgenda from "./useDayAgenda";
 import CalendarView from "./views/CalendarView";
 import CustomRepeatView from "./views/CustomRepeatView";
-import DescriptionView from "./views/DescriptionView";
-import GuestsView from "./views/GuestsView";
 import MainView from "./views/MainView";
-import NotificationView from "./views/NotificationView";
 import RepeatView from "./views/RepeatView";
 import ScheduleView from "./views/ScheduleView";
 import TimeZoneRegionView from "./views/TimeZoneRegionView";
@@ -29,9 +26,6 @@ const VIEWS = {
   timezoneRegion: TimeZoneRegionView,
   repeat: RepeatView,
   customRepeat: CustomRepeatView,
-  notification: NotificationView,
-  guests: GuestsView,
-  description: DescriptionView,
   schedule: ScheduleView,
 };
 

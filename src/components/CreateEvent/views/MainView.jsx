@@ -1,22 +1,16 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { animate, AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 
 import CalendarIcon from "../../../assets/icons/CalendarIcon";
-import FileIcon from "../../../assets/icons/FileIcon";
 import GlobeOutlineIcon from "../../../assets/icons/GlobeOutlineIcon";
-import DownChevronIcon from "../../../assets/icons/DownChevronIcon";
-import AttendeeOutlineIcon from "../../../assets/icons/AttendeeOutlineIcon";
-import BellOutlineIcon from "../../../assets/icons/BellOutlineIcon";
 import MapIcon from "../../../assets/icons/MapIcon";
 import MapPinIcon from "../../../assets/icons/MapPinIcon";
 import RepeatIcon from "../../../assets/icons/RepeatIcon";
 import SparkleIcon from "../../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
-import VideoCameraOutlineIcon from "../../../assets/icons/VideoCameraOutlineIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
-import { htmlToPlainText } from "../../../utils/sanitizeEventDescription";
 import { useCreateEvent } from "../CreateEventContext";
 import {
   formatConflictTitles,
@@ -24,12 +18,12 @@ import {
   formatTime,
   formatTimeZone,
 } from "../formatters";
-import { formatReminder } from "../reminderUtils";
 import { fill, getRepeatLabel } from "../repeatLabels";
 import { findConflicts, getFormInterval } from "../useDayAgenda";
 import {
   FieldButton,
   IosSwitch,
+  LinkButton,
   PrimaryButton,
   Row,
   RowIcon,
@@ -38,9 +32,13 @@ import {
   SheetFooter,
   SheetHeader,
   Stack,
-  ToggleRow,
 } from "../parts/ui";
+import CollapsibleCard from "../parts/CollapsibleCard";
 import DateChipPicker from "../parts/DateChipPicker";
+import DescriptionSection from "../sections/DescriptionSection";
+import GuestsSection from "../sections/GuestsSection";
+import MeetSection from "../sections/MeetSection";
+import NotificationSection from "../sections/NotificationSection";
 import TimeField from "../parts/TimeField";
 import useAccentClasses from "../parts/useAccentClasses";
 
@@ -48,19 +46,16 @@ const ICON = { width: 15, height: 15 };
 const BOX =
   "rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800";
 
-const SCHEDULE_TRANSITION = { duration: 0.25, ease: "easeInOut" };
-
-const getScrollParent = (node) => {
-  for (let el = node?.parentElement; el; el = el.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el;
-  }
-  return null;
-};
-
 const SectionTitle = ({ children }) => (
   <p className="pb-1 text-[13px] font-semibold text-gray-900 dark:text-slate-50">
     {children}
   </p>
+);
+
+const TitleIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 6V4.5h14V6M12 4.5V20M9 20h6" />
+  </svg>
 );
 
 const InfoIcon = () => (
@@ -70,16 +65,21 @@ const InfoIcon = () => (
   </svg>
 );
 
-// One Start/End block: its date field with the time field under it.
+// One Start/End block: its date field with the time field beside it (the date
+// alone, full width, for an all-day event).
 const DateTimeBlock = ({ label, field }) => {
   const { form } = useCreateEvent();
 
   return (
     <div>
       <SectionTitle>{label}</SectionTitle>
-      <div className="space-y-1">
-        <DateChipPicker field={field} ariaLabel={`${label} date`} />
-        {!form.allDay && <TimeField field={field} ariaLabel={`${label} time`} />}
+      <div
+        className={`grid gap-1.5 ${
+          form.allDay ? "grid-cols-1" : "grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
+        }`}
+      >
+        <DateChipPicker field={field} ariaLabel={`${label} date`} compact={!form.allDay} />
+        {!form.allDay && <TimeField field={field} ariaLabel={`${label} time`} compact />}
       </div>
     </div>
   );
@@ -101,19 +101,6 @@ const getScheduleSummary = (form, language, timeFormat) => {
   return `${day(form.startDate)}, ${time(form.startTime)} – ${day(form.endDate)}, ${time(form.endTime)}`;
 };
 
-const getGuestsValue = (guests, t) => {
-  if (!guests.length) return null;
-  return guests.length === 1 ? guests[0] : fill(t("guestsCount"), { n: guests.length });
-};
-
-const getRemindersValue = (reminders, t) => {
-  if (reminders === null) return t("reminderDefault");
-  if (!reminders.length) return t("reminderNone");
-  return reminders.length === 1
-    ? formatReminder(reminders[0].minutes, t)
-    : fill(t("remindersCount"), { n: reminders.length });
-};
-
 const MainView = () => {
   const accent = useAccentClasses();
   const {
@@ -132,11 +119,24 @@ const MainView = () => {
     submitError,
   } = useCreateEvent();
 
-  const [isScheduleOpen, setIsScheduleOpen] = useState(true);
   const titleRef = useRef(null);
-  const scheduleButtonRef = useRef(null);
-  const scheduleContentRef = useRef(null);
+  const [isTitleFocused, setIsTitleFocused] = useState(false);
+  // Held at the end of the scrolling body while a card folds (see CollapsibleCard).
   const spacerRef = useRef(null);
+
+  // autoFocus covers the first paint; this catches it landing while the sheet
+  // is still sliding in, or the panel not having focus yet.
+  useEffect(() => {
+    const el = titleRef.current;
+    const timer = setTimeout(() => {
+      // Only if focus is still outside the sheet, so it never pulls the
+      // cursor back from a field the user has already moved on to.
+      if (el && !el.closest('[role="dialog"]')?.contains(document.activeElement)) {
+        el.focus({ preventScroll: true });
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Grow the title box to fit its wrapped lines.
   useLayoutEffect(() => {
@@ -146,44 +146,9 @@ const MainView = () => {
     el.style.height = `${el.scrollHeight}px`;
   }, [form.title]);
 
-  // Folding shrinks the scrolling body, and the browser answers by snapping
-  // the scroll position up to the new, shorter end — which throws the header
-  // down the screen in a single frame. So the body's height is held up by a
-  // spacer that grows as the section shrinks, while the scroll position glides
-  // to where it will end up; the spacer is gone by the time it matters.
-  const toggleSchedule = () => {
-    if (!isScheduleOpen) {
-      setIsScheduleOpen(true);
-      return;
-    }
-
-    const body = getScrollParent(scheduleButtonRef.current);
-    const content = scheduleContentRef.current;
-    const spacer = spacerRef.current;
-    setIsScheduleOpen(false);
-    if (!body || !content || !spacer) return;
-
-    const removed = content.offsetHeight;
-    const from = body.scrollTop;
-    const to = Math.min(
-      from,
-      Math.max(0, body.scrollHeight - removed - body.clientHeight),
-    );
-    animate(0, 1, {
-      ...SCHEDULE_TRANSITION,
-      onUpdate: (progress) => {
-        spacer.style.height = `${removed * progress}px`;
-        body.scrollTop = from + (to - from) * progress;
-      },
-      onComplete: () => {
-        spacer.style.height = "0px";
-      },
-    });
-  };
   const calendar = calendars.find(({ id }) => id === form.calendarId);
   const conflicts =
     form.allDay || formError ? [] : findConflicts(agenda, getFormInterval(form));
-  const descriptionPreview = htmlToPlainText(form.description);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.location.trim())}`;
 
   return (
@@ -224,45 +189,65 @@ const MainView = () => {
           />
         </div>
 
-        <div className={`${BOX} px-3 py-2`}>
-          {/* A textarea so a long title wraps onto new lines rather than
-              scrolling sideways; it stays a one-line title otherwise —
-              Enter is ignored and pasted line breaks become spaces. */}
-          <textarea
-            ref={titleRef}
-            autoFocus
-            rows={1}
-            value={form.title}
-            onChange={(e) => setField({ title: e.target.value.replace(/\s*\n\s*/g, " ") })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            placeholder={t("addTitle")}
-            aria-label={t("addTitle")}
-            className="block w-full resize-none overflow-hidden break-words bg-transparent text-[14px] font-medium leading-snug text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
-          />
-          {/* The hint folds away as you type, so the box eases shorter
-              instead of snapping. */}
-          <AnimatePresence initial={false}>
-            {!form.title && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="overflow-hidden"
-              >
-                <p className="text-[11px] text-gray-400 dark:text-slate-500">
-                  {t("titleHint")}
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        {/* The title is the first thing to fill in, so it takes focus when the
+            sheet opens and the whole box lights up in the accent color while
+            it has it. A label, so a click anywhere in the box lands in it. */}
+        <label
+          onFocus={() => setIsTitleFocused(true)}
+          onBlur={() => setIsTitleFocused(false)}
+          className={`flex cursor-text items-start gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
+            isTitleFocused
+              ? `${accent.tint} ${accent.border}`
+              : "border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`flex h-[19px] w-4 shrink-0 items-center justify-center transition-colors ${
+              isTitleFocused ? accent.text : "text-gray-500 dark:text-slate-400"
+            }`}
+          >
+            <TitleIcon />
+          </span>
+          <span className="min-w-0 flex-1">
+            {/* A textarea so a long title wraps onto new lines rather than
+                scrolling sideways; it stays a one-line title otherwise —
+                Enter is ignored and pasted line breaks become spaces. */}
+            <textarea
+              ref={titleRef}
+              autoFocus
+              rows={1}
+              value={form.title}
+              onChange={(e) => setField({ title: e.target.value.replace(/\s*\n\s*/g, " ") })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              placeholder={t("addTitle")}
+              aria-label={t("addTitle")}
+              className="block w-full resize-none overflow-hidden break-words bg-transparent text-[14px] font-medium leading-snug text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
+            />
+            {/* The hint folds away as you type, so the box eases shorter
+                instead of snapping. */}
+            <AnimatePresence initial={false}>
+              {!form.title && (
+                <motion.span
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="block overflow-hidden"
+                >
+                  <span className="block text-[11px] text-gray-400 dark:text-slate-500">
+                    {t("titleHint")}
+                  </span>
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </span>
+        </label>
 
         <Row
           boxed
-          highlighted
           leading={
             <span className="flex items-center gap-2">
               <span className={accent.text}>
@@ -309,150 +294,83 @@ const MainView = () => {
           </a>
         </div>
 
-        <div className={`${BOX} overflow-hidden`}>
-          <button
-            ref={scheduleButtonRef}
-            type="button"
-            aria-expanded={isScheduleOpen}
-            onClick={toggleSchedule}
-            className={`flex w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${accent.focus}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accent.soft} ${accent.text}`}
-            >
-              <CalendarIcon width={18} height={18} />
+        <CollapsibleCard
+          badge
+          defaultOpen
+          icon={<CalendarIcon width={18} height={18} />}
+          title={t("dateAndTime")}
+          subtitle={t("dateAndTimeHint")}
+          foldedSubtitle={getScheduleSummary(form, language, timeFormat)}
+          spacerRef={spacerRef}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-semibold text-gray-900 dark:text-slate-50">
+              {t("allDay")}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-semibold text-gray-900 dark:text-slate-50">
-                {t("dateAndTime")}
-              </span>
-              <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
-                {isScheduleOpen
-                  ? t("dateAndTimeHint")
-                  : getScheduleSummary(form, language, timeFormat)}
-              </span>
-            </span>
-            <DownChevronIcon
-              width={16}
-              height={16}
-              className={`shrink-0 text-gray-500 transition-transform duration-200 dark:text-slate-400 ${
-                isScheduleOpen ? "rotate-180" : ""
-              }`}
+            <IosSwitch
+              label={t("allDay")}
+              checked={form.allDay}
+              onChange={(allDay) => setField({ allDay })}
             />
-          </button>
+          </div>
 
-          <AnimatePresence initial={false}>
-            {isScheduleOpen && (
-              <motion.div
-                ref={scheduleContentRef}
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={SCHEDULE_TRANSITION}
-                className="overflow-hidden"
+          <DateTimeBlock label={t("starts")} field="start" />
+          <DateTimeBlock label={t("ends")} field="end" />
+
+          {conflicts.length > 0 && (
+            <p className="text-[11px] text-red-600 dark:text-red-400">
+              {fill(t("conflictsWith"), { title: formatConflictTitles(conflicts, t) })}
+            </p>
+          )}
+          {!form.allDay && (
+            <LinkButton icon={<SparkleIcon width={14} height={14} />} onClick={() => go("schedule")}>
+              {t("findATime")}
+            </LinkButton>
+          )}
+
+          <div className="space-y-2.5 border-t border-gray-200 pt-2.5 dark:border-slate-700">
+            <div>
+              <SectionTitle>{t("repeat")}</SectionTitle>
+              <FieldButton
+                icon={<RepeatIcon {...ICON} />}
+                chevron="right"
+                onClick={() => go("repeat")}
               >
-                <div className="space-y-2.5 border-t border-gray-200 px-3 pb-3 pt-2.5 dark:border-slate-700">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-semibold text-gray-900 dark:text-slate-50">
-                      {t("allDay")}
-                    </span>
-                    <IosSwitch
-                      label={t("allDay")}
-                      checked={form.allDay}
-                      onChange={(allDay) => setField({ allDay })}
-                    />
-                  </div>
+                {getRepeatLabel(form.repeat, form.startDate, t, language)}
+              </FieldButton>
+            </div>
 
-                  <DateTimeBlock label={t("starts")} field="start" />
-                  <DateTimeBlock label={t("ends")} field="end" />
-
-                  {conflicts.length > 0 && (
-                    <p className="text-[11px] text-red-600 dark:text-red-400">
-                      {fill(t("conflictsWith"), { title: formatConflictTitles(conflicts, t) })}
-                    </p>
-                  )}
-                  {!form.allDay && (
-                    <button
-                      type="button"
-                      onClick={() => go("schedule")}
-                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${accent.text} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.focus}`}
-                    >
-                      <SparkleIcon width={14} height={14} />
-                      {t("findATime")}
-                    </button>
-                  )}
-
-                  <div>
-                    <SectionTitle>{t("repeat")}</SectionTitle>
-                    <FieldButton
-                      icon={<RepeatIcon {...ICON} />}
-                      chevron="right"
-                      onClick={() => go("repeat")}
-                    >
-                      {getRepeatLabel(form.repeat, form.startDate, t, language)}
-                    </FieldButton>
-                  </div>
-
-                  {!form.allDay && (
-                    <div>
-                      <SectionTitle>{t("timeZone")}</SectionTitle>
-                      <FieldButton
-                        icon={<GlobeOutlineIcon {...ICON} />}
-                        onClick={() => go("timezone")}
-                      >
-                        {formatTimeZone(form.timeZone, language)}
-                      </FieldButton>
-                      <p className={`mt-2.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-gray-700 dark:text-slate-300 ${accent.tint}`}>
-                        <span className={`shrink-0 ${accent.text}`}>
-                          <InfoIcon />
-                        </span>
-                        {t("timeZoneNote")}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
+            {!form.allDay && (
+              <div>
+                <SectionTitle>{t("timeZone")}</SectionTitle>
+                <FieldButton
+                  icon={<GlobeOutlineIcon {...ICON} />}
+                  onClick={() => go("timezone")}
+                >
+                  {formatTimeZone(form.timeZone, language)}
+                </FieldButton>
+                <p className={`mt-2.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-gray-700 dark:text-slate-300 ${accent.tint}`}>
+                  <span className={`shrink-0 ${accent.text}`}>
+                    <InfoIcon />
+                  </span>
+                  {t("timeZoneNote")}
+                </p>
+              </div>
             )}
-          </AnimatePresence>
-        </div>
+          </div>
+        </CollapsibleCard>
 
+        <h3 className="pt-1 text-[14px] font-semibold text-gray-900 dark:text-slate-50">
+          {t("additionalDetails")}
+        </h3>
         <Stack>
-          <ToggleRow
-            boxed
-            icon={<VideoCameraOutlineIcon {...ICON} />}
-            iconTone="accent"
-            label={t("addGoogleMeet")}
-            checked={form.addMeet}
-            onChange={(addMeet) => setField({ addMeet })}
-          />
-          <Row
-            boxed
-            icon={<AttendeeOutlineIcon {...ICON} />}
-            label={t("addGuests")}
-            value={getGuestsValue(form.guests, t)}
-            chevron={false}
-            onClick={() => go("guests")}
-          />
-          <Row
-            boxed
-            icon={<BellOutlineIcon {...ICON} />}
-            label={t("addNotification")}
-            value={getRemindersValue(form.reminders, t)}
-            chevron={false}
-            onClick={() => go("notification")}
-          />
-          <Row
-            boxed
-            icon={<FileIcon {...ICON} />}
-            label={t("addDescription")}
-            value={descriptionPreview}
-            chevron={false}
-            onClick={() => go("description")}
-          />
+          <MeetSection />
+          <GuestsSection spacerRef={spacerRef} />
+          <NotificationSection spacerRef={spacerRef} />
+          <DescriptionSection spacerRef={spacerRef} />
         </Stack>
 
-        {/* Holds the body's height up while the date & time section folds. */}
+        {/* Holds the body's height up while a card folds. */}
         <div ref={spacerRef} aria-hidden="true" style={{ height: 0 }} className="!mt-0" />
       </SheetBody>
 

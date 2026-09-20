@@ -164,54 +164,13 @@ export const IosSwitch = ({ checked, onChange, label }) => {
   );
 };
 
-export const ToggleRow = ({ icon, iconTone, label, checked, onChange, boxed = false }) => (
-  <div className={`${rowClass} ${boxed ? BOX : ""}`}>
-    {icon && <RowIcon tone={iconTone}>{icon}</RowIcon>}
-    <span className="min-w-0 flex-1 truncate text-gray-900 dark:text-slate-50">
-      {label}
-    </span>
-    <IosSwitch checked={checked} onChange={onChange} label={label} />
-  </div>
-);
-
-// A bordered field-looking button for a date or time value, with the glyph
-// that says which it is.
-export const ValueChip = ({
-  children,
-  onClick,
-  icon,
-  active = false,
-  ariaLabel,
-  className = "",
-}) => {
-  const accent = useAccentClasses();
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[12px] tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${className} ${
-        active
-          ? `${accent.tint} ${accent.border}`
-          : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
-      } text-gray-900 dark:text-slate-50`}
-    >
-      {icon && (
-        <span className="text-gray-500 dark:text-slate-400" aria-hidden="true">
-          {icon}
-        </span>
-      )}
-      <span className="truncate">{children}</span>
-    </button>
-  );
-};
-
 // The look of a full-width form field: a bordered box with a leading glyph.
 // Shared by FieldButton and the typed time field so a Start/End pair reads
-// as one set.
-export const FIELD_BASE =
-  "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-[13px] text-gray-900 transition-colors dark:text-slate-50";
+// as one set; `compact` tightens the padding for fields set side by side.
+export const getFieldClass = (compact = false) =>
+  `flex h-8 w-full items-center rounded-lg border text-[13px] text-gray-900 transition-colors dark:text-slate-50 ${
+    compact ? "gap-1 px-2" : "gap-2 px-2.5"
+  }`;
 
 // A field that opens something (a calendar, a list): glyph, value, chevron.
 export const FieldButton = ({
@@ -221,6 +180,7 @@ export const FieldButton = ({
   active = false,
   ariaLabel,
   chevron = "down",
+  compact = false,
 }) => {
   const accent = useAccentClasses();
   return (
@@ -228,7 +188,7 @@ export const FieldButton = ({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`${FIELD_BASE} text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
+      className={`${getFieldClass(compact)} text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
         active
           ? `${accent.tint} ${accent.border}`
           : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
@@ -242,6 +202,24 @@ export const FieldButton = ({
         height={14}
         className={`shrink-0 text-gray-400 dark:text-slate-500 ${chevron === "right" ? "-rotate-90" : ""}`}
       />
+    </button>
+  );
+};
+
+// A small accent-colored text button with a leading glyph ("Find a time",
+// "Add another notification").
+export const LinkButton = ({ icon, children, onClick, disabled = false }) => {
+  const accent = useAccentClasses();
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex items-center gap-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.text} ${accent.focus}`}
+    >
+      {icon}
+      {children}
     </button>
   );
 };
@@ -445,32 +423,6 @@ export const Segmented = ({ options, value, onChange, label, size = "md" }) => {
           </button>
         );
       })}
-    </div>
-  );
-};
-
-// AM | PM: the chosen half is filled with the accent color.
-export const PeriodToggle = ({ value, onChange, label }) => {
-  const accent = useAccentClasses();
-
-  return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1">
-      {["AM", "PM"].map((period) => (
-        <button
-          key={period}
-          type="button"
-          role="radio"
-          aria-checked={value === period}
-          onClick={() => onChange(period)}
-          className={`h-8 w-11 rounded-lg text-[12px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
-            value === period
-              ? accent.solid
-              : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600"
-          }`}
-        >
-          {period}
-        </button>
-      ))}
     </div>
   );
 };

@@ -28,13 +28,21 @@ const getEventTimes = (form) => {
   };
 };
 
-const getReminders = (reminders) =>
-  reminders === null
-    ? { useDefault: true }
-    : {
-        useDefault: false,
-        overrides: reminders.map(({ method, minutes }) => ({ method, minutes })),
-      };
+// Two identical overrides are the same reminder; Google is sent one of them.
+const getReminders = (reminders) => {
+  if (reminders === null) return { useDefault: true };
+
+  const seen = new Set();
+  const overrides = reminders
+    .map(({ method, minutes }) => ({ method, minutes }))
+    .filter(({ method, minutes }) => {
+      const key = `${method}:${minutes}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return { useDefault: false, overrides };
+};
 
 // The request body for events.insert, plus the query options it needs.
 export const buildGoogleEventRequest = (form) => {
@@ -50,7 +58,10 @@ export const buildGoogleEventRequest = (form) => {
     ...getEventTimes(form),
     ...(recurrence && { recurrence }),
     ...(form.guests.length && {
-      attendees: form.guests.map((email) => ({ email })),
+      attendees: form.guests.map(({ email, optional }) => ({
+        email,
+        ...(optional && { optional: true }),
+      })),
     }),
     reminders: getReminders(form.reminders),
     ...(form.addMeet && {

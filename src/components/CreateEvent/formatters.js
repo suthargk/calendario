@@ -2,9 +2,13 @@ import dayjs from "dayjs";
 
 import { toDayjs } from "./createEventForm";
 
-export const formatDate = (dateString, language, { withYear = true } = {}) =>
+export const formatDate = (
+  dateString,
+  language,
+  { withYear = true, withWeekday = true } = {},
+) =>
   new Intl.DateTimeFormat(language, {
-    weekday: "short",
+    ...(withWeekday && { weekday: "short" }),
     month: "short",
     day: "numeric",
     ...(withYear && { year: "numeric" }),

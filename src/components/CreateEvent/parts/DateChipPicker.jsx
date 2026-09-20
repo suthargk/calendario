@@ -11,7 +11,7 @@ import { FieldButton } from "./ui";
 
 // A date field that opens a floating calendar under itself; picking a day
 // applies it straight away and closes the calendar.
-const DateChipPicker = ({ field, ariaLabel }) => {
+const DateChipPicker = ({ field, ariaLabel, compact = false }) => {
   const ctx = useCreateEvent();
   const { form, t, language } = ctx;
   const anchorRef = useRef(null);
@@ -26,8 +26,9 @@ const DateChipPicker = ({ field, ariaLabel }) => {
         onClick={() => setIsOpen((open) => !open)}
         active={isOpen}
         ariaLabel={ariaLabel}
+        compact={compact}
       >
-        {formatDate(config.value, language)}
+        {formatDate(config.value, language, { withWeekday: !compact })}
       </FieldButton>
       <AnimatePresence>
         {isOpen && (

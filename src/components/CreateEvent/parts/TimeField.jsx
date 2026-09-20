@@ -8,7 +8,7 @@ import { useCreateEvent } from "../CreateEventContext";
 import { formatMinutesAsTime } from "../formatters";
 import { pad, toParts, toTime } from "../timeParts";
 import AnchoredPopover from "./AnchoredPopover";
-import { FIELD_BASE, RowIcon } from "./ui";
+import { getFieldClass, RowIcon } from "./ui";
 import useAccentClasses from "./useAccentClasses";
 
 const SEGMENT =
@@ -139,7 +139,7 @@ const TimeOptionsPopover = ({ anchorRef, value, label, language, timeFormat, onS
 // AM/PM to flip it; the chevron, or any empty part of the field, drops a list
 // of half-hour times for a quick pick. Edits apply straight to the form (moving the start carries the end
 // along, like every other start change).
-const TimeField = ({ field, ariaLabel }) => {
+const TimeField = ({ field, ariaLabel, compact = false }) => {
   const accent = useAccentClasses();
   const { form, dispatch, setField, timeFormat, language, t } = useCreateEvent();
   const is24Hour = timeFormat === "24";
@@ -172,7 +172,7 @@ const TimeField = ({ field, ariaLabel }) => {
       onClick={(e) => {
         if (!e.target.closest("input, button")) setIsListOpen((open) => !open);
       }}
-      className={`${FIELD_BASE} cursor-default ${
+      className={`${getFieldClass(compact)} cursor-default ${
         isFocused
           ? `${accent.tint} ${accent.border}`
           : "border-gray-200 bg-white dark:border-slate-600 dark:bg-slate-800"
@@ -227,7 +227,7 @@ const TimeField = ({ field, ariaLabel }) => {
         aria-label={`${ariaLabel} ${t("chooseTime")}`}
         aria-expanded={isListOpen}
         onClick={() => setIsListOpen((open) => !open)}
-        className={`-mr-1 ml-auto flex h-6 w-6 shrink-0 cursor-default items-center justify-center rounded-md text-gray-400 dark:text-slate-500 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
+        className={`${compact ? "-mr-1.5 w-5" : "-mr-1 w-6"} ml-auto flex h-6 shrink-0 cursor-default items-center justify-center rounded-md text-gray-400 dark:text-slate-500 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
       >
         <DownChevronIcon width={14} height={14} />
       </button>

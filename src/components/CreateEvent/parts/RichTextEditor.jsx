@@ -50,7 +50,10 @@ const normalizeUrl = (url) => {
   return /^(https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : `https://${trimmed}`;
 };
 
-const RichTextEditor = ({ initialHtml, onChange }) => {
+// `inline` sets it inside a card rather than a page of its own: the toolbar
+// drops below the text and the box sizes to its content instead of filling
+// the screen.
+const RichTextEditor = ({ initialHtml, onChange, inline = false }) => {
   const accent = useAccentClasses();
   const { t } = useCreateEvent();
   const editorRef = useRef(null);
@@ -124,11 +127,17 @@ const RichTextEditor = ({ initialHtml, onChange }) => {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <div
+      className={`flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${
+        inline ? "" : "min-h-0 flex-1"
+      }`}
+    >
       <div
         role="toolbar"
         aria-label={t("editorToolbar")}
-        className="flex items-center gap-1 border-b border-gray-200 px-2 py-1.5 dark:border-slate-700"
+        className={`flex items-center gap-1 border-gray-200 px-2 py-1.5 dark:border-slate-700 ${
+          inline ? "order-3 border-t bg-gray-50 dark:bg-slate-800/60" : "border-b"
+        }`}
       >
         {COMMANDS.map(({ id, command, labelKey, glyph }) => (
           <button
@@ -170,7 +179,9 @@ const RichTextEditor = ({ initialHtml, onChange }) => {
             e.preventDefault();
             applyLink();
           }}
-          className="flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-slate-700"
+          className={`flex items-center gap-2 border-gray-200 px-3 py-2 dark:border-slate-700 ${
+            inline ? "order-2 border-t" : "border-b"
+          }`}
         >
           <input
             autoFocus
@@ -201,7 +212,7 @@ const RichTextEditor = ({ initialHtml, onChange }) => {
           e.preventDefault();
           document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
         }}
-        className="min-h-[160px] flex-1 overflow-y-auto break-words px-3 py-2.5 text-[13px] leading-relaxed text-gray-900 outline-none empty:before:pointer-events-none empty:before:text-gray-400 empty:before:content-[attr(data-placeholder)] dark:text-slate-50 dark:empty:before:text-slate-500 [&_a]:text-blue-600 [&_a]:underline dark:[&_a]:text-blue-400 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+        className={`order-1 overflow-y-auto break-words px-3 py-2.5 text-[13px] leading-relaxed text-gray-900 outline-none empty:before:pointer-events-none empty:before:text-gray-400 empty:before:content-[attr(data-placeholder)] dark:text-slate-50 dark:empty:before:text-slate-500 [&_a]:text-blue-600 [&_a]:underline dark:[&_a]:text-blue-400 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 ${inline ? "max-h-56 min-h-[72px]" : "min-h-[160px] flex-1"}`}
       />
     </div>
   );
