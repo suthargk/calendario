@@ -18,6 +18,19 @@ This guide will help you set up Google OAuth2 authentication for your Chrome ext
    - Search for "Google Calendar API"
    - Click "Enable"
 
+### Guest suggestions (Create Event → Add guests)
+
+The guest search shows people with their name and profile photo, using the Google People API. It is optional and asked for on first use — nothing is added to `manifest.json` and existing sign-ins are unaffected.
+
+1. In "APIs & Services" > "Library", enable the **People API**.
+2. On the OAuth consent screen, add these scopes (all read-only):
+   - `https://www.googleapis.com/auth/contacts.readonly` — saved contacts
+   - `https://www.googleapis.com/auth/contacts.other.readonly` — people the user has emailed
+   - `https://www.googleapis.com/auth/directory.readonly` — the company directory (Google Workspace accounts only)
+3. The first time a user opens "Add guests" they see an **Allow** prompt, which opens Google's consent screen. Until they allow it, the search falls back to addresses from events already on their calendar.
+
+These are sensitive scopes: while the app is in "Testing", only listed test users can grant them, and publishing needs Google's OAuth verification.
+
 ### 2. Create OAuth 2.0 Client ID
 
 1. Go to "APIs & Services" > "Credentials"

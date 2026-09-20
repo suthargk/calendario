@@ -4,26 +4,19 @@ import AttendeeOutlineIcon from "../../../assets/icons/AttendeeOutlineIcon";
 import CloseSolidIcon from "../../../assets/icons/CloseSolidIcon";
 import PlusIcon from "../../../assets/icons/PlusIcon";
 import SearchIcon from "../../../assets/icons/SearchIcon";
+import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
 import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
+import GuestAvatar from "../parts/GuestAvatar";
 import { LinkButton } from "../parts/ui";
 import useAccentClasses from "../parts/useAccentClasses";
+import { GUEST_FILE_ACCEPT, importGuestEmails } from "../../../utils/guestFileImport";
 import { fill } from "../repeatLabels";
+import useGuestSuggestions from "../useGuestSuggestions";
 
 const EMAIL_PATTERN = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-const MAX_SUGGESTIONS = 4;
-
-// Soft avatar backgrounds, picked from the address so a guest keeps their
-// color; the first is the user's accent color.
-const AVATAR_TONES = [
-  null,
-  "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300",
-  "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  "bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300",
-];
-
-const hashEmail = (email) =>
-  [...email].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+// Google Calendar refuses events with more guests than this.
+const MAX_GUESTS = 200;
 
 // "amit.sharma@connectwise.com" -> "Amit Sharma": the address is all there is
 // to go on, so the local part stands in for a name.
@@ -38,41 +31,79 @@ const getDisplayName = (email) => {
   return name || email;
 };
 
-const Avatar = ({ email }) => {
-  const accent = useAccentClasses();
-  const tone = AVATAR_TONES[hashEmail(email) % AVATAR_TONES.length] || `${accent.soft} ${accent.text}`;
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold uppercase ${tone}`}
-    >
-      {email[0]}
-    </span>
-  );
-};
-
 const getGuestsValue = (guests, t) => {
   if (!guests.length) return null;
   return guests.length === 1
-    ? guests[0].email
+    ? guests[0].name || guests[0].email
     : fill(t("guestsCount"), { n: guests.length });
+};
+
+// Pressing a button would blur the search field, whose suggestion list then
+// closes and shifts everything below it — so the click lands on whatever slid
+// into place. Holding focus in the field for the press avoids that.
+const keepFocus = (e) => e.preventDefault();
+
+const UploadIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />
+  </svg>
+);
+
+// What an import did, in a line or two: how many were added and from which
+// columns, or why nothing was.
+const ImportNote = ({ note, t }) => {
+  if (note.status === "loading") {
+    return <p className="text-[11px] text-gray-500 dark:text-slate-400">{t("guestImportReading")}</p>;
+  }
+  if (note.status === "error") {
+    return (
+      <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">
+        {t(note.key)}
+      </p>
+    );
+  }
+
+  const lines = [
+    fill(t(note.added === 1 ? "guestImportAddedOne" : "guestImportAdded"), {
+      n: note.added,
+      file: note.file,
+    }),
+    fill(t(note.columns.length === 1 ? "guestImportColumn" : "guestImportColumns"), {
+      columns: note.columns.join(", "),
+    }),
+    note.duplicates > 0 && fill(t("guestImportDuplicates"), { n: note.duplicates }),
+    note.overLimit > 0 && fill(t("guestImportOverLimit"), { n: note.overLimit, max: MAX_GUESTS }),
+  ].filter(Boolean);
+
+  return (
+    <div role="status" className="space-y-0.5 text-[11px] text-gray-500 dark:text-slate-400">
+      {lines.map((line, index) => (
+        <p key={line} className={index === 0 ? "font-medium text-gray-700 dark:text-slate-300" : ""}>
+          {line}
+        </p>
+      ))}
+    </div>
+  );
 };
 
 const GuestsSection = ({ spacerRef }) => {
   const accent = useAccentClasses();
-  const { form, setField, contacts, t } = useCreateEvent();
+  const { form, setField, contacts, calendars, t } = useCreateEvent();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isOptionalMode, setIsOptionalMode] = useState(false);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
+  const [importNote, setImportNote] = useState(null);
+  // The guests a "Clear all" just removed, kept so it can be undone.
+  const [clearedGuests, setClearedGuests] = useState(null);
 
   const known = new Set(form.guests.map(({ email }) => email));
 
   // Pasting "a@x.com, b@y.com" or a whole column of addresses adds them all;
   // anything that isn't an address is left in the field to be fixed.
-  const commit = (raw) => {
+  const commit = (raw, profile = null) => {
     const tokens = raw.split(/[\s,;]+/).filter(Boolean);
     const valid = [];
     const rejected = [];
@@ -84,10 +115,16 @@ const GuestsSection = ({ spacerRef }) => {
     });
 
     if (valid.length) {
+      setClearedGuests(null);
       setField({
         guests: [
           ...form.guests,
-          ...valid.map((email) => ({ email, optional: isOptionalMode })),
+          ...valid.map((email) => ({
+            email,
+            optional: isOptionalMode,
+            // A pick from the suggestions carries its name and photo along.
+            ...(profile && { name: profile.name, photoUrl: profile.photoUrl }),
+          })),
         ],
       });
     }
@@ -95,12 +132,63 @@ const GuestsSection = ({ spacerRef }) => {
     setDraft(rejected.join(" "));
   };
 
-  const query = draft.trim().toLowerCase();
-  const suggestions = isFocused
-    ? contacts
-        .filter((email) => !known.has(email) && (!query || email.includes(query)))
-        .slice(0, MAX_SUGGESTIONS)
-    : [];
+  // The company directory is a Google Workspace feature; a personal account
+  // has none, so it isn't asked.
+  const accountEmail = calendars.find((calendar) => calendar.primary)?.id || "";
+  // Reads the addresses out of a chosen spreadsheet and adds the ones that
+  // aren't guests already, up to Google's limit.
+  const importFile = async (file) => {
+    setImportNote({ status: "loading" });
+    try {
+      const { emails, columns } = await importGuestEmails(file);
+      const fresh = emails.filter((email) => !known.has(email));
+      const room = Math.max(0, MAX_GUESTS - form.guests.length);
+      const added = fresh.slice(0, room);
+
+      if (added.length) {
+        setClearedGuests(null);
+        setField({
+          guests: [
+            ...form.guests,
+            ...added.map((email) => ({ email, optional: isOptionalMode })),
+          ],
+        });
+      }
+      setImportNote({
+        status: "done",
+        file: file.name,
+        added: added.length,
+        duplicates: emails.length - fresh.length,
+        overLimit: fresh.length - added.length,
+        columns: columns.map(({ label }) => label),
+      });
+    } catch (importError) {
+      setImportNote({ status: "error", key: importError.message });
+    }
+  };
+
+  const clearAll = () => {
+    setClearedGuests(form.guests);
+    setImportNote(null);
+    setField({ guests: [] });
+  };
+
+  // Puts the cleared guests back, keeping anyone added since.
+  const undoClear = () => {
+    const current = new Set(form.guests.map(({ email }) => email));
+    setField({
+      guests: [...clearedGuests.filter(({ email }) => !current.has(email)), ...form.guests],
+    });
+    setClearedGuests(null);
+  };
+
+  const { suggestions, access, problem, isSearching, requestAccess } = useGuestSuggestions({
+    query: draft,
+    localContacts: contacts,
+    excluded: known,
+    includeDirectory: !/@(gmail|googlemail)\.com$/i.test(accountEmail),
+  });
+  const visibleSuggestions = isFocused ? suggestions : [];
 
   return (
     <CollapsibleCard
@@ -150,6 +238,9 @@ const GuestsSection = ({ spacerRef }) => {
             aria-invalid={Boolean(error)}
             className="min-w-0 flex-1 bg-transparent text-[13px] text-gray-900 outline-none placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
           />
+          {isSearching && (
+            <SpinnerIcon width={13} height={13} className="shrink-0 text-gray-400 dark:text-slate-500" />
+          )}
         </label>
         {error && (
           <p role="alert" className="pt-1.5 text-[11px] text-red-600 dark:text-red-400">
@@ -158,20 +249,52 @@ const GuestsSection = ({ spacerRef }) => {
         )}
       </div>
 
-      {suggestions.length > 0 && (
-        <ul className="overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700">
-          {suggestions.map((email) => (
-            <li key={email} className="border-t border-gray-100 first:border-t-0 dark:border-slate-700">
+      {access === "needed" && (
+        <div className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-gray-700 dark:text-slate-300 ${accent.tint}`}>
+          <span className="min-w-0 flex-1">{t("guestContactsPrompt")}</span>
+          <button
+            type="button"
+            onClick={requestAccess}
+            onMouseDown={keepFocus}
+            className={`shrink-0 font-semibold focus-visible:outline focus-visible:outline-2 ${accent.text} ${accent.focus}`}
+          >
+            {t("guestContactsAllow")}
+          </button>
+        </div>
+      )}
+
+      {problem && (
+        <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">
+          {t(problem === "disabled" ? "guestContactsDisabled" : "guestContactsError")}
+        </p>
+      )}
+
+      {visibleSuggestions.length > 0 && (
+        <ul
+          aria-label={t("suggested")}
+          className="overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700"
+        >
+          {visibleSuggestions.map((suggestion) => (
+            <li
+              key={suggestion.email}
+              className="border-t border-gray-100 first:border-t-0 dark:border-slate-700"
+            >
               <button
                 type="button"
-                // Keep the field focused so its blur doesn't commit a half-typed draft.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => commit(email)}
+                onMouseDown={keepFocus}
+                onClick={() => commit(suggestion.email, suggestion)}
                 className="flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-slate-700/50"
               >
-                <Avatar email={email} />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-gray-900 dark:text-slate-50">
-                  {email}
+                <GuestAvatar {...suggestion} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
+                    {suggestion.name || suggestion.email}
+                  </span>
+                  {suggestion.name && (
+                    <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
+                      {suggestion.email}
+                    </span>
+                  )}
                 </span>
               </button>
             </li>
@@ -180,16 +303,53 @@ const GuestsSection = ({ spacerRef }) => {
       )}
 
       {form.guests.length > 0 && (
-        <ul className="space-y-1.5">
-          {form.guests.map(({ email, optional }) => (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[11px] font-medium text-gray-500 dark:text-slate-400">
+            {fill(t(form.guests.length === 1 ? "guestsCountOne" : "guestsCount"), {
+              n: form.guests.length,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={clearAll}
+            onMouseDown={keepFocus}
+            className={`rounded text-[11px] font-semibold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
+          >
+            {t("guestsClearAll")}
+          </button>
+        </div>
+      )}
+
+      {clearedGuests && form.guests.length === 0 && (
+        <div role="status" className="flex items-center justify-between gap-3 text-[11px] text-gray-500 dark:text-slate-400">
+          <span>
+            {fill(t(clearedGuests.length === 1 ? "guestsClearedOne" : "guestsCleared"), {
+              n: clearedGuests.length,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={undoClear}
+            onMouseDown={keepFocus}
+            className={`rounded font-semibold focus-visible:outline focus-visible:outline-2 ${accent.text} ${accent.focus}`}
+          >
+            {t("undoLabel")}
+          </button>
+        </div>
+      )}
+
+      {form.guests.length > 0 && (
+        // A long import would otherwise push everything below it off-screen.
+        <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+          {form.guests.map(({ email, optional, name, photoUrl }) => (
             <li
               key={email}
               className="flex items-center gap-2.5 rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-slate-700/40"
             >
-              <Avatar email={email} />
+              <GuestAvatar email={email} name={name} photoUrl={photoUrl} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
-                  {getDisplayName(email)}
+                  {name || getDisplayName(email)}
                 </span>
                 <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
                   {optional ? `${email} · ${t("guestOptional")}` : email}
@@ -200,6 +360,7 @@ const GuestsSection = ({ spacerRef }) => {
                 onClick={() =>
                   setField({ guests: form.guests.filter((guest) => guest.email !== email) })
                 }
+                onMouseDown={keepFocus}
                 aria-label={`${t("remove")} ${email}`}
                 className={`rounded-full text-gray-400 hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
               >
@@ -210,15 +371,41 @@ const GuestsSection = ({ spacerRef }) => {
         </ul>
       )}
 
-      <LinkButton
-        icon={<PlusIcon width={14} height={14} />}
-        onClick={() => {
-          setIsOptionalMode((optional) => !optional);
-          inputRef.current?.focus();
+      <input
+        ref={fileRef}
+        type="file"
+        accept={GUEST_FILE_ACCEPT}
+        hidden
+        aria-label={t("guestImportFile")}
+        onChange={(e) => {
+          const [file] = e.target.files;
+          // Cleared so choosing the same file again still fires.
+          e.target.value = "";
+          if (file) importFile(file);
         }}
-      >
-        {t(isOptionalMode ? "addRequiredGuests" : "addOptionalGuests")}
-      </LinkButton>
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <LinkButton
+          icon={<UploadIcon />}
+          disabled={importNote?.status === "loading"}
+          onMouseDown={keepFocus}
+          onClick={() => fileRef.current?.click()}
+        >
+          {t("guestImportFile")}
+        </LinkButton>
+        <LinkButton
+          icon={<PlusIcon width={14} height={14} />}
+          onMouseDown={keepFocus}
+          onClick={() => {
+              setIsOptionalMode((optional) => !optional);
+            inputRef.current?.focus();
+          }}
+        >
+          {t(isOptionalMode ? "addRequiredGuests" : "addOptionalGuests")}
+        </LinkButton>
+      </div>
+
+      {importNote && <ImportNote note={importNote} t={t} />}
 
       {form.guests.length > 0 && (
         <p className="text-[11px] text-gray-500 dark:text-slate-400">{t("guestInviteNote")}</p>

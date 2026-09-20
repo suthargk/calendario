@@ -208,13 +208,14 @@ export const FieldButton = ({
 
 // A small accent-colored text button with a leading glyph ("Find a time",
 // "Add another notification").
-export const LinkButton = ({ icon, children, onClick, disabled = false }) => {
+export const LinkButton = ({ icon, children, onClick, onMouseDown, disabled = false }) => {
   const accent = useAccentClasses();
 
   return (
     <button
       type="button"
       onClick={onClick}
+      onMouseDown={onMouseDown}
       disabled={disabled}
       className={`flex items-center gap-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.text} ${accent.focus}`}
     >

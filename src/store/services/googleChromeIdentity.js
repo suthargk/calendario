@@ -1,14 +1,18 @@
 export const hasChromeIdentity = () =>
   typeof chrome !== "undefined" && chrome.identity;
 
-export const getChromeAuthToken = ({ interactive = false } = {}) => {
+// `scopes`, when given, replaces the manifest's scope list for this token —
+// Chrome keeps a separate token (and a separate consent) per scope set, so a
+// feature can ask for extra access on first use without touching the
+// calendar sign-in everyone already has.
+export const getChromeAuthToken = ({ interactive = false, scopes } = {}) => {
   return new Promise((resolve, reject) => {
     if (!hasChromeIdentity() || !chrome.identity.getAuthToken) {
       reject(new Error("Chrome Identity API is not available"));
       return;
     }
 
-    chrome.identity.getAuthToken({ interactive }, (token) => {
+    chrome.identity.getAuthToken({ interactive, ...(scopes && { scopes }) }, (token) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
         return;

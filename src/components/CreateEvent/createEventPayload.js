@@ -58,8 +58,9 @@ export const buildGoogleEventRequest = (form) => {
     ...getEventTimes(form),
     ...(recurrence && { recurrence }),
     ...(form.guests.length && {
-      attendees: form.guests.map(({ email, optional }) => ({
+      attendees: form.guests.map(({ email, name, optional }) => ({
         email,
+        ...(name && { displayName: name }),
         ...(optional && { optional: true }),
       })),
     }),
