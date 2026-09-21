@@ -31,6 +31,20 @@ The guest search shows people with their name and profile photo, using the Googl
 
 These are sensitive scopes: while the app is in "Testing", only listed test users can grant them, and publishing needs Google's OAuth verification.
 
+### Location suggestions (Create Event → Add location)
+
+The location field suggests places as you type, using Google's Places API (the same source Google Calendar uses). Unlike the Calendar and People APIs it can't use the signed-in user's token, so it needs an API key. It is optional — without a key the field is a plain text box.
+
+1. In "APIs & Services" > "Library", enable **Places API (New)**. It requires billing to be enabled on the project (Google's monthly free usage applies).
+2. In "APIs & Services" > "Credentials", create an **API key** and restrict it to **Places API (New)** so it can't be used for anything else.
+3. Put it in `manifest.json`:
+
+   ```json
+   "places": { "api_key": "YOUR_API_KEY" }
+   ```
+
+Suggestions are requested after a short pause once two characters are typed, and repeated searches are cached. The key ships inside the extension, so treat it as public and rely on the restriction above (and a quota cap) to limit misuse.
+
 ### 2. Create OAuth 2.0 Client ID
 
 1. Go to "APIs & Services" > "Credentials"

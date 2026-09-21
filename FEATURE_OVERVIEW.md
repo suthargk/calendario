@@ -19,6 +19,9 @@ Calendario is a browser extension that brings your Google Calendar and Outlook C
 - Quick actions: open the event in the provider's own web calendar, copy the shareable event link, view reminder settings.
 - Delete an event (single occurrence or the whole recurring series).
 
+## Creating events
+- The location field suggests places from Google Places as you type (when a Places API key is configured — see GOOGLE_AUTH_SETUP.md); without a key it is a plain text field. Picking a suggestion fills in the full address.
+
 ## Toolbar presence
 - The extension icon shows the start time of your next event today, or "NOW" while a meeting is in progress — no need to open the popup to check what's next.
 - Badge updates automatically as meetings start/end and respects your chosen 12-hour/24-hour time format.

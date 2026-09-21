@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import CalendarIcon from "../../../assets/icons/CalendarIcon";
 import GlobeOutlineIcon from "../../../assets/icons/GlobeOutlineIcon";
-import MapIcon from "../../../assets/icons/MapIcon";
-import MapPinIcon from "../../../assets/icons/MapPinIcon";
 import RepeatIcon from "../../../assets/icons/RepeatIcon";
 import SparkleIcon from "../../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
@@ -25,7 +23,6 @@ import {
   LinkButton,
   PrimaryButton,
   Row,
-  RowIcon,
   SheetBody,
   SheetFooter,
   SheetHeader,
@@ -35,6 +32,7 @@ import ConflictNotice from "../parts/ConflictNotice";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import DateChipPicker from "../parts/DateChipPicker";
 import DescriptionSection from "../sections/DescriptionSection";
+import LocationField from "../parts/LocationField";
 import GuestsSection from "../sections/GuestsSection";
 import MeetSection from "../sections/MeetSection";
 import NotificationSection from "../sections/NotificationSection";
@@ -42,9 +40,6 @@ import TimeField from "../parts/TimeField";
 import useAccentClasses from "../parts/useAccentClasses";
 
 const ICON = { width: 15, height: 15 };
-const BOX =
-  "rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800";
-
 const SectionTitle = ({ children }) => (
   <p className="pb-1 text-[13px] font-semibold text-gray-900 dark:text-slate-50">
     {children}
@@ -148,7 +143,6 @@ const MainView = () => {
   const calendar = calendars.find(({ id }) => id === form.calendarId);
   const conflicts =
     form.allDay || formError ? [] : findConflicts(agenda, getFormInterval(form));
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.location.trim())}`;
 
   return (
     <>
@@ -266,32 +260,7 @@ const MainView = () => {
           disabled={calendars.length < 2}
         />
 
-        <div className={`${BOX} flex items-center`}>
-          <label className="flex min-h-[36px] min-w-0 flex-1 items-center gap-2.5 px-3">
-            <RowIcon>
-              <MapPinIcon {...ICON} />
-            </RowIcon>
-            <input
-              value={form.location}
-              onChange={(e) => setField({ location: e.target.value })}
-              placeholder={t("addLocation")}
-              aria-label={t("addLocation")}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-gray-900 outline-none placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
-            />
-          </label>
-          <a
-            href={form.location.trim() ? mapsUrl : undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={t("openInMaps")}
-            aria-disabled={!form.location.trim()}
-            className={`flex h-9 w-10 shrink-0 items-center justify-center border-l border-gray-200 text-gray-500 dark:border-slate-700 dark:text-slate-400 ${
-              form.location.trim() ? `hover:${accent.text}` : "pointer-events-none opacity-40"
-            }`}
-          >
-            <MapIcon {...ICON} />
-          </a>
-        </div>
+        <LocationField />
 
         <CollapsibleCard
           badge

@@ -7,6 +7,8 @@ export default {
     "Keep your day organized. Create a new event to get started.",
   addTitle: "Add title",
   addLocation: "Add location",
+  locationSuggestions: "Location suggestions",
+  poweredByGoogle: "Powered by Google",
   addGoogleMeet: "Add Google Meet",
   additionalDetails: "Additional details",
   meetHint: "Generate a Meet link for this event",
