@@ -88,7 +88,7 @@ const ImportNote = ({ note, t }) => {
 
 const GuestsSection = ({ spacerRef }) => {
   const accent = useAccentClasses();
-  const { form, setField, contacts, calendars, t } = useCreateEvent();
+  const { form, setField, contacts, t } = useCreateEvent();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
   const [isFocused, setIsFocused] = useState(false);
@@ -132,9 +132,6 @@ const GuestsSection = ({ spacerRef }) => {
     setDraft(rejected.join(" "));
   };
 
-  // The company directory is a Google Workspace feature; a personal account
-  // has none, so it isn't asked.
-  const accountEmail = calendars.find((calendar) => calendar.primary)?.id || "";
   // Reads the addresses out of a chosen spreadsheet and adds the ones that
   // aren't guests already, up to Google's limit.
   const importFile = async (file) => {
@@ -186,7 +183,6 @@ const GuestsSection = ({ spacerRef }) => {
     query: draft,
     localContacts: contacts,
     excluded: known,
-    includeDirectory: !/@(gmail|googlemail)\.com$/i.test(accountEmail),
   });
   const visibleSuggestions = isFocused ? suggestions : [];
 

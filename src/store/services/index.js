@@ -11,7 +11,7 @@ export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEven
 export { fetchEvents } from './eventFetch';
 export { createGoogleEvent } from './googleEventCreate';
 export { isPlacesConfigured, reportPlacesNotConfigured, searchPlaces } from './googlePlaces';
-export { forgetPeopleToken, hasPeopleAccess, isPeopleApiSupported, requestPeopleAccess, searchPeople } from './googlePeople';
+export { forgetPeopleToken, hasPeopleAccess, isPeopleApiSupported, requestPeopleAccess, resetPeopleAccess, searchPeople } from './googlePeople';
 export { fetchEventsInRange } from './eventRangeFetch';
 export { searchEventItems, searchEventOccurrenceItems } from './eventSearch';
 export { normalizeGoogleEvent, fetchGoogleEventItems } from './googleEventFetch';

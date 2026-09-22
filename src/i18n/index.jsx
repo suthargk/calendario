@@ -2,7 +2,21 @@ import { useEffect, useState } from "react";
 
 import ar from "./locales/ar";
 import bn from "./locales/bn";
+import createEventAr from "./locales/createEventAr";
+import createEventBn from "./locales/createEventBn";
+import createEventDe from "./locales/createEventDe";
 import createEventEn from "./locales/createEventEn";
+import createEventEs from "./locales/createEventEs";
+import createEventFr from "./locales/createEventFr";
+import createEventHi from "./locales/createEventHi";
+import createEventIt from "./locales/createEventIt";
+import createEventJa from "./locales/createEventJa";
+import createEventKo from "./locales/createEventKo";
+import createEventPt from "./locales/createEventPt";
+import createEventTa from "./locales/createEventTa";
+import createEventTe from "./locales/createEventTe";
+import createEventTr from "./locales/createEventTr";
+import createEventZhCN from "./locales/createEventZhCN";
 import deCore from "./locales/deCore";
 import deExtra from "./locales/deExtra";
 import enCore from "./locales/enCore";
@@ -19,6 +33,20 @@ import pt from "./locales/pt";
 import ta from "./locales/ta";
 import te from "./locales/te";
 import tr from "./locales/tr";
+import moreAr from "./locales/moreAr";
+import moreBn from "./locales/moreBn";
+import moreDe from "./locales/moreDe";
+import moreEs from "./locales/moreEs";
+import moreFr from "./locales/moreFr";
+import moreHi from "./locales/moreHi";
+import moreIt from "./locales/moreIt";
+import moreJa from "./locales/moreJa";
+import moreKo from "./locales/moreKo";
+import morePt from "./locales/morePt";
+import moreTa from "./locales/moreTa";
+import moreTe from "./locales/moreTe";
+import moreTr from "./locales/moreTr";
+import moreZhCN from "./locales/moreZhCN";
 import zhCN from "./locales/zh-CN";
 
 export const LANGUAGE_STORAGE_KEY = "language";
@@ -45,28 +73,31 @@ export const languageOptions = [
 // Each large dictionary here is split into two files (xCore/xExtra) to stay
 // under the per-file line budget — `es` is merged in locales/es.js instead
 // of inline here, since locales/pt.js and locales/it.js (themselves
-// {...es, ...overrides}) need that same merged object too.
+// {...es, ...overrides}) need that same merged object too. On top of the base
+// dictionary each language layers two files: more<Lang>.js (settings, sync and
+// search strings added after the base was written) and createEvent<Lang>.js
+// (the create-event sheet). pt/it get their own rather than inheriting Spanish.
 const en = { ...enCore, ...enExtra, ...createEventEn };
-const hi = { ...hiCore, ...hiExtra };
-const fr = { ...frCore, ...frExtra };
-const de = { ...deCore, ...deExtra };
+const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi };
+const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr };
+const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe };
 
 const translations = {
   en,
   hi,
-  es,
+  es: { ...es, ...moreEs, ...createEventEs },
   fr,
   de,
-  pt,
-  it,
-  tr,
-  ta,
-  te,
-  bn,
-  ja,
-  ko,
-  "zh-CN": zhCN,
-  ar,
+  pt: { ...pt, ...morePt, ...createEventPt },
+  it: { ...it, ...moreIt, ...createEventIt },
+  tr: { ...tr, ...moreTr, ...createEventTr },
+  ta: { ...ta, ...moreTa, ...createEventTa },
+  te: { ...te, ...moreTe, ...createEventTe },
+  bn: { ...bn, ...moreBn, ...createEventBn },
+  ja: { ...ja, ...moreJa, ...createEventJa },
+  ko: { ...ko, ...moreKo, ...createEventKo },
+  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN },
+  ar: { ...ar, ...moreAr, ...createEventAr },
 };
 
 export const getCurrentLanguage = () => {

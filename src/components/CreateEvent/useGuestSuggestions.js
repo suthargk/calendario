@@ -11,27 +11,24 @@ import {
 const DEBOUNCE_MS = 250;
 const MAX_SUGGESTIONS = 6;
 
-// Who to suggest as a guest for what's been typed: Google contacts, people
-// the user has emailed and (on Workspace) the company directory once the user
-// has allowed access, then anyone they've shared an event with. Until access
-// is granted only that last, local list is available.
+// Who to suggest as a guest for what's been typed: Google contacts and people
+// the user has emailed, once the user has allowed access, then anyone they've
+// shared an event with. Until access is granted only that last, local list is
+// available.
 //
 // `access` is "unsupported" (no Chrome Identity, e.g. a dev tab), "checking",
 // "needed" (not yet allowed) or "granted". `problem` says why a search came
 // back empty when Google refused it: "disabled" (the People API isn't enabled
-// for the app), "scope" (the permission didn't take) or "other".
-export default function useGuestSuggestions({
-  query,
-  localContacts,
-  excluded,
-  includeDirectory = true,
-}) {
+// for the app), "scope" (the permission didn't take), "auth" (the earlier
+// permission is gone, e.g. after signing out) or "other".
+export default function useGuestSuggestions({ query, localContacts, excluded }) {
   const [access, setAccess] = useState(isPeopleApiSupported() ? "checking" : "unsupported");
   const [remote, setRemote] = useState([]);
   const [problem, setProblem] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
-  // A "wrong scopes" refusal is answered once by asking for access again; if
-  // that doesn't fix it, asking again won't either, so it's reported instead.
+  // A "wrong scopes" or "no longer authorised" refusal is answered once by
+  // asking for access again; if that doesn't fix it, asking again won't
+  // either, so it's reported instead.
   const hasRetriedScope = useRef(false);
   const trimmed = query.trim();
 
@@ -60,11 +57,11 @@ export default function useGuestSuggestions({
     // answer stays on screen meanwhile so the list doesn't flicker.
     const timer = setTimeout(async () => {
       try {
-        const { results, problem: refused } = await searchPeople(trimmed, { includeDirectory });
+        const { results, problem: refused } = await searchPeople(trimmed);
         if (cancelled) return;
         setRemote(results);
         setProblem(refused);
-        if (refused === "scope" && !hasRetriedScope.current) {
+        if ((refused === "scope" || refused === "auth") && !hasRetriedScope.current) {
           hasRetriedScope.current = true;
           await forgetPeopleToken();
           setProblem(null);
@@ -81,7 +78,7 @@ export default function useGuestSuggestions({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [access, trimmed, includeDirectory]);
+  }, [access, trimmed]);
 
   const requestAccess = async () => {
     setProblem(null);

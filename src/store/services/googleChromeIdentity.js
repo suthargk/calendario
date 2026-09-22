@@ -40,3 +40,19 @@ export const removeCachedChromeToken = (token) => {
     });
   });
 };
+
+// Empties Chrome's token cache for every scope set at once. Signing out
+// revokes the Google grant behind all of them, so keeping any is keeping a
+// token that no longer works.
+export const clearAllCachedChromeTokens = () => {
+  return new Promise((resolve) => {
+    if (!hasChromeIdentity() || !chrome.identity.clearAllCachedAuthTokens) {
+      resolve();
+      return;
+    }
+
+    chrome.identity.clearAllCachedAuthTokens(() => {
+      resolve();
+    });
+  });
+};

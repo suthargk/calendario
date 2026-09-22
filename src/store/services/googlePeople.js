@@ -1,31 +1,25 @@
 import axios from 'axios';
 
 import {
+  clearAllCachedChromeTokens,
   getChromeAuthToken,
   hasChromeIdentity,
   removeCachedChromeToken,
 } from './googleChromeIdentity';
 
-// Google's People API is where "who might I invite?" lives: saved contacts,
-// the addresses you've merely emailed ("other contacts"), and — for Google
-// Workspace accounts — the company directory. Each needs its own read-only
-// scope, requested on first use rather than at sign-in (see
+// Google's People API is where "who might I invite?" lives: saved contacts
+// and the addresses you've merely emailed ("other contacts"). Each needs its
+// own read-only scope, requested on first use rather than at sign-in (see
 // googleChromeIdentity.js), so the calendar login is never disturbed.
 export const PEOPLE_SCOPES = [
   'https://www.googleapis.com/auth/contacts.readonly',
   'https://www.googleapis.com/auth/contacts.other.readonly',
-  'https://www.googleapis.com/auth/directory.readonly',
 ];
 
 const PEOPLE_API = 'https://people.googleapis.com/v1';
 const READ_MASK = 'names,emailAddresses,photos';
 const PAGE_SIZE = 8;
 const MAX_RESULTS = 8;
-
-const DIRECTORY_SOURCES = [
-  'DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE',
-  'DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT',
-];
 
 let cachedToken = null;
 let warmup = null;
@@ -36,6 +30,8 @@ const reported = new Set();
 // of a few different things, which the caller handles differently:
 //   "disabled" — the People API isn't switched on in the Cloud project;
 //   "scope"    — the token doesn't carry the contacts scopes;
+//   "auth"     — the token was rejected and Chrome can't mint a new one
+//                silently (the grant was revoked, e.g. by signing out);
 //   "other"    — anything else (not a Workspace user, quota, network…).
 const describeFailure = (source, error) => {
   const body = error.response?.data?.error;
@@ -45,7 +41,9 @@ const describeFailure = (source, error) => {
   const message = body?.message || error.message || '';
 
   let kind = 'other';
-  if (reason === 'SERVICE_DISABLED' || reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(message)) {
+  if (error.lostAccess || error.response?.status === 401) {
+    kind = 'auth';
+  } else if (reason === 'SERVICE_DISABLED' || reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(message)) {
     kind = 'disabled';
   } else if (reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || /insufficient authentication scopes/i.test(message)) {
     kind = 'scope';
@@ -70,7 +68,19 @@ const describeFailure = (source, error) => {
 export const forgetPeopleToken = async () => {
   await removeCachedChromeToken(cachedToken);
   cachedToken = null;
+  warmup = null;
   resultCache.clear();
+};
+
+// Forgets everything about the user's contact access, including whatever
+// token Chrome still has cached for it. Called on sign-out: that revokes the
+// Google grant, so a token left behind would look like access but be refused.
+export const resetPeopleAccess = async () => {
+  cachedToken = null;
+  warmup = null;
+  resultCache.clear();
+  reported.clear();
+  await clearAllCachedChromeTokens();
 };
 
 export const isPeopleApiSupported = () =>
@@ -105,17 +115,30 @@ export const requestPeopleAccess = async () => {
   }
 };
 
+// A silent token for an API call. Failing to get one here, when access was
+// believed granted, means the grant has gone since — tagged so it's reported
+// as "auth" (ask again) rather than as an unexplained failure.
+const silentToken = async () => {
+  try {
+    return await fetchToken(false);
+  } catch (error) {
+    error.lostAccess = true;
+    throw error;
+  }
+};
+
 const getPeople = async (path, params) => {
   const url = `${PEOPLE_API}/${path}?${params.toString()}`;
   const send = (token) => axios.get(url, { headers: { Authorization: `Bearer ${token}` } });
 
   try {
-    return (await send(cachedToken || (await fetchToken(false)))).data;
+    return (await send(cachedToken || (await silentToken()))).data;
   } catch (error) {
     if (error.response?.status !== 401) throw error;
     // An expired token: drop it and let Chrome mint a fresh one.
     await removeCachedChromeToken(cachedToken);
-    return (await send(await fetchToken(false))).data;
+    cachedToken = null;
+    return (await send(await silentToken())).data;
   }
 };
 
@@ -160,39 +183,30 @@ const merge = (lists) => {
 // cache Google fills on the first, empty query — so send that once up front.
 const warmUpContacts = () => {
   if (!warmup) {
-    warmup = getPeople('people:searchContacts', buildParams('')).catch(() => {});
+    // A failed warm-up isn't kept, so it's tried again with the next search.
+    warmup = getPeople('people:searchContacts', buildParams('')).catch(() => {
+      warmup = null;
+    });
   }
   return warmup;
 };
 
-// Suggestions for what's been typed, from contacts, other contacts and the
-// domain directory, run side by side. A source that fails just contributes
-// nothing. `problem` is set when there's nothing to show *because* of a
-// failure (worst first: "disabled", then "scope", then "other"), so the
-// caller can say why. The directory is Workspace-only, so it's skipped for
-// consumer accounts rather than left to fail.
-const PROBLEM_ORDER = ['disabled', 'scope', 'other'];
+// Suggestions for what's been typed, from contacts and other contacts, run
+// side by side. A source that fails just contributes nothing. `problem` is
+// set when there's nothing to show *because* of a failure (worst first:
+// "disabled", "scope", "auth", then "other"), so the caller can say why.
+const PROBLEM_ORDER = ['disabled', 'scope', 'auth', 'other'];
 
-export const searchPeople = async (rawQuery, { includeDirectory = true } = {}) => {
+export const searchPeople = async (rawQuery) => {
   const query = rawQuery.trim();
   if (!query) return { results: [], problem: null };
-  const cacheKey = `${includeDirectory}:${query}`;
+  const cacheKey = query;
   if (resultCache.has(cacheKey)) return resultCache.get(cacheKey);
 
   await warmUpContacts();
   const requests = [
     ['contacts', () => getPeople('people:searchContacts', buildParams(query))],
     ['otherContacts', () => getPeople('otherContacts:search', buildParams(query))],
-    ...(includeDirectory
-      ? [[
-          'directory',
-          () =>
-            getPeople(
-              'people:searchDirectoryPeople',
-              buildParams(query, DIRECTORY_SOURCES.map((source) => ['sources', source])),
-            ),
-        ]]
-      : []),
   ];
 
   const problems = [];
@@ -210,11 +224,9 @@ export const searchPeople = async (rawQuery, { includeDirectory = true } = {}) =
   );
 
   const results = merge(lists).slice(0, MAX_RESULTS);
-  // The directory being refused says nothing about whether contacts work.
-  const decisive = problems.filter(({ source }) => source !== 'directory');
   const problem =
-    !results.length && decisive.length === requests.filter(([source]) => source !== 'directory').length
-      ? PROBLEM_ORDER.find((kind) => decisive.some((entry) => entry.kind === kind))
+    !results.length && problems.length === requests.length
+      ? PROBLEM_ORDER.find((kind) => problems.some((entry) => entry.kind === kind))
       : null;
 
   const outcome = { results, problem: problem || null };

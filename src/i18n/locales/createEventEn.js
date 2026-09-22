@@ -1,6 +1,7 @@
-// Strings for the in-app create-event sheet. Other languages fall back to
-// these English strings until they're translated (see translate() in
-// i18n/index.jsx).
+// Strings for the in-app create-event sheet. Every other language has its own
+// createEvent<Lang>.js with the same keys (keep them in step when adding one);
+// translate() in i18n/index.jsx falls back to these English strings for any
+// key a language is missing.
 export default {
   noEventsForDay: "No events for this day",
   noEventsForDayDescription:
