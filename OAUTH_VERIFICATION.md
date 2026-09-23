@@ -69,6 +69,16 @@ two scopes above.
 > creating. You can revoke access at any time at
 > https://myaccount.google.com/permissions.
 >
+> **Event reminders.** To show reminder notifications, Calendario keeps a
+> short-lived list of your upcoming reminders on your own device: the event title,
+> start time, reminder time and a link to the event. It is used only to show the
+> reminder (a notification, a small card on the page you are viewing, and a short
+> sound) and is removed within about an hour after the event starts, when you sign
+> out, or when you turn reminder notifications off in Settings. It is stored
+> locally in your browser, is never sent to us or to anyone else, and is not used
+> for any other purpose. You can turn reminder notifications off, or have them
+> close automatically after a time you choose, at any point in Settings.
+>
 > **Google API Services User Data Policy.** Calendario's use and transfer of
 > information received from Google APIs to any other app will adhere to the
 > [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
@@ -76,6 +86,12 @@ two scopes above.
 
 Also worth adding while editing the policy: the location field sends what you type
 to Google Places for suggestions (only when a Places key is configured).
+
+The event-reminders paragraph above matches the code in `background/notifications.js`:
+the pending list and the "already shown" list live in `chrome.storage.local`, are
+pruned about an hour after each event starts, and the pending list is emptied when a
+provider is signed out or reminder notifications are switched off. If that retention
+changes, change the paragraph with it.
 
 ### Data protection mechanisms (for the "sensitive data" flag)
 
@@ -159,7 +175,7 @@ at the very top of the hero:
 > Policy, including the Limited Use requirements. [Privacy Policy]
 
 ### Privacy policy
-- Add the §4 text (contacts + Limited Use).
+- Add the §4 text (contacts, event reminders + Limited Use).
 - **"What We Access"**: add contacts and other contacts (names, emails, photo URLs), each with what it's used for.
 - **Analytics**: the policy says the extension uses Google Analytics. The extension
   contains no analytics code. If that section describes your *website*, say so; if it
