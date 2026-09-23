@@ -54,7 +54,12 @@ export default function useOpenEventState({
     );
     onPendingEventOpened?.();
 
-    const timeout = setTimeout(() => {
+    // Deliberately not cancelled by this effect's cleanup: onPendingEventOpened
+    // above clears pendingOpenEventId, which re-runs this effect and would
+    // cancel the timer before it ever fired (so the event opened but the list
+    // never scrolled to it). The callback re-reads the refs when it runs and
+    // returns early if the list is gone, so it's safe to leave running.
+    setTimeout(() => {
       const listElement = listRef.current;
       const eventElement = eventRefs.current[pendingOpenEventId];
       if (!listElement || !eventElement) return;
@@ -69,8 +74,6 @@ export default function useOpenEventState({
         behavior: "smooth",
       });
     }, 150);
-
-    return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     pendingOpenEventId,

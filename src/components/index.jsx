@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
 
+import dayjs from 'dayjs';
+import { useDispatch, useStore } from 'react-redux';
+
+import useOpenEventRequest from '../appParts/useOpenEventRequest';
+import { SET_CALENDAR_DATE } from '../store/actions';
+import { fetchEventsAPI, fetchHolidayAPI } from '../store/services/utils';
+
 import AppFooter from './common/AppFooter';
 import CalendarEvents from './CalendarEvents';
 import CalendarHeader from './CalendarHeader';
@@ -28,6 +35,24 @@ const CalendarApp = ({
   // every time search closes (it's swapped out, not overlaid), so this can't
   // live as that component's own state.
   const [pendingOpenEventId, setPendingOpenEventId] = useState(null);
+
+  const dispatch = useDispatch();
+  const store = useStore();
+
+  // "Open event" on a reminder: jump to the event's day and expand it, the
+  // same way picking a search result does (see useSearchPageActions.jsx).
+  useOpenEventRequest(({ eventId, startMs }) => {
+    const target = dayjs(startMs);
+    const { month, year } = store.getState().calendar;
+    dispatch({ type: SET_CALENDAR_DATE, payload: target });
+    if (target.month() !== month || target.year() !== year) {
+      fetchEventsAPI(target.year(), target.month(), setIsEventSectionLoading);
+      fetchHolidayAPI(target.year(), target.month(), setIsHolidaySectionLoading);
+    }
+    setIsSearchPageOpen(false);
+    setIsSettingPageOpen(false);
+    setPendingOpenEventId(eventId);
+  });
 
   const handleOpenSearch = (query) => {
     setSearchInitialQuery(query || "");

@@ -6,6 +6,7 @@ import LightDarkMode from "../../../assets/icons/LightDarkMode";
 import LightMode from "../../../assets/icons/LightMode";
 import { borderColor, outlineColor, textColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
+import { mirrorThemePreference } from "../../../utils/themePreference";
 import Theme from "./Theme";
 
 const getChildren = ({ icon, label, value }) => {
@@ -54,6 +55,7 @@ const Themes = () => {
     } else {
       document.documentElement.classList.remove("dark");
     }
+    mirrorThemePreference();
   }, [radioButtonValue]);
 
   return (

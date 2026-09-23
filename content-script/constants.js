@@ -8,7 +8,7 @@
 /* exported STORAGE_KEY, OPEN_MODE_KEY, PAGE_LAUNCHER_ENABLED_KEY,
    EXCLUDED_DOMAINS_KEY, INTRO_SEEN_KEY, DEFAULT_EXCLUDED_DOMAINS, ICON_SIZE,
    GRIP_WIDTH, HIT_WIDTH, EDGE_MARGIN, TILT_SENSITIVITY, TILT_MAX_DEG,
-   REMINDER_CARDS_KEY */
+   REMINDER_CARDS_KEY, THEME_PREFERENCE_KEY */
 
 const STORAGE_KEY = "calendario_launcher_top_ratio";
 const OPEN_MODE_KEY = "open_mode"; // mirrors background.js / OpenMode.jsx
@@ -41,3 +41,6 @@ const TILT_MAX_DEG = 20;
 // Due reminders the background worker wants shown as in-page cards — see
 // background/notifications.js (writer) and reminderCards.js (renderer).
 const REMINDER_CARDS_KEY = "reminder_cards";
+// The popup's Light/Dark/System choice, mirrored from its localStorage — see
+// src/utils/themePreference.js.
+const THEME_PREFERENCE_KEY = "theme_preference";

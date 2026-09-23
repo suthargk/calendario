@@ -45,7 +45,7 @@
       "matches": ["http://*/*", "https://*/*"]
     }
   ],
-  "permissions": ["identity", "storage", "alarms", "sidePanel", "notifications"],
+  "permissions": ["identity", "storage", "alarms", "sidePanel", "notifications", "offscreen"],
   "host_permissions": [
     "https://accounts.google.com/*",
     "https://www.googleapis.com/*",

@@ -43,7 +43,9 @@ importScripts(
   "background/zoomAuth.js",
   "background/zoomEvents.js",
   "background/badge.js",
+  "background/reminderSound.js",
   "background/notifications.js",
+  "background/openEvent.js",
   "background/openMode.js",
   "background/sidePanel.js",
 );
@@ -150,6 +152,20 @@ chrome.runtime.onMessage.addListener((message) => {
 });
 
 chrome.notifications.onClicked.addListener(openReminderEvent);
+
+// "Open event" on an in-page reminder card (content-script/reminderCards.js).
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_OPEN_EVENT" || !message.eventId) return;
+
+  openEventInApp({
+    eventId: message.eventId,
+    startMs: message.startMs,
+    openMode: message.openMode,
+    tabId: sender.tab?.id,
+    windowId: sender.tab?.windowId,
+  }).then((opened) => sendResponse({ opened }));
+  return true; // async response
+});
 
 // Interactive Outlook sign-in has to be kicked off from here rather than the
 // popup — see the comment above performOutlookSignIn for why.

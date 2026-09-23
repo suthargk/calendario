@@ -58,8 +58,11 @@ const buildReminderEntries = (events, provider, now) =>
       )
       .filter(({ minutes }) => !seen.has(minutes) && seen.add(minutes))
       .map(({ minutes }) => ({
+        // Keep the key's tail as `:<eventId>:<startMs>:<minutes>` — openEvent.js
+        // parses it back out.
         key: `${provider}:${event.calendarId || ""}:${event.id}:${startMs}:${minutes}`,
         provider,
+        eventId: event.id,
         title: event.summary || "",
         link: event.htmlLink || "",
         startMs,
@@ -261,6 +264,14 @@ const checkDueReminders = () =>
     });
     scheduleNextReminderAlarm(remaining, fired, now);
 
+    // One chime however many reminders came due together. Not awaited: a slow
+    // or failed sound must never hold up the notifications themselves.
+    if (due.length) {
+      playReminderSound().catch((error) =>
+        console.error("Calendario: failed to play reminder sound", error),
+      );
+    }
+
     for (const entry of due) {
       let content;
       try {
@@ -278,6 +289,9 @@ const checkDueReminders = () =>
           message,
           priority: 2,
           requireInteraction: true,
+          // The chime above is the sound; without this some systems would
+          // also play their own notification sound on top of it.
+          silent: true,
         });
       } catch (error) {
         console.error("Calendario: failed to show reminder", error);
@@ -299,17 +313,43 @@ const publishReminderCard = async (entry, { title, message }) => {
     title,
     message,
     link: entry.link,
+    eventId: entry.eventId,
+    startMs: entry.startMs,
     expiresAt: entry.startMs + REMINDER_CARD_LINGER_MS,
   };
   await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
 };
 
-// Clicking a reminder opens the event in Google Calendar / Outlook.
-const openReminderEvent = async (notificationId) => {
+// Clicking a system notification opens the event in Calendario, or — if that
+// can't be opened — in Google Calendar / Outlook on the web.
+const openReminderEvent = (notificationId) => {
   chrome.notifications.clear(notificationId);
-  const pending = await getStorageValue(PENDING_REMINDERS_KEY, []);
-  const entry = pending.find((item) => item.key === notificationId);
-  if (entry?.link?.startsWith("https://")) {
-    chrome.tabs.create({ url: entry.link });
+  const target = parseReminderKey(notificationId);
+
+  const openLinkFallback = async () => {
+    const pending = await getStorageValue(PENDING_REMINDERS_KEY, []);
+    const entry = pending.find((item) => item.key === notificationId);
+    if (entry?.link?.startsWith("https://")) {
+      chrome.tabs.create({ url: entry.link });
+    }
+  };
+
+  if (!target) {
+    openLinkFallback();
+    return;
   }
+  // A notification has no tab of its own, so the panel/popup opens in the
+  // window the user last focused. The open mode is read fresh here: this
+  // path is async anyway, and a just-woken worker's in-memory copy of it
+  // may not have loaded yet.
+  Promise.all([
+    chrome.windows.getLastFocused().catch(() => null),
+    getStorageValue(OPEN_MODE_KEY, "popup"),
+  ])
+    .then(([focused, openMode]) =>
+      openEventInApp({ ...target, openMode, windowId: focused?.id }),
+    )
+    .then((opened) => {
+      if (!opened) openLinkFallback();
+    });
 };

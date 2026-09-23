@@ -24,7 +24,6 @@
       z-index: 2147483647;
       display: flex;
       flex-direction: column;
-      gap: 10px;
       width: 320px;
       max-width: calc(100vw - 32px);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -37,11 +36,38 @@
       color: #111827;
       border: 1px solid rgba(0, 0, 0, 0.08);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
-      animation: calendario-card-in 220ms ease-out;
+      margin-bottom: 10px;
+      overflow: hidden;
+      /* Opening: slides in from the right edge with a slight overshoot. */
+      animation: calendario-card-in 380ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+      /* Closing (see removeCard): the card slides back out while its own
+         height and margin collapse to nothing, so the cards below glide up
+         into the gap instead of jumping. */
+      transition:
+        height 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        margin-bottom 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        padding 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        border-width 260ms cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 200ms ease-in,
+        transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card.leaving {
+      height: 0 !important;
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      border-width: 0;
+      opacity: 0;
+      transform: translateX(40px) scale(0.96);
+      pointer-events: none;
+      animation: none;
     }
     @keyframes calendario-card-in {
-      from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+      from { opacity: 0; transform: translateX(48px) scale(0.94); }
       to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card { animation: none; transition: none; }
     }
     .head { display: flex; align-items: center; gap: 8px; }
     .head img { width: 18px; height: 18px; border-radius: 4px; }
@@ -68,13 +94,67 @@
     }
     .open:hover { background: #453fe0; }
     .close:focus-visible, .open:focus-visible { outline: 2px solid #524cfc; outline-offset: 2px; }
-    @media (prefers-color-scheme: dark) {
-      .card { background: #1e293b; color: #f8fafc; border-color: rgba(255, 255, 255, 0.1); }
-      .brand, .close { color: #94a3b8; }
-      .close:hover { background: rgba(255, 255, 255, 0.1); }
-      .message { color: #cbd5e1; }
+    /* Dark theme: applied via the host's data-theme (see applyTheme) rather
+       than a prefers-color-scheme media query, so it can follow the app's own
+       Light/Dark setting and not only the OS. */
+    :host([data-theme="dark"]) .card {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     }
+    :host([data-theme="dark"]) .brand,
+    :host([data-theme="dark"]) .close { color: #94a3b8; }
+    :host([data-theme="dark"]) .close:hover { background: rgba(255, 255, 255, 0.1); }
+    :host([data-theme="dark"]) .message { color: #cbd5e1; }
+    :host([data-theme="dark"]) .open { background: #6d68ff; }
+    :host([data-theme="dark"]) .open:hover { background: #7f7aff; }
+    :host([data-theme="dark"]) .close:focus-visible,
+    :host([data-theme="dark"]) .open:focus-visible { outline-color: #a5a1ff; }
   `;
+
+  // Kept current in memory because the click handler below must message the
+  // worker synchronously — an async storage read first would cost the click
+  // its user gesture, which opening the side panel requires. Updated live
+  // (not just read once) so switching the setting takes effect on pages that
+  // are already open.
+  let openMode = "popup";
+  chrome.storage.local.get(OPEN_MODE_KEY, (result) => {
+    openMode = result?.[OPEN_MODE_KEY] ?? "popup";
+  });
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && OPEN_MODE_KEY in changes) {
+      openMode = changes[OPEN_MODE_KEY].newValue ?? "popup";
+    }
+  });
+
+  // "system" | "light" | "dark" — the app's own theme choice, mirrored into
+  // chrome.storage.local (src/utils/themePreference.js). "system" follows the
+  // OS, which can also change while the card is up.
+  let themePreference = "system";
+  const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
+  const applyTheme = () => {
+    if (!host) return;
+    const isDark =
+      themePreference === "dark" ||
+      (themePreference === "system" && !!systemDark?.matches);
+    host.dataset.theme = isDark ? "dark" : "light";
+  };
+  chrome.storage.local.get(THEME_PREFERENCE_KEY, (result) => {
+    themePreference = result?.[THEME_PREFERENCE_KEY] ?? "system";
+    applyTheme();
+  });
+  systemDark?.addEventListener?.("change", applyTheme);
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && THEME_PREFERENCE_KEY in changes) {
+      themePreference = changes[THEME_PREFERENCE_KEY].newValue ?? "system";
+      applyTheme();
+    }
+  });
+
+  const LEAVE_MS = 260; // keep in step with the .card transitions above
+  const prefersReducedMotion = () =>
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   let host = null;
   let stack = null;
@@ -86,6 +166,34 @@
       delete cards[key];
       chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
     });
+  };
+
+  // Tears the host down once its last card has finished leaving.
+  const removeHostIfEmpty = () => {
+    if (stack && !stack.children.length) {
+      host?.remove();
+      host = null;
+      stack = null;
+    }
+  };
+
+  // Plays the closing animation, then removes the card. The height is pinned
+  // to its current pixel value first so it has something to transition *from*
+  // (height: auto can't be animated).
+  const removeCard = (el) => {
+    if (el.classList.contains("leaving")) return;
+    if (prefersReducedMotion()) {
+      el.remove();
+      removeHostIfEmpty();
+      return;
+    }
+    el.style.height = `${el.offsetHeight}px`;
+    void el.offsetHeight; // commit the pinned height before the class flips
+    el.classList.add("leaving");
+    setTimeout(() => {
+      el.remove();
+      removeHostIfEmpty();
+    }, LEAVE_MS + 40);
   };
 
   const buildCard = (key, card) => {
@@ -120,13 +228,35 @@
     message.textContent = card.message;
     el.append(head, title, message);
 
-    if (typeof card.link === "string" && card.link.startsWith("https://")) {
+    const hasLink = typeof card.link === "string" && card.link.startsWith("https://");
+    if (card.eventId || hasLink) {
       const open = document.createElement("button");
       open.type = "button";
       open.className = "open";
       open.textContent = "Open event";
       open.addEventListener("click", () => {
-        window.open(card.link, "_blank", "noopener");
+        // Opens Calendario on this event; only if that can't be done (or
+        // this card predates event ids) does it fall back to the event's
+        // web page.
+        const openWebPage = () => {
+          if (hasLink) window.open(card.link, "_blank", "noopener");
+        };
+        if (!card.eventId) {
+          openWebPage();
+        } else {
+          chrome.runtime.sendMessage(
+            {
+              type: "CALENDARIO_OPEN_EVENT",
+              eventId: card.eventId,
+              startMs: card.startMs,
+              openMode,
+            },
+            (response) => {
+              void chrome.runtime.lastError;
+              if (!response?.opened) openWebPage();
+            },
+          );
+        }
         dismiss(key);
       });
       el.appendChild(open);
@@ -146,6 +276,7 @@
     stack.className = "stack";
     shadow.append(style, stack);
     document.documentElement.appendChild(host);
+    applyTheme();
   };
 
   const render = (cards) => {
@@ -155,9 +286,8 @@
     );
 
     if (!live.length) {
-      host?.remove();
-      host = null;
-      stack = null;
+      // Cards animate out; the host goes away once the last one has left.
+      [...(stack?.children || [])].forEach(removeCard);
       expiryTimers.forEach(clearTimeout);
       expiryTimers.clear();
       return;
@@ -166,10 +296,10 @@
     ensureHost();
     const liveKeys = new Set(live.map(([key]) => key));
     [...stack.children].forEach((el) => {
-      if (!liveKeys.has(el.dataset.key)) el.remove();
+      if (!liveKeys.has(el.dataset.key)) removeCard(el);
     });
     live.forEach(([key, card]) => {
-      if (!stack.querySelector(`[data-key="${CSS.escape(key)}"]`)) {
+      if (!stack.querySelector(`[data-key="${CSS.escape(key)}"]:not(.leaving)`)) {
         stack.appendChild(buildCard(key, card));
       }
       // Cards outlive their event by a few minutes at most, even if nobody
