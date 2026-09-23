@@ -11,7 +11,9 @@
    ZOOM_TOKEN_EXPIRES_AT_KEY, ZOOM_USER_ID_KEY, ZOOM_AUTHORIZE_ENDPOINT,
    ZOOM_TOKEN_ENDPOINT, ZOOM_SCOPES, POLL_TICK_MESSAGE_TYPE, BADGE_ALARM_NAME,
    TRANSITION_ALARM_NAME, OUTLOOK_PROBE_ALARM_2MIN, OUTLOOK_PROBE_ALARM_30MIN,
-   BADGE_BG_COLOR, BADGE_TEXT_COLOR */
+   BADGE_BG_COLOR, BADGE_TEXT_COLOR, LANGUAGE_KEY, PENDING_REMINDERS_KEY,
+   FIRED_REMINDERS_KEY, REMINDER_SYNC_ALARM_NAME, REMINDER_FIRE_ALARM_NAME,
+   REMINDER_CARDS_KEY */
 
 const ACCESS_TOKEN_KEY = "google_access_token";
 const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
@@ -27,6 +29,7 @@ const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
 // interactive login. See the comment above runOutlookAuthCodeFlow.
 const OUTLOOK_LOGIN_HINT_KEY = "outlook_login_hint";
 const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
+const LANGUAGE_KEY = "language"; // mirrors LANGUAGE_STORAGE_KEY in src/i18n/index.jsx (copied over by useTranslation)
 const OPEN_MODE_KEY = "open_mode"; // "popup" | "sidepanel" — mirrors src/components/Setting/Appearance/OpenMode.jsx
 const OUTLOOK_AUTHORIZE_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
@@ -53,3 +56,11 @@ const OUTLOOK_PROBE_ALARM_2MIN = "calendario-outlook-probe-2min";
 const OUTLOOK_PROBE_ALARM_30MIN = "calendario-outlook-probe-30min";
 const BADGE_BG_COLOR = "#524cfc"; // matches the Calendario icon's blue-violet face
 const BADGE_TEXT_COLOR = "#ffffff";
+// Reminder notifications: the upcoming reminders found by the last scan, and
+// the ones already shown (so a re-scan never shows the same one twice).
+const PENDING_REMINDERS_KEY = "pending_reminders";
+const FIRED_REMINDERS_KEY = "fired_reminders";
+const REMINDER_SYNC_ALARM_NAME = "calendario-reminder-sync";
+const REMINDER_FIRE_ALARM_NAME = "calendario-reminder-fire";
+// Mirrors REMINDER_CARDS_KEY in content-script/constants.js.
+const REMINDER_CARDS_KEY = "reminder_cards";

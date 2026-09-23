@@ -116,6 +116,15 @@ export const translate = (language, key) => {
 export const useTranslation = () => {
   const [language, setLanguage] = useState(getCurrentLanguage);
 
+  // The background service worker has no localStorage, so it reads the
+  // language from chrome.storage.local to localize reminder notifications.
+  // Mirroring here (rather than in each picker) also covers people who chose
+  // a language before that existed, the next time the popup opens.
+  useEffect(() => {
+    if (typeof chrome === "undefined" || !chrome.storage?.local) return;
+    chrome.storage.local.set({ [LANGUAGE_STORAGE_KEY]: language });
+  }, [language]);
+
   useEffect(() => {
     const handleLanguageChange = (event) => {
       setLanguage(event.detail || getCurrentLanguage());

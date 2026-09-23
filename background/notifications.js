@@ -1,0 +1,315 @@
+/* exported syncReminders, checkDueReminders, openReminderEvent, ensureReminderSyncAlarm, dropRemindersForProvider */
+
+/**
+ * Reminder notifications: shows a system notification when an event's
+ * reminder (the "notify me N minutes before" set in the create-event sheet,
+ * or later in Google/Outlook itself) comes due.
+ *
+ * Two independent pieces keep this reliable in an MV3 worker that gets
+ * killed whenever it's idle:
+ *  1. syncReminders() scans the next four weeks (the longest lead a reminder
+ *     can have) every REMINDER_SYNC_PERIOD_MINUTES and whenever the popup
+ *     reports fresh events, and stores the resulting reminders in
+ *     chrome.storage.local — never in worker memory.
+ *  2. checkDueReminders() shows whatever is due. It runs from a precise
+ *     one-shot alarm set for the next reminder, and from the 1-minute badge
+ *     alarm as a backstop (alarms are also how a sleeping laptop catches up).
+ *
+ * Only popup-style reminders are shown — email reminders are Google's to
+ * send. An event on Google's "use default" gets its calendar's default
+ * reminders (looked up per calendar); Graph already resolves that itself.
+ */
+
+const REMINDER_SYNC_PERIOD_MINUTES = 10;
+// Longest lead a reminder can have (mirrors MAX_REMINDER_MINUTES in the app).
+const REMINDER_LOOKAHEAD_MS = 28 * 24 * 60 * 60 * 1000;
+// A reminder found this long after it was due is stale (e.g. the event was
+// created 7 minutes before it starts with a 10-minute reminder) and is
+// dropped rather than shown late — same as Google Calendar itself.
+const REMINDER_LATE_GRACE_MS = 5 * 60 * 1000;
+// How long after the event starts its card stays up if nobody dismisses it.
+const REMINDER_CARD_LINGER_MS = 10 * 60 * 1000;
+const REMINDER_RETAIN_MS = 60 * 60 * 1000;
+const NOTIFICATION_ICON = "assets/extension_icons/calendario.png";
+
+// Reads and writes of the pending/fired stores must not interleave (a sync
+// landing while a check is mid-flight would resurrect a reminder just shown),
+// so every one goes through this queue.
+let reminderQueue = Promise.resolve();
+const runExclusive = (task) => {
+  const result = reminderQueue.then(task);
+  reminderQueue = result.catch(() => {});
+  return result;
+};
+
+const buildReminderEntries = (events, provider, now) =>
+  events.flatMap((event) => {
+    if (event.status === "cancelled" || event.isAllDay) return [];
+    const startMs = Date.parse(event.start?.dateTime);
+    if (Number.isNaN(startMs) || startMs <= now) return [];
+
+    const seen = new Set();
+    return (event.reminders?.overrides || [])
+      .filter(
+        (reminder) =>
+          (reminder.method ?? "popup") === "popup" &&
+          Number.isInteger(reminder.minutes) &&
+          reminder.minutes >= 0,
+      )
+      .filter(({ minutes }) => !seen.has(minutes) && seen.add(minutes))
+      .map(({ minutes }) => ({
+        key: `${provider}:${event.calendarId || ""}:${event.id}:${startMs}:${minutes}`,
+        provider,
+        title: event.summary || "",
+        link: event.htmlLink || "",
+        startMs,
+        minutes,
+        fireAt: startMs - minutes * 60000,
+      }))
+      .filter((entry) => entry.fireAt + REMINDER_LATE_GRACE_MS > now);
+  });
+
+const scheduleNextReminderAlarm = (pending, fired, now) => {
+  const upcoming = pending
+    .filter((entry) => !fired[entry.key] && entry.fireAt > now)
+    .map((entry) => entry.fireAt);
+
+  chrome.alarms.clear(REMINDER_FIRE_ALARM_NAME);
+  if (!upcoming.length) return;
+  chrome.alarms.create(REMINDER_FIRE_ALARM_NAME, {
+    when: Math.min(...upcoming) + 250,
+  });
+};
+
+const ensureReminderSyncAlarm = () => {
+  chrome.alarms.get(REMINDER_SYNC_ALARM_NAME, (alarm) => {
+    if (!alarm) {
+      chrome.alarms.create(REMINDER_SYNC_ALARM_NAME, {
+        periodInMinutes: REMINDER_SYNC_PERIOD_MINUTES,
+      });
+    }
+  });
+};
+
+let syncInFlight = null;
+let syncRequestedAgain = false;
+
+const runReminderSync = async () => {
+  const now = Date.now();
+  const range = {
+    timeMin: new Date(now),
+    timeMax: new Date(now + REMINDER_LOOKAHEAD_MS),
+  };
+
+  // null means "couldn't fetch" (signed out or a transient failure) — that
+  // provider's previously stored reminders are left alone rather than wiped.
+  const [googleEvents, outlookEvents] = await Promise.all([
+    fetchEventsInRangeWithAuth(range, {
+      maxResults: 2500,
+      resolveDefaultReminders: true,
+    }).catch(() => null),
+    fetchOutlookEventsInRangeWithAuth(range, 500).catch(() => null),
+  ]);
+  // Readable from the worker's DevTools console when a reminder is missing:
+  // chrome.storage.local.get("reminder_debug").
+  await chrome.storage.local.set({
+    reminder_debug: {
+      syncedAt: new Date(now).toISOString(),
+      googleEvents: googleEvents ? googleEvents.length : null,
+      outlookEvents: outlookEvents ? outlookEvents.length : null,
+    },
+  });
+  if (!googleEvents && !outlookEvents) return;
+
+  await runExclusive(async () => {
+    const [stored, fired] = await Promise.all([
+      getStorageValue(PENDING_REMINDERS_KEY, []),
+      getStorageValue(FIRED_REMINDERS_KEY, {}),
+    ]);
+
+    const refreshed = [
+      ...(googleEvents ? buildReminderEntries(googleEvents, "google", now) : []),
+      ...(outlookEvents
+        ? buildReminderEntries(outlookEvents, "outlook", now)
+        : []),
+    ];
+    const kept = stored.filter(
+      (entry) =>
+        (!googleEvents && entry.provider === "google") ||
+        (!outlookEvents && entry.provider === "outlook"),
+    );
+    const pending = [...kept, ...refreshed];
+
+    await chrome.storage.local.set({ [PENDING_REMINDERS_KEY]: pending });
+    scheduleNextReminderAlarm(pending, fired, now);
+  });
+
+  await checkDueReminders();
+};
+
+// Concurrent callers (popup message + alarm + storage change) share one scan.
+// A request that lands mid-scan can't just join it — that scan may already
+// have fetched with the old state (e.g. before a sign-in finished) — so it
+// queues exactly one follow-up scan instead.
+const syncReminders = () => {
+  if (syncInFlight) {
+    syncRequestedAgain = true;
+    return syncInFlight;
+  }
+  syncInFlight = runReminderSync()
+    .catch((error) =>
+      console.error("Calendario: failed to sync reminders", error),
+    )
+    .finally(() => {
+      syncInFlight = null;
+      if (syncRequestedAgain) {
+        syncRequestedAgain = false;
+        syncReminders();
+      }
+    });
+  return syncInFlight;
+};
+
+const dropRemindersForProvider = (provider) =>
+  runExclusive(async () => {
+    const stored = await getStorageValue(PENDING_REMINDERS_KEY, []);
+    await chrome.storage.local.set({
+      [PENDING_REMINDERS_KEY]: stored.filter(
+        (entry) => entry.provider !== provider,
+      ),
+    });
+  });
+
+const capitalize = (text, locale) =>
+  text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+
+const formatLead = (minutes, locale) => {
+  const [value, unit] =
+    minutes % 10080 === 0 && minutes > 0
+      ? [minutes / 10080, "week"]
+      : minutes % 1440 === 0 && minutes > 0
+        ? [minutes / 1440, "day"]
+        : minutes % 60 === 0 && minutes > 0
+          ? [minutes / 60, "hour"]
+          : [minutes, "minute"];
+  // numeric:"auto" turns 0 into "this minute" / "now" in each language.
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+    value,
+    unit,
+  );
+};
+
+const formatStart = (startMs, now, locale, timeFormat) => {
+  const start = new Date(startMs);
+  const isToday = start.toDateString() === new Date(now).toDateString();
+  return new Intl.DateTimeFormat(locale, {
+    ...(isToday ? {} : { weekday: "short", month: "short", day: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: timeFormat !== "24",
+  }).format(start);
+};
+
+const buildNotificationContent = async (entry, now) => {
+  const storedLanguage = await getStorageValue(LANGUAGE_KEY, "en");
+  const timeFormat = await getStorageValue(TIME_FORMAT_KEY, "12");
+
+  let locale = storedLanguage;
+  try {
+    Intl.DateTimeFormat.supportedLocalesOf(locale);
+  } catch {
+    locale = "en";
+  }
+
+  return {
+    title: entry.title || "Calendario",
+    message: `${capitalize(formatLead(entry.minutes, locale), locale)} · ${formatStart(entry.startMs, now, locale, timeFormat)}`,
+  };
+};
+
+const checkDueReminders = () =>
+  runExclusive(async () => {
+    const now = Date.now();
+    const [pending, fired] = await Promise.all([
+      getStorageValue(PENDING_REMINDERS_KEY, []),
+      getStorageValue(FIRED_REMINDERS_KEY, {}),
+    ]);
+
+    const due = pending.filter(
+      (entry) =>
+        !fired[entry.key] &&
+        entry.fireAt <= now &&
+        now - entry.fireAt <= REMINDER_LATE_GRACE_MS &&
+        now < entry.startMs,
+    );
+
+    // Marked fired *before* showing: a reminder that fails to display is
+    // better lost than repeated every minute.
+    due.forEach((entry) => {
+      fired[entry.key] = entry.startMs;
+    });
+    Object.keys(fired).forEach((key) => {
+      if (fired[key] < now - REMINDER_RETAIN_MS) delete fired[key];
+    });
+    const remaining = pending.filter(
+      (entry) => entry.startMs > now - REMINDER_RETAIN_MS,
+    );
+
+    await chrome.storage.local.set({
+      [FIRED_REMINDERS_KEY]: fired,
+      [PENDING_REMINDERS_KEY]: remaining,
+    });
+    scheduleNextReminderAlarm(remaining, fired, now);
+
+    for (const entry of due) {
+      let content;
+      try {
+        content = await buildNotificationContent(entry, now);
+        await publishReminderCard(entry, content);
+      } catch (error) {
+        console.error("Calendario: failed to publish reminder card", error);
+      }
+      try {
+        const { title, message } = content;
+        await chrome.notifications.create(entry.key, {
+          type: "basic",
+          iconUrl: NOTIFICATION_ICON,
+          title,
+          message,
+          priority: 2,
+          requireInteraction: true,
+        });
+      } catch (error) {
+        console.error("Calendario: failed to show reminder", error);
+      }
+    }
+  });
+
+// The system notification alone is easy to miss (or blocked by the OS), so a
+// due reminder is also published to storage, where the page content script
+// (content-script/reminderCards.js) turns it into a card in every open tab
+// and any tab opened before the event starts. Whoever dismisses it removes it.
+const publishReminderCard = async (entry, { title, message }) => {
+  const cards = await getStorageValue(REMINDER_CARDS_KEY, {});
+  const now = Date.now();
+  Object.keys(cards).forEach((key) => {
+    if (cards[key].expiresAt < now) delete cards[key];
+  });
+  cards[entry.key] = {
+    title,
+    message,
+    link: entry.link,
+    expiresAt: entry.startMs + REMINDER_CARD_LINGER_MS,
+  };
+  await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
+};
+
+// Clicking a reminder opens the event in Google Calendar / Outlook.
+const openReminderEvent = async (notificationId) => {
+  chrome.notifications.clear(notificationId);
+  const pending = await getStorageValue(PENDING_REMINDERS_KEY, []);
+  const entry = pending.find((item) => item.key === notificationId);
+  if (entry?.link?.startsWith("https://")) {
+    chrome.tabs.create({ url: entry.link });
+  }
+};

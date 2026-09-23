@@ -6,6 +6,9 @@
  * start time (HH:MM) of the next event happening today. The badge is cleared
  * when the user is signed out or has no more events left today.
  *
+ * It also shows a system notification when an event's reminder comes due —
+ * see background/notifications.js.
+ *
  * Two mechanisms keep the badge fresh:
  *  1. A 1-minute poll alarm (`BADGE_ALARM_NAME`) that re-fetches events from
  *     the Calendar API, catching edits made outside the extension (e.g.
@@ -40,6 +43,7 @@ importScripts(
   "background/zoomAuth.js",
   "background/zoomEvents.js",
   "background/badge.js",
+  "background/notifications.js",
   "background/openMode.js",
   "background/sidePanel.js",
 );
@@ -48,12 +52,18 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
   refreshBadge();
   applyOpenMode();
+  syncReminders();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   refreshBadge();
   applyOpenMode();
+  syncReminders();
 });
+
+// Alarms outlive the worker, but one added by an update to an install that
+// predates it has to be created somewhere — every worker start checks.
+ensureReminderSyncAlarm();
 
 // Diagnostic-only: exercises the current refresh token and records the
 // outcome without ever wiping tokens — losing a probe must not cost the
@@ -75,6 +85,13 @@ const runOutlookRefreshProbe = async (name) => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === BADGE_ALARM_NAME || alarm.name === TRANSITION_ALARM_NAME) {
     refreshBadge();
+    // Backstop for the precise reminder alarm below: catches a reminder that
+    // came due while the machine slept or the alarm was cleared.
+    if (alarm.name === BADGE_ALARM_NAME) checkDueReminders();
+  } else if (alarm.name === REMINDER_SYNC_ALARM_NAME) {
+    syncReminders();
+  } else if (alarm.name === REMINDER_FIRE_ALARM_NAME) {
+    checkDueReminders();
   } else if (
     alarm.name === OUTLOOK_PROBE_ALARM_2MIN ||
     alarm.name === OUTLOOK_PROBE_ALARM_30MIN
@@ -95,6 +112,22 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   ) {
     refreshBadge();
   }
+  // Signing in/out (or a token refresh) changes what there is to remind
+  // about: forget a provider's reminders once its token is gone, then rescan.
+  if (areaName === "local") {
+    if (ACCESS_TOKEN_KEY in changes && !changes[ACCESS_TOKEN_KEY].newValue) {
+      dropRemindersForProvider("google");
+    }
+    if (
+      OUTLOOK_ACCESS_TOKEN_KEY in changes &&
+      !changes[OUTLOOK_ACCESS_TOKEN_KEY].newValue
+    ) {
+      dropRemindersForProvider("outlook");
+    }
+    if (ACCESS_TOKEN_KEY in changes || OUTLOOK_ACCESS_TOKEN_KEY in changes) {
+      syncReminders();
+    }
+  }
   if (areaName === "local" && OPEN_MODE_KEY in changes) {
     applyOpenMode();
   }
@@ -110,8 +143,13 @@ chrome.runtime.onMessage.addListener((message) => {
     Array.isArray(message.events)
   ) {
     applyEventsToBadge(message.events);
+    // Also the moment a just-created event's reminders get scheduled: the
+    // popup refetches right after creating one, which lands here.
+    syncReminders();
   }
 });
+
+chrome.notifications.onClicked.addListener(openReminderEvent);
 
 // Interactive Outlook sign-in has to be kicked off from here rather than the
 // popup — see the comment above performOutlookSignIn for why.
