@@ -237,4 +237,5 @@ export default {
   discard: "বাতিল করুন",
   confirmCreateEventTitle: "এই ইভেন্ট তৈরি করবেন?",
   confirmCreateEventDescription: "এই ইভেন্টটি {calendar}-এ যোগ করা হবে।",
+  reminderNotificationsOffNotice: "রিমাইন্ডার বিজ্ঞপ্তি সেটিংসে বন্ধ আছে, তাই এই রিমাইন্ডারগুলোর জন্য কোনো পপআপ দেখানো হবে না। তবুও এগুলো ইভেন্টে সংরক্ষিত থাকবে।",
 };

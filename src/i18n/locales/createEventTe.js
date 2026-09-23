@@ -237,4 +237,5 @@ export default {
   discard: "విస్మరించు",
   confirmCreateEventTitle: "ఈ ఈవెంట్‌ను సృష్టించాలా?",
   confirmCreateEventDescription: "ఈ ఈవెంట్ {calendar}కి జోడించబడుతుంది.",
+  reminderNotificationsOffNotice: "రిమైండర్ నోటిఫికేషన్లు సెట్టింగ్‌లలో ఆఫ్‌లో ఉన్నాయి, కాబట్టి ఈ రిమైండర్లకు పాప్అప్ కనిపించదు. అయినా అవి ఈవెంట్‌లో సేవ్ అవుతాయి.",
 };

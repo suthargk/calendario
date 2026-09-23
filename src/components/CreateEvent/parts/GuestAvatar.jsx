@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 // Soft avatar backgrounds, picked from the address so a guest keeps their
 // color; the first is the user's accent color.

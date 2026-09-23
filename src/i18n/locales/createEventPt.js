@@ -238,4 +238,5 @@ export default {
   discard: "Descartar",
   confirmCreateEventTitle: "Criar este evento?",
   confirmCreateEventDescription: "Este evento será adicionado a {calendar}.",
+  reminderNotificationsOffNotice: "As notificações de lembrete estão desativadas nas Configurações, então nenhuma janela aparecerá para estes lembretes. Eles continuam salvos no evento.",
 };

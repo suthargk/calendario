@@ -18,7 +18,7 @@ import useDateRangeSelection from "./dateRangeCalendar/useDateRangeSelection";
 // FilterPanel's `overflow-y-auto` tab content, which would clip an
 // absolutely-positioned popover the moment it's taller than the remaining
 // scroll viewport (as an inline version was). Portaling into `.app` — the
-// same target DropDown.jsx and CalendarHeader's full-calendar popover use —
+// same target the shared Select and CalendarHeader's full-calendar popover use —
 // escapes that clipping entirely, since `.app` is a plain
 // `position: relative` ancestor outside FilterPanel's own clipped subtree.
 const DateRangeCalendar = ({ from, to, onChange, focusRingClass }) => {

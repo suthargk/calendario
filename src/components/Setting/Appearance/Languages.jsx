@@ -6,10 +6,20 @@ import {
   languageOptions,
   useTranslation,
 } from "../../../i18n";
-import DropDown from "../../common/DropDown";
+import Select from "../../common/Select";
+
+const LANGUAGE_SELECT_OPTIONS = languageOptions.map(({ value, title }) => ({
+  value,
+  label: title,
+}));
 
 const Languages = () => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+
+  const handleChange = (value) => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, value);
+    window.dispatchEvent(new CustomEvent(LANGUAGE_CHANGE_EVENT, { detail: value }));
+  };
 
   return (
     <div className="space-y-3 pt-2">
@@ -21,16 +31,11 @@ const Languages = () => {
       </div>
 
       <div>
-        <DropDown
-          options={languageOptions}
-          storageKey={LANGUAGE_STORAGE_KEY}
-          onChange={(option) => {
-            window.dispatchEvent(
-              new CustomEvent(LANGUAGE_CHANGE_EVENT, {
-                detail: option.value,
-              })
-            );
-          }}
+        <Select
+          value={language}
+          label={t("language")}
+          options={LANGUAGE_SELECT_OPTIONS}
+          onChange={handleChange}
         />
       </div>
     </div>

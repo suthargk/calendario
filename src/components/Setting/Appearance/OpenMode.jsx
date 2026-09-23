@@ -1,8 +1,8 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 
 import { useTranslation } from "../../../i18n";
 import { setStorageValue } from "../../../store/services/storage";
-import DropDown from "../../common/DropDown";
+import Select from "../../common/Select";
 
 export const OPEN_MODE_STORAGE_KEY = "open_mode";
 
@@ -12,25 +12,29 @@ export const isSidePanelView = () =>
   new URLSearchParams(window.location.search).get("view") === "sidepanel";
 
 const buildOpenModeOptions = (t) => [
-  { id: 1, value: "popup", title: t("popupView"), default: true },
-  { id: 2, value: "sidepanel", title: t("sidePanelView") },
+  { value: "popup", label: t("popupView") },
+  { value: "sidepanel", label: t("sidePanelView") },
 ];
 
 const OpenMode = () => {
   const { t } = useTranslation();
   const openModeOptions = useMemo(() => buildOpenModeOptions(t), [t]);
+  const [openMode, setOpenMode] = useState(
+    () => localStorage.getItem(OPEN_MODE_STORAGE_KEY) || "popup",
+  );
 
   // The API only exists on Chrome 114+; hide the setting where it can't work
   // (including the localhost dev stub).
   if (typeof chrome === "undefined" || !chrome.sidePanel) return null;
 
-  const handleChange = async (option) => {
-    const nextValue = option?.value === "sidepanel" ? "sidepanel" : "popup";
+  const handleChange = async (value) => {
+    const nextValue = value === "sidepanel" ? "sidepanel" : "popup";
+    setOpenMode(nextValue);
 
-    // The DropDown persists to localStorage for its own initial render; the
-    // background worker can't read localStorage, so mirror the value into
-    // chrome.storage.local where its onChanged listener re-applies the
-    // toolbar-click behaviour.
+    // localStorage feeds this component's own initial render; the background
+    // worker can't read it, so the value is mirrored into chrome.storage.local
+    // where its onChanged listener re-applies the toolbar-click behaviour.
+    localStorage.setItem(OPEN_MODE_STORAGE_KEY, nextValue);
     await setStorageValue(OPEN_MODE_STORAGE_KEY, nextValue);
 
     if (nextValue === "sidepanel" && !isSidePanelView()) {
@@ -61,10 +65,11 @@ const OpenMode = () => {
         </p>
       </div>
 
-      <div className="min-w-[130px]">
-        <DropDown
+      <div className="w-[130px] shrink-0">
+        <Select
+          value={openMode}
+          label={t("openExtensionIn")}
           options={openModeOptions}
-          storageKey={OPEN_MODE_STORAGE_KEY}
           onChange={handleChange}
         />
       </div>

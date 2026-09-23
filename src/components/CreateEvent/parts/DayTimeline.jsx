@@ -1,5 +1,5 @@
 import { formatMinutesAsTime } from "../formatters";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const PX_PER_HOUR = 44;
 const MIN_HOURS = 6;

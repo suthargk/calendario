@@ -239,4 +239,5 @@ export default {
   discard: "Discard",
   confirmCreateEventTitle: "Create this event?",
   confirmCreateEventDescription: "This event will be added to {calendar}.",
+  reminderNotificationsOffNotice: "Reminder notifications are turned off in Settings, so no popup will appear for these reminders. They are still saved to the event.",
 };

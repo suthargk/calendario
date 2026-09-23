@@ -237,4 +237,5 @@ export default {
   discard: "Abandonner",
   confirmCreateEventTitle: "Créer cet événement ?",
   confirmCreateEventDescription: "Cet événement sera ajouté à {calendar}.",
+  reminderNotificationsOffNotice: "Les notifications de rappel sont désactivées dans les Paramètres, donc aucune fenêtre ne s'affichera pour ces rappels. Ils restent enregistrés dans l'événement.",
 };

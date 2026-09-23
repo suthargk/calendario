@@ -238,4 +238,5 @@ export default {
   discard: "Verwerfen",
   confirmCreateEventTitle: "Diesen Termin erstellen?",
   confirmCreateEventDescription: "Dieser Termin wird zu {calendar} hinzugefügt.",
+  reminderNotificationsOffNotice: "Erinnerungsbenachrichtigungen sind in den Einstellungen ausgeschaltet, daher erscheint für diese Erinnerungen kein Popup. Sie werden trotzdem im Termin gespeichert.",
 };

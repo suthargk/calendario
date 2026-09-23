@@ -23,7 +23,7 @@ const DateRangePopover = ({
 }) => {
   return createPortal(
     <>
-      {/* Click-outside-to-close backdrop — same pattern DropDown.jsx and
+      {/* Click-outside-to-close backdrop — same pattern the shared Select and
           CalendarHeader's full-calendar popover use. Both this and the
           popover panel carry data-filter-panel-popover: they're portaled
           outside FilterPanel's own DOM subtree (into `.app`), so

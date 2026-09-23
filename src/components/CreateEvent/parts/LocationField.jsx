@@ -6,7 +6,7 @@ import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
 import { useCreateEvent } from "../CreateEventContext";
 import useLocationSuggestions from "../useLocationSuggestions";
 import { RowIcon } from "./ui";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const ICON = { width: 15, height: 15 };
 const BOX =
@@ -38,7 +38,7 @@ const LocationField = () => {
 
   // Escape closes just the list. The sheet's own Escape handler listens on
   // the window in the capture phase, ahead of anything on the input, and
-  // stands down while an element marked data-create-event-popover is shown —
+  // stands down while an element marked data-anchored-popover is shown —
   // the list carries that marker below.
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -123,7 +123,7 @@ const LocationField = () => {
         <ul
           id={listId}
           role="listbox"
-          data-create-event-popover
+          data-anchored-popover
           aria-label={t("locationSuggestions")}
           className={`absolute inset-x-0 top-full z-30 mt-1 overflow-hidden shadow-lg ${BOX}`}
         >

@@ -9,7 +9,7 @@ import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import GuestAvatar from "../parts/GuestAvatar";
 import { LinkButton } from "../parts/ui";
-import useAccentClasses from "../parts/useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 import { GUEST_FILE_ACCEPT, importGuestEmails } from "../../../utils/guestFileImport";
 import { fill } from "../repeatLabels";
 import useGuestSuggestions from "../useGuestSuggestions";

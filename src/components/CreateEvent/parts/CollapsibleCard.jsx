@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { animate, AnimatePresence, motion } from "framer-motion";
 
 import DownChevronIcon from "../../../assets/icons/DownChevronIcon";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const TRANSITION = { duration: 0.25, ease: "easeInOut" };
 

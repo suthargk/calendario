@@ -237,4 +237,5 @@ export default {
   discard: "放弃",
   confirmCreateEventTitle: "创建此日程吗？",
   confirmCreateEventDescription: "此日程将被添加到 {calendar}。",
+  reminderNotificationsOffNotice: "提醒通知在设置中已关闭，因此这些提醒不会弹出窗口。它们仍会保存到事件中。",
 };

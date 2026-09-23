@@ -238,4 +238,5 @@ export default {
   discard: "Elimina",
   confirmCreateEventTitle: "Creare questo evento?",
   confirmCreateEventDescription: "Questo evento verrà aggiunto a {calendar}.",
+  reminderNotificationsOffNotice: "Le notifiche di promemoria sono disattivate nelle Impostazioni, quindi per questi promemoria non apparirà nessun popup. Vengono comunque salvati nell'evento.",
 };

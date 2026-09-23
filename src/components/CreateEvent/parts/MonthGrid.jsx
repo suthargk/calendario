@@ -6,7 +6,7 @@ import NextChevron from "../../../assets/icons/NextChevron";
 import PrevChevron from "../../../assets/icons/PrevChevron";
 import { DATE_FORMAT } from "../createEventForm";
 import { getWeekdayName } from "../repeatLabels";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const WEEK_ROWS = 6;
 

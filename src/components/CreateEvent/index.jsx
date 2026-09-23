@@ -210,7 +210,7 @@ const SheetContent = ({
   const escapeHandlerRef = useRef();
   escapeHandlerRef.current = () => {
     // A date popover handles its own Escape.
-    if (document.querySelector("[data-create-event-popover]")) return;
+    if (document.querySelector("[data-anchored-popover]")) return;
     if (isConfirmCreateOpen) return setIsConfirmCreateOpen(false);
     if (isDiscardOpen) return setIsDiscardOpen(false);
     if (stack.length > 1) return back(1);

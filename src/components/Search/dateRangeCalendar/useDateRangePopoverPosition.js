@@ -39,7 +39,7 @@ export default function useDateRangePopoverPosition(activeField) {
     const spaceAbove = rowRect.top - appRect.top;
     // Prefer opening below (natural reading direction); flip above only
     // when there isn't room below and there's more room above — same
-    // heuristic DropDown.jsx already uses for its own menu placement.
+    // heuristic the shared AnchoredPopover already uses for its own menu placement.
     const openAbove =
       spaceBelow < ESTIMATED_POPOVER_HEIGHT + EDGE_MARGIN &&
       spaceAbove > spaceBelow;

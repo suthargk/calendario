@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { AccentColorContext } from "../../../App";
+import { AccentColorContext } from "../../App";
 import {
   bgColor,
   borderColor,
@@ -8,10 +8,11 @@ import {
   outlineColor,
   subtleBgColor,
   textColor,
-} from "../../../color";
+} from "../../color";
 
-// The create-event sheet follows the user's accent color, so every accented
-// surface resolves through this one place instead of hard-coding blue.
+// Surfaces that follow the user's accent color (the create-event sheet, the
+// shared Select, ...) resolve it through this one place instead of
+// hard-coding blue.
 export default function useAccentClasses() {
   const { accentColor } = useContext(AccentColorContext);
   const fill = bgColor[accentColor];

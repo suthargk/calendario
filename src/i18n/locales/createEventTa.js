@@ -237,4 +237,5 @@ export default {
   discard: "நிராகரி",
   confirmCreateEventTitle: "இந்த நிகழ்வை உருவாக்கவா?",
   confirmCreateEventDescription: "இந்த நிகழ்வு {calendar} இல் சேர்க்கப்படும்.",
+  reminderNotificationsOffNotice: "நினைவூட்டல் அறிவிப்புகள் அமைப்புகளில் அணைக்கப்பட்டுள்ளன, எனவே இந்த நினைவூட்டல்களுக்கு பாப்அப் தோன்றாது. ஆனாலும் அவை நிகழ்வில் சேமிக்கப்படும்.",
 };

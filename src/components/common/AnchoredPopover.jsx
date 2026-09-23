@@ -84,7 +84,7 @@ const AnchoredPopover = ({
   return createPortal(
     <>
       <div
-        data-create-event-popover
+        data-anchored-popover
         aria-hidden="true"
         className={`absolute inset-0 z-40 ${isPresent ? "" : "pointer-events-none"}`}
         onClick={onClose}
@@ -93,7 +93,7 @@ const AnchoredPopover = ({
         ref={popoverRef}
         role="dialog"
         aria-label={label}
-        data-create-event-popover
+        data-anchored-popover
         // Rendered once invisibly to be measured, then faded and scaled in
         // from the corner nearest the chip it hangs from.
         initial={HIDDEN}

@@ -237,4 +237,5 @@ export default {
   discard: "破棄",
   confirmCreateEventTitle: "この予定を作成しますか？",
   confirmCreateEventDescription: "この予定は {calendar} に追加されます。",
+  reminderNotificationsOffNotice: "リマインダー通知が設定でオフになっているため、これらのリマインダーのポップアップは表示されません。予定には保存されます。",
 };

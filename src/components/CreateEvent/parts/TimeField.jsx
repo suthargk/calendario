@@ -7,9 +7,9 @@ import TimeClockOutlinedIcon from "../../../assets/icons/TimeClockOutlinedIcon";
 import { useCreateEvent } from "../CreateEventContext";
 import { formatMinutesAsTime } from "../formatters";
 import { pad, toParts, toTime } from "../timeParts";
-import AnchoredPopover from "./AnchoredPopover";
+import AnchoredPopover from "../../common/AnchoredPopover";
 import { getFieldClass, RowIcon } from "./ui";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const SEGMENT =
   "w-[2ch] cursor-default bg-transparent tabular-nums text-gray-900 caret-transparent outline-none dark:text-slate-50";

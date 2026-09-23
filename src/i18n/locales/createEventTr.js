@@ -237,4 +237,5 @@ export default {
   discard: "Sil",
   confirmCreateEventTitle: "Bu etkinlik oluşturulsun mu?",
   confirmCreateEventDescription: "Bu etkinlik {calendar} takvimine eklenecek.",
+  reminderNotificationsOffNotice: "Hatırlatıcı bildirimleri Ayarlar'da kapalı olduğundan bu hatırlatıcılar için açılır pencere görünmez. Yine de etkinliğe kaydedilir.",
 };

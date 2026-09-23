@@ -7,9 +7,10 @@ import PlusIcon from "../../../assets/icons/PlusIcon";
 import { MAX_REMINDER_MINUTES, MAX_REMINDERS } from "../createEventForm";
 import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
-import Dropdown from "../parts/Dropdown";
+import ReminderNotificationsOffNotice from "../parts/ReminderNotificationsOffNotice";
+import Select from "../../common/Select";
 import { LinkButton } from "../parts/ui";
-import useAccentClasses from "../parts/useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 import {
   formatReminder,
   REMINDER_PRESETS,
@@ -66,7 +67,7 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
           }}
           className={`h-full w-9 shrink-0 rounded-l-lg bg-transparent pl-2.5 text-left tabular-nums outline-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${accent.focus}`}
         />
-        <Dropdown
+        <Select
           value={unit}
           label={t("reminderUnit")}
           onChange={(nextUnit) =>
@@ -90,9 +91,9 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
               <DownChevronIcon width={12} height={12} className="shrink-0 text-gray-400 dark:text-slate-500" />
             </button>
           )}
-        </Dropdown>
+        </Select>
       </div>
-      <Dropdown
+      <Select
         value={reminder.method}
         label={t("reminderMethod")}
         onChange={(method) => onChange({ method })}
@@ -116,7 +117,7 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
             <DownChevronIcon width={14} height={14} className="shrink-0 text-gray-400 dark:text-slate-500" />
           </button>
         )}
-      </Dropdown>
+      </Select>
       <button
         type="button"
         onClick={onRemove}
@@ -179,6 +180,8 @@ const NotificationSection = ({ spacerRef }) => {
           ))}
         </div>
       )}
+
+      <ReminderNotificationsOffNotice hasReminders={reminders.length > 0} />
 
       <div className="flex items-center justify-between gap-3">
         <LinkButton

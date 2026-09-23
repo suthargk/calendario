@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useTranslation } from "../../../i18n";
 import { getStorageValue, setStorageValue } from "../../../store/services/storage";
-import DropDown from "../../common/DropDown";
 import Switch from "../../common/Switch";
+import Select from "../../common/Select";
 
 // Both are read by the background worker (background/constants.js mirrors
 // these) — it decides whether a due reminder shows at all, and when the popup
@@ -11,25 +11,31 @@ import Switch from "../../common/Switch";
 export const REMINDER_NOTIFICATIONS_ENABLED_KEY = "reminder_notifications_enabled";
 export const REMINDER_AUTO_CLOSE_KEY = "reminder_auto_close_seconds";
 
-// Seconds; "0" is "never" (the reminder stays until dismissed).
+// Seconds; 0 is "never" (the reminder stays until dismissed).
 const buildAutoCloseOptions = (t) => [
-  { id: 1, value: "0", title: t("autoCloseNever"), default: true },
-  { id: 2, value: "10", title: t("autoClose10Seconds") },
-  { id: 3, value: "30", title: t("autoClose30Seconds") },
-  { id: 4, value: "60", title: t("autoClose1Minute") },
-  { id: 5, value: "300", title: t("autoClose5Minutes") },
-  { id: 6, value: "600", title: t("autoClose10Minutes") },
+  { value: 0, label: t("autoCloseNever") },
+  { value: 10, label: t("autoClose10Seconds") },
+  { value: 30, label: t("autoClose30Seconds") },
+  { value: 60, label: t("autoClose1Minute") },
+  { value: 300, label: t("autoClose5Minutes") },
+  { value: 600, label: t("autoClose10Minutes") },
 ];
 
 const ReminderNotifications = () => {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(true);
+  const [autoCloseSeconds, setAutoCloseSeconds] = useState(0);
   const autoCloseOptions = useMemo(() => buildAutoCloseOptions(t), [t]);
 
   useEffect(() => {
     let cancelled = false;
-    getStorageValue(REMINDER_NOTIFICATIONS_ENABLED_KEY, true).then((stored) => {
-      if (!cancelled) setEnabled(stored !== false);
+    Promise.all([
+      getStorageValue(REMINDER_NOTIFICATIONS_ENABLED_KEY, true),
+      getStorageValue(REMINDER_AUTO_CLOSE_KEY, 0),
+    ]).then(([storedEnabled, storedAutoClose]) => {
+      if (cancelled) return;
+      setEnabled(storedEnabled !== false);
+      setAutoCloseSeconds(Number(storedAutoClose) || 0);
     });
     return () => {
       cancelled = true;
@@ -42,11 +48,11 @@ const ReminderNotifications = () => {
     setStorageValue(REMINDER_NOTIFICATIONS_ENABLED_KEY, nextValue);
   };
 
-  // The DropDown keeps its own selection in localStorage (for the initial
-  // render); the background worker can't read that, so the number of seconds
-  // is mirrored into chrome.storage.local here.
-  const handleAutoCloseChange = (option) => {
-    setStorageValue(REMINDER_AUTO_CLOSE_KEY, Number(option?.value) || 0);
+  // chrome.storage.local is the source of truth: the background worker reads
+  // this number of seconds from there to decide when to close a reminder.
+  const handleAutoCloseChange = (seconds) => {
+    setAutoCloseSeconds(seconds);
+    setStorageValue(REMINDER_AUTO_CLOSE_KEY, seconds);
   };
 
   return (
@@ -77,10 +83,11 @@ const ReminderNotifications = () => {
             </p>
           </div>
 
-          <div className="min-w-[130px]">
-            <DropDown
+          <div className="w-[130px] shrink-0">
+            <Select
+              value={autoCloseSeconds}
+              label={t("reminderAutoClose")}
               options={autoCloseOptions}
-              storageKey={REMINDER_AUTO_CLOSE_KEY}
               onChange={handleAutoCloseChange}
             />
           </div>

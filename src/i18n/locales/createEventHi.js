@@ -237,4 +237,5 @@ export default {
   discard: "छोड़ें",
   confirmCreateEventTitle: "क्या यह इवेंट बनाएं?",
   confirmCreateEventDescription: "यह इवेंट {calendar} में जोड़ा जाएगा।",
+  reminderNotificationsOffNotice: "रिमाइंडर सूचनाएँ सेटिंग में बंद हैं, इसलिए इन रिमाइंडर के लिए कोई पॉपअप नहीं दिखेगा। वे फिर भी इवेंट में सहेजे जाएँगे।",
 };

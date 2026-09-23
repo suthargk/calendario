@@ -1,6 +1,6 @@
 import { WEEK_ORDER } from "../../../utils/eventRecurrence";
 import { getWeekdayAbbr, getWeekdayName } from "../repeatLabels";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 // Mo Tu We Th Fr Sa Su. Each pill is named in full for screen readers and
 // on hover, so the two Ts and Ss are never ambiguous.

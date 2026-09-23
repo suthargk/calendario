@@ -42,7 +42,7 @@ import NotificationSection from "../sections/NotificationSection";
 import OutlookReminderSection from "../sections/OutlookReminderSection";
 import TeamsSection from "../sections/TeamsSection";
 import TimeField from "../parts/TimeField";
-import useAccentClasses from "../parts/useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const ICON = { width: 15, height: 15 };
 const WRITER_ROLES = ["owner", "writer"];

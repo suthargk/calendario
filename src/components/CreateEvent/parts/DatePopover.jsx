@@ -1,4 +1,4 @@
-import AnchoredPopover from "./AnchoredPopover";
+import AnchoredPopover from "../../common/AnchoredPopover";
 import MonthGrid from "./MonthGrid";
 
 // A month calendar hanging from a date chip.

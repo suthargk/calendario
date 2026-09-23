@@ -6,7 +6,7 @@ import BackButton from "../../common/BackButton";
 import CloseIcon from "../../../assets/icons/CloseIcon";
 import DownChevronIcon from "../../../assets/icons/DownChevronIcon";
 import NextChevron from "../../../assets/icons/NextChevron";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 // The visual vocabulary of the create-event sheet: a flat white sheet of
 // thin-outlined boxes (one per field, or one card with hairline dividers for

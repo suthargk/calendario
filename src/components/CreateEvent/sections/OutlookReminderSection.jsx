@@ -1,7 +1,8 @@
 import BellOutlineIcon from "../../../assets/icons/BellOutlineIcon";
 import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
-import Dropdown from "../parts/Dropdown";
+import ReminderNotificationsOffNotice from "../parts/ReminderNotificationsOffNotice";
+import Select from "../../common/Select";
 import { FieldButton } from "../parts/ui";
 import { formatReminder } from "../reminderUtils";
 
@@ -49,7 +50,7 @@ const OutlookReminderSection = ({ spacerRef }) => {
       value={displayValue}
       spacerRef={spacerRef}
     >
-      <Dropdown value={value} options={options} label={t("addNotification")} onChange={handleSelect}>
+      <Select value={value} options={options} label={t("addNotification")} onChange={handleSelect}>
         {({ isOpen, toggle }) => (
           <FieldButton
             icon={<BellOutlineIcon width={15} height={15} />}
@@ -60,7 +61,9 @@ const OutlookReminderSection = ({ spacerRef }) => {
             {displayValue}
           </FieldButton>
         )}
-      </Dropdown>
+      </Select>
+
+      <ReminderNotificationsOffNotice hasReminders={!!reminders?.length} />
     </CollapsibleCard>
   );
 };

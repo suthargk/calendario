@@ -237,4 +237,5 @@ export default {
   discard: "삭제",
   confirmCreateEventTitle: "이 일정을 만들까요?",
   confirmCreateEventDescription: "이 일정은 {calendar}에 추가됩니다.",
+  reminderNotificationsOffNotice: "설정에서 미리 알림 팝업이 꺼져 있어 이 미리 알림에 대한 팝업이 표시되지 않습니다. 미리 알림은 일정에 그대로 저장됩니다.",
 };

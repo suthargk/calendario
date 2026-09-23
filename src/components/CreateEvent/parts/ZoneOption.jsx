@@ -1,5 +1,5 @@
 import { RadioDot } from "./ui";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 // A time zone as a radio row: its GMT offset, the city with its country
 // beneath, and a radio dot. `divider` draws a hairline above the row (the

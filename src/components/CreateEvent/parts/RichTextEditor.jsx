@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isEditorEmpty } from "../../../utils/sanitizeEventDescription";
 import { useCreateEvent } from "../CreateEventContext";
-import useAccentClasses from "./useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 // A small rich-text editor over a contentEditable, limited to what Google
 // Calendar's description supports: bold, italic, underline, bulleted and

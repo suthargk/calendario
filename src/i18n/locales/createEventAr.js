@@ -237,4 +237,5 @@ export default {
   discard: "تجاهل",
   confirmCreateEventTitle: "هل تريد إنشاء هذا الحدث؟",
   confirmCreateEventDescription: "سيتم إضافة هذا الحدث إلى {calendar}.",
+  reminderNotificationsOffNotice: "إشعارات التذكير متوقفة في الإعدادات، لذا لن تظهر نافذة منبثقة لهذه التذكيرات. سيتم حفظها في الحدث مع ذلك.",
 };

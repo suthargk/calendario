@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import TeamsIcon from "../../../assets/icons/TeamsIcon";
 import { useCreateEvent } from "../CreateEventContext";
 import { IosSwitch } from "../parts/ui";
-import useAccentClasses from "../parts/useAccentClasses";
+import useAccentClasses from "../../common/useAccentClasses";
 
 const LinkIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

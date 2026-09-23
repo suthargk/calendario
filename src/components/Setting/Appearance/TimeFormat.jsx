@@ -15,7 +15,7 @@ import {
   TIME_FORMAT_CHANGE_EVENT,
   TIME_FORMAT_STORAGE_KEY,
 } from "../../../utils/timeFormat";
-import DropDown from "../../common/DropDown";
+import Select from "../../common/Select";
 import {
   SHOW_CURRENT_TIME_CHANGE_EVENT,
   SHOW_CURRENT_TIME_STORAGE_KEY,
@@ -25,8 +25,8 @@ import ToolTip from "../../common/ToolTip";
 export { TIME_FORMAT_STORAGE_KEY, TIME_FORMAT_CHANGE_EVENT };
 
 const buildTimeFormatOptions = (t) => [
-  { id: 1, value: "12", title: t("twelveHourTime"), default: true },
-  { id: 2, value: "24", title: t("twentyFourHourTime") },
+  { value: "12", label: t("twelveHourTime") },
+  { value: "24", label: t("twentyFourHourTime") },
 ];
 
 const formatPreview = (format) => {
@@ -68,8 +68,8 @@ const TimeFormat = () => {
     return () => clearInterval(id);
   }, [showCurrentTime]);
 
-  const handleChange = (option) => {
-    const nextValue = option?.value === "24" ? "24" : "12";
+  const handleChange = (value) => {
+    const nextValue = value === "24" ? "24" : "12";
     setFormat(nextValue);
     localStorage.setItem(TIME_FORMAT_STORAGE_KEY, nextValue);
     // The popup reads the preference from localStorage (synchronous), but the
@@ -108,10 +108,12 @@ const TimeFormat = () => {
           </div>
         </div>
 
-        <div className="min-w-[130px]">
-          <DropDown
+        <div className="w-[130px] shrink-0">
+          <Select
+            value={format}
+            label={t("timeFormat")}
             options={timeFormatOptions}
-            storageKey={TIME_FORMAT_STORAGE_KEY}
+            menuMinWidth={190}
             onChange={handleChange}
           />
         </div>
