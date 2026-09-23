@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-import { createGoogleEvent, createOutlookEvent } from "../../store/services";
+import {
+  addOutlookEventAttachments,
+  createGoogleEvent,
+  createOutlookEvent,
+  uploadFilesToDrive,
+} from "../../store/services";
 import { buildGoogleEventRequest } from "./createEventPayload";
 import { buildOutlookEventRequest } from "./outlookEventPayload";
 
@@ -11,6 +16,7 @@ const getSubmitError = (error) => {
   const status = error?.response?.status;
   const apiMessage = error?.response?.data?.error?.message;
 
+  if (error?.submitKey) return { key: error.submitKey };
   if (status >= 400 && status < 500 && apiMessage) return { message: apiMessage };
   if (!error?.response) return { key: "createEventOffline" };
   return { key: "createEventFailed" };
@@ -27,6 +33,8 @@ export default function useCreateEventSubmit({ form, outlookAllCalendars, onCrea
 
     try {
       let event;
+      let attachmentsFailed = false;
+      const files = form.attachments.map(({ file }) => file);
       if (form.provider === "outlook") {
         const calendar = outlookAllCalendars.find((c) => c.id === form.calendarId);
         const supportsTeamsForBusiness = (calendar?.allowedOnlineMeetingProviders || []).includes(
@@ -35,10 +43,23 @@ export default function useCreateEventSubmit({ form, outlookAllCalendars, onCrea
         event = await createOutlookEvent(
           buildOutlookEventRequest(form, { supportsTeamsForBusiness }),
         );
+        // Graph attaches files to an event that already exists. If that
+        // fails the event is still there, so the sheet closes rather than
+        // inviting a retry that would create a duplicate.
+        if (files.length) {
+          try {
+            await addOutlookEventAttachments(event.id, files);
+          } catch (attachError) {
+            console.log("Unable to attach files to Outlook event:", attachError);
+            attachmentsFailed = true;
+          }
+        }
       } else {
-        event = await createGoogleEvent(buildGoogleEventRequest(form));
+        // Uploaded first, so a failed upload leaves no half-made event behind.
+        const attachments = files.length ? await uploadFilesToDrive(files) : [];
+        event = await createGoogleEvent(buildGoogleEventRequest(form, attachments));
       }
-      onCreated(event);
+      onCreated(event, { attachmentsFailed });
     } catch (error) {
       console.log("Unable to create event:", error);
       setSubmitError(getSubmitError(error));

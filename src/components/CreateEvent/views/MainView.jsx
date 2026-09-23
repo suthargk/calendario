@@ -34,6 +34,7 @@ import {
 import ConflictNotice from "../parts/ConflictNotice";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import DateChipPicker from "../parts/DateChipPicker";
+import AttachmentsSection from "../sections/AttachmentsSection";
 import DescriptionSection from "../sections/DescriptionSection";
 import LocationField from "../parts/LocationField";
 import GuestsSection from "../sections/GuestsSection";
@@ -373,6 +374,7 @@ const MainView = () => {
             <NotificationSection spacerRef={spacerRef} />
           )}
           <DescriptionSection spacerRef={spacerRef} />
+          <AttachmentsSection spacerRef={spacerRef} />
         </Stack>
 
         {/* Holds the body's height up while a card folds. */}

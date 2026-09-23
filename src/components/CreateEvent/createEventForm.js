@@ -39,6 +39,8 @@ export const createInitialForm = ({ selectedDate, calendarId, provider = "google
     addMeet: false,
     addTeamsMeeting: false,
     guests: [],
+    // Files chosen from disk, as { id, file }; uploaded when the event is created.
+    attachments: [],
     // null = the calendar's own default reminders; an array (even an empty
     // one) is an explicit override.
     reminders: null,

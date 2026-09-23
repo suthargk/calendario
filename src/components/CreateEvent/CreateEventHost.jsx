@@ -76,9 +76,11 @@ const CreatedToast = ({ toast, onDone }) => {
       >
         <CheckedRoundedIcon width={16} height={16} className="shrink-0 text-green-400 dark:text-green-600" />
         <span className="truncate">
-          {fill(t("eventCreated"), {
-            date: formatDate(toast.date, language, { withYear: false }),
-          })}
+          {toast.attachmentsFailed
+            ? t("eventCreatedAttachmentsFailed")
+            : fill(t("eventCreated"), {
+                date: formatDate(toast.date, language, { withYear: false }),
+              })}
         </span>
       </motion.div>
     </div>
@@ -153,7 +155,7 @@ const CreateEventHost = ({
 
   // Land on the day the event was created for and reload its month, so the
   // new event is right there instead of on a page the user has to go find.
-  const handleCreated = async (_event, form) => {
+  const handleCreated = async (_event, form, { attachmentsFailed = false } = {}) => {
     const target = dayjs(form.startDate);
     setIsOpen(false);
     dispatch({ type: SET_CALENDAR_DATE, payload: target });
@@ -173,7 +175,7 @@ const CreateEventHost = ({
     if (target.month() !== currentFullDate.month || target.year() !== currentFullDate.year) {
       fetchHolidayAPI(target.year(), target.month(), setIsHolidaySectionLoading);
     }
-    setToast({ date: form.startDate });
+    setToast({ date: form.startDate, attachmentsFailed });
   };
 
   return (

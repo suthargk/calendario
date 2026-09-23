@@ -11,6 +11,8 @@ export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEven
 export { fetchEvents } from './eventFetch';
 export { createGoogleEvent } from './googleEventCreate';
 export { createOutlookEvent } from './outlookEventCreate';
+export { uploadFilesToDrive } from './googleDriveUpload';
+export { addOutlookEventAttachments } from './outlookAttachments';
 export { isPlacesConfigured, reportPlacesNotConfigured, searchPlaces } from './googlePlaces';
 export { forgetPeopleToken, hasPeopleAccess, isPeopleApiSupported, requestPeopleAccess, resetPeopleAccess, searchPeople } from './googlePeople';
 export { fetchEventsInRange } from './eventRangeFetch';

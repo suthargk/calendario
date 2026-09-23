@@ -5,14 +5,14 @@ import { isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure, with
 
 // Takes the events.insert body and query options built from the create-event
 // form (see CreateEvent/createEventPayload.js); resolves with the created event.
-export const createGoogleEvent = async ({ calendarId, body, conferenceDataVersion, sendUpdates }) => {
+export const createGoogleEvent = async ({ calendarId, body, conferenceDataVersion, sendUpdates, supportsAttachments }) => {
   const send = () =>
     axios.post(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
       body,
       {
         headers: getRequestHeaders(),
-        params: { conferenceDataVersion, sendUpdates },
+        params: { conferenceDataVersion, sendUpdates, supportsAttachments },
       }
     );
 

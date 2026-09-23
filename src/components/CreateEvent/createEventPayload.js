@@ -45,7 +45,8 @@ const getReminders = (reminders) => {
 };
 
 // The request body for events.insert, plus the query options it needs.
-export const buildGoogleEventRequest = (form) => {
+// `attachments` are the Drive files already uploaded for this event.
+export const buildGoogleEventRequest = (form, attachments = []) => {
   const description = sanitizeEventDescription(form.description);
   const recurrence = buildRecurrence(form);
   const title = form.title.trim();
@@ -65,6 +66,7 @@ export const buildGoogleEventRequest = (form) => {
       })),
     }),
     reminders: getReminders(form.reminders),
+    ...(attachments.length && { attachments }),
     ...(form.addMeet && {
       conferenceData: {
         createRequest: {
@@ -79,6 +81,7 @@ export const buildGoogleEventRequest = (form) => {
     calendarId: form.calendarId,
     body,
     conferenceDataVersion: form.addMeet ? 1 : 0,
+    supportsAttachments: attachments.length ? true : undefined,
     // Invitations only go out when there's someone to invite.
     sendUpdates: form.guests.length ? "all" : "none",
   };

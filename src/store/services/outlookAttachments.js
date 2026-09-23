@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { getOutlookRequestHeaders } from "./axios";
+import { readFileAsBase64 } from "../../utils/eventAttachments";
 import { GRAPH_BASE, isUnauthorizedError, refreshAuthAndRetry } from "./outlookHelpers";
 
 // Graph's calendarView response only ever carries the `hasAttachments` flag
@@ -50,5 +51,29 @@ export const fetchOutlookEventAttachments = async (eventId) => {
 
     console.log("Unable to fetch Outlook attachments:", error);
     return [];
+  }
+};
+
+// Adds uploaded files to an event that was just created — Graph has no way to
+// attach them in the create call itself. Stops at the first failure.
+export const addOutlookEventAttachments = async (eventId, files) => {
+  for (const file of files) {
+    const body = {
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      name: file.name,
+      contentType: file.type || "application/octet-stream",
+      contentBytes: await readFileAsBase64(file),
+    };
+    const request = () =>
+      axios.post(`${GRAPH_BASE}/me/events/${eventId}/attachments`, body, {
+        headers: getOutlookRequestHeaders(),
+      });
+
+    try {
+      await request();
+    } catch (error) {
+      if (!isUnauthorizedError(error)) throw error;
+      await refreshAuthAndRetry(request);
+    }
   }
 };
