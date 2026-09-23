@@ -17,7 +17,8 @@ export default {
   teamsHint: "إنشاء رابط Teams لهذا الحدث",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "ستتم إضافة رابط Teams إلى دعوة الحدث.",
-  teamsUnsupported: "اجتماعات Teams غير متاحة لهذا الحساب.",
+  teamsNoteUnofficial:
+    "غير مدعوم رسميًا في حسابات Microsoft الشخصية، لذا لا يُضمن الحصول على رابط — يعمل حساب العمل أو المدرسة الذي يحتوي على ترخيص Teams بشكل موثوق.",
   descriptionHint: "أضف ملاحظات أو جدول أعمال أو أي تفاصيل أخرى",
   addGuests: "إضافة ضيوف",
   addNotification: "إضافة إشعار",

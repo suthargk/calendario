@@ -36,8 +36,24 @@ const getReminderFields = (reminders) => {
   };
 };
 
+// Work/school accounts need onlineMeetingProvider set explicitly, or Graph
+// rejects it (silently drops isOnlineMeeting too). Personal accounts
+// (outlook.com/hotmail.com/live.com) reject that same explicit provider, but
+// sending isOnlineMeeting alone lets Graph's undocumented consumer-Teams
+// fallback produce a teams.live.com join link — unsupported/unversioned
+// behavior Microsoft could change without notice, but it's the only way a
+// personal account gets a Teams link at all (confirmed working in the wild,
+// e.g. Notion's Outlook integration).
+const getOnlineMeetingFields = (form, supportsTeamsForBusiness) => {
+  if (!form.addTeamsMeeting) return {};
+  return {
+    isOnlineMeeting: true,
+    ...(supportsTeamsForBusiness && { onlineMeetingProvider: "teamsForBusiness" }),
+  };
+};
+
 // The request body for POST /events, plus the calendar it goes to.
-export const buildOutlookEventRequest = (form) => {
+export const buildOutlookEventRequest = (form, { supportsTeamsForBusiness = true } = {}) => {
   const description = sanitizeEventDescription(form.description);
   const recurrence = buildOutlookRecurrence(form);
   const title = form.title.trim();
@@ -56,10 +72,7 @@ export const buildOutlookEventRequest = (form) => {
       })),
     }),
     ...getReminderFields(form.reminders),
-    ...(form.addTeamsMeeting && {
-      isOnlineMeeting: true,
-      onlineMeetingProvider: "teamsForBusiness",
-    }),
+    ...getOnlineMeetingFields(form, supportsTeamsForBusiness),
   };
 
   return { calendarId: form.calendarId, body };

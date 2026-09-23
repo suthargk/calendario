@@ -17,7 +17,8 @@ export default {
   teamsHint: "இந்த நிகழ்வுக்கு Teams இணைப்பை உருவாக்கு",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "நிகழ்வு அழைப்பில் Teams இணைப்பு சேர்க்கப்படும்.",
-  teamsUnsupported: "இந்தக் கணக்கிற்கு Teams கூட்டங்கள் கிடைக்கவில்லை.",
+  teamsNoteUnofficial:
+    "தனிப்பட்ட Microsoft கணக்குகளில் இது அதிகாரப்பூர்வமாக ஆதரிக்கப்படவில்லை, எனவே இணைப்பு உறுதி இல்லை — Teams உரிமத்துடன் கூடிய பணி அல்லது பள்ளிக் கணக்கு நம்பகமாக செயல்படும்.",
   descriptionHint: "குறிப்புகள், நிகழ்ச்சி நிரல் அல்லது பிற விவரங்களைச் சேர்க்கவும்",
   addGuests: "விருந்தினர்களைச் சேர்",
   addNotification: "அறிவிப்பைச் சேர்",

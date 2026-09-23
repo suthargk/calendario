@@ -17,7 +17,8 @@ export default {
   teamsHint: "为此日程生成 Teams 链接",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "日程邀请中将添加 Teams 链接。",
-  teamsUnsupported: "此账户不支持 Teams 会议。",
+  teamsNoteUnofficial:
+    "个人 Microsoft 账户不正式支持此功能，因此无法保证生成链接——拥有 Teams 许可证的工作或学校账户可以可靠地使用。",
   descriptionHint: "添加备注、议程或其他详情",
   addGuests: "添加嘉宾",
   addNotification: "添加通知",

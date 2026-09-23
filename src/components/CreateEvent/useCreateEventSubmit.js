@@ -16,7 +16,7 @@ const getSubmitError = (error) => {
   return { key: "createEventFailed" };
 };
 
-export default function useCreateEventSubmit({ form, onCreated }) {
+export default function useCreateEventSubmit({ form, outlookAllCalendars, onCreated }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
@@ -26,10 +26,18 @@ export default function useCreateEventSubmit({ form, onCreated }) {
     setSubmitError(null);
 
     try {
-      const event =
-        form.provider === "outlook"
-          ? await createOutlookEvent(buildOutlookEventRequest(form))
-          : await createGoogleEvent(buildGoogleEventRequest(form));
+      let event;
+      if (form.provider === "outlook") {
+        const calendar = outlookAllCalendars.find((c) => c.id === form.calendarId);
+        const supportsTeamsForBusiness = (calendar?.allowedOnlineMeetingProviders || []).includes(
+          "teamsForBusiness",
+        );
+        event = await createOutlookEvent(
+          buildOutlookEventRequest(form, { supportsTeamsForBusiness }),
+        );
+      } else {
+        event = await createGoogleEvent(buildGoogleEventRequest(form));
+      }
       onCreated(event);
     } catch (error) {
       console.log("Unable to create event:", error);

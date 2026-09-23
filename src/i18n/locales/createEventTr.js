@@ -17,7 +17,8 @@ export default {
   teamsHint: "Bu etkinlik için bir Teams bağlantısı oluştur",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "Etkinlik davetiyesine bir Teams bağlantısı eklenecek.",
-  teamsUnsupported: "Bu hesap için Teams toplantıları kullanılamıyor.",
+  teamsNoteUnofficial:
+    "Kişisel Microsoft hesaplarında resmi olarak desteklenmez, bu nedenle bağlantı garanti edilmez — Teams lisansına sahip bir iş veya okul hesabı güvenilir şekilde çalışır.",
   descriptionHint: "Not, gündem veya başka ayrıntılar ekleyin",
   addGuests: "Konuk ekle",
   addNotification: "Bildirim ekle",

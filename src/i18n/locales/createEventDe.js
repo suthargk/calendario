@@ -18,7 +18,8 @@ export default {
   teamsHint: "Teams-Link für diesen Termin erstellen",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "Der Termineinladung wird ein Teams-Link hinzugefügt.",
-  teamsUnsupported: "Teams-Besprechungen sind für dieses Konto nicht verfügbar.",
+  teamsNoteUnofficial:
+    "Für private Microsoft-Konten nicht offiziell unterstützt, ein Link ist daher nicht garantiert — ein geschäftliches oder schulisches Konto mit Teams-Lizenz funktioniert zuverlässig.",
   descriptionHint: "Füge Notizen, eine Agenda oder weitere Details hinzu",
   addGuests: "Gäste hinzufügen",
   addNotification: "Benachrichtigung hinzufügen",

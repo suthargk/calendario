@@ -178,6 +178,7 @@ const SheetContent = ({
 
   const { submit, isSubmitting, submitError } = useCreateEventSubmit({
     form,
+    outlookAllCalendars,
     onCreated: (event) => onCreated(event, form),
   });
 

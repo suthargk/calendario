@@ -1,5 +1,3 @@
-import { useEffect } from "react";
-
 import { AnimatePresence, motion } from "framer-motion";
 
 import TeamsIcon from "../../../assets/icons/TeamsIcon";
@@ -25,11 +23,15 @@ const InfoIcon = () => (
 // once the event is created (isOnlineMeeting + onlineMeetingProvider), so
 // until then the box only shows the shape it will take.
 //
-// Personal Microsoft accounts (outlook.com/hotmail.com/live.com) don't
-// support Teams meetings — Graph accepts isOnlineMeeting/onlineMeetingProvider
-// without complaint but silently creates the event with no meeting attached,
-// which is indistinguishable from a bug unless it's caught here first. The
-// calendar's own allowedOnlineMeetingProviders is the source of truth.
+// Work/school accounts get the officially-documented path (isOnlineMeeting +
+// onlineMeetingProvider: "teamsForBusiness", checked via the calendar's own
+// allowedOnlineMeetingProviders). Personal Microsoft accounts reject that
+// explicit provider outright — but sending isOnlineMeeting alone lets
+// Graph's undocumented consumer-Teams fallback produce a teams.live.com
+// join link instead (see outlookEventPayload.js). It's unsupported/
+// unversioned behavior Microsoft could change without notice, so the toggle
+// stays on for personal accounts too (an event is still created either way)
+// but says plainly that a link isn't guaranteed there.
 const TeamsSection = () => {
   const accent = useAccentClasses();
   const { form, setField, t, outlookAllCalendars } = useCreateEvent();
@@ -37,13 +39,6 @@ const TeamsSection = () => {
   const supportsTeams = calendar
     ? (calendar.allowedOnlineMeetingProviders || []).includes("teamsForBusiness")
     : true;
-  const isOn = supportsTeams && form.addTeamsMeeting;
-
-  // A calendar switch (e.g. to an unsupported account) shouldn't leave a
-  // stale "on" toggle silently no-op-ing at submit time.
-  useEffect(() => {
-    if (!supportsTeams && form.addTeamsMeeting) setField({ addTeamsMeeting: false });
-  }, [supportsTeams, form.addTeamsMeeting, setField]);
 
   return (
     <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -56,19 +51,18 @@ const TeamsSection = () => {
             {t("addTeamsMeeting")}
           </span>
           <span className="block text-[11px] text-gray-500 dark:text-slate-400">
-            {supportsTeams ? t("teamsHint") : t("teamsUnsupported")}
+            {t("teamsHint")}
           </span>
         </span>
         <IosSwitch
           label={t("addTeamsMeeting")}
-          checked={isOn}
-          disabled={!supportsTeams}
+          checked={form.addTeamsMeeting}
           onChange={(addTeamsMeeting) => setField({ addTeamsMeeting })}
         />
       </div>
 
       <AnimatePresence initial={false}>
-        {isOn && (
+        {form.addTeamsMeeting && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -87,7 +81,7 @@ const TeamsSection = () => {
                 <span className="mt-px shrink-0">
                   <InfoIcon />
                 </span>
-                {t("teamsNote")}
+                {supportsTeams ? t("teamsNote") : t("teamsNoteUnofficial")}
               </p>
             </div>
           </motion.div>

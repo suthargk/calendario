@@ -17,7 +17,8 @@ export default {
   teamsHint: "इस इवेंट के लिए Teams लिंक बनाएँ",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "इवेंट के आमंत्रण में Teams लिंक जोड़ा जाएगा।",
-  teamsUnsupported: "इस खाते के लिए Teams मीटिंग उपलब्ध नहीं है।",
+  teamsNoteUnofficial:
+    "व्यक्तिगत Microsoft खातों पर आधिकारिक रूप से समर्थित नहीं है, इसलिए लिंक की गारंटी नहीं है — Teams लाइसेंस वाला वर्क या स्कूल खाता विश्वसनीय रूप से काम करता है।",
   descriptionHint: "नोट्स, एजेंडा या अन्य विवरण जोड़ें",
   addGuests: "अतिथि जोड़ें",
   addNotification: "सूचना जोड़ें",
