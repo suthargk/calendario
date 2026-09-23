@@ -39,6 +39,7 @@ import LocationField from "../parts/LocationField";
 import GuestsSection from "../sections/GuestsSection";
 import MeetSection from "../sections/MeetSection";
 import NotificationSection from "../sections/NotificationSection";
+import OutlookReminderSection from "../sections/OutlookReminderSection";
 import TeamsSection from "../sections/TeamsSection";
 import TimeField from "../parts/TimeField";
 import useAccentClasses from "../parts/useAccentClasses";
@@ -366,7 +367,11 @@ const MainView = () => {
         <Stack>
           {form.provider === "outlook" ? <TeamsSection /> : <MeetSection />}
           <GuestsSection spacerRef={spacerRef} />
-          <NotificationSection spacerRef={spacerRef} />
+          {form.provider === "outlook" ? (
+            <OutlookReminderSection spacerRef={spacerRef} />
+          ) : (
+            <NotificationSection spacerRef={spacerRef} />
+          )}
           <DescriptionSection spacerRef={spacerRef} />
         </Stack>
 
