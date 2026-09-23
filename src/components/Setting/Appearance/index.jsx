@@ -7,6 +7,7 @@ import ExpandMultipleEvents from "./ExpandMultipleEvents";
 import Languages from "./Languages";
 import OpenMode from "./OpenMode";
 import PageLauncher from "./PageLauncher";
+import ReminderNotifications from "./ReminderNotifications";
 import ScrollWithTime from "./ScrollWithTime";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
@@ -29,6 +30,7 @@ const Appearance = ({ tabActive }) => {
       <ExpandMultipleEvents />
       <OpenMode />
       <PageLauncher />
+      <ReminderNotifications />
 
       <Languages />
     </motion.div>

@@ -13,7 +13,8 @@
    TRANSITION_ALARM_NAME, OUTLOOK_PROBE_ALARM_2MIN, OUTLOOK_PROBE_ALARM_30MIN,
    BADGE_BG_COLOR, BADGE_TEXT_COLOR, LANGUAGE_KEY, PENDING_REMINDERS_KEY,
    FIRED_REMINDERS_KEY, REMINDER_SYNC_ALARM_NAME, REMINDER_FIRE_ALARM_NAME,
-   REMINDER_CARDS_KEY */
+   REMINDER_CARDS_KEY, REMINDER_NOTIFICATIONS_ENABLED_KEY,
+   REMINDER_AUTO_CLOSE_KEY, NOTIFICATION_CLOSES_KEY, REMINDER_CLOSE_ALARM_NAME */
 
 const ACCESS_TOKEN_KEY = "google_access_token";
 const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
@@ -64,3 +65,11 @@ const REMINDER_SYNC_ALARM_NAME = "calendario-reminder-sync";
 const REMINDER_FIRE_ALARM_NAME = "calendario-reminder-fire";
 // Mirrors REMINDER_CARDS_KEY in content-script/constants.js.
 const REMINDER_CARDS_KEY = "reminder_cards";
+// Settings > Reminder notifications (src/components/Setting/Appearance/
+// ReminderNotifications.jsx writes both). Enabled defaults to true;
+// auto-close is a number of seconds, 0 meaning "never".
+const REMINDER_NOTIFICATIONS_ENABLED_KEY = "reminder_notifications_enabled";
+const REMINDER_AUTO_CLOSE_KEY = "reminder_auto_close_seconds";
+// {notificationId: closeAtMs} for system notifications waiting to be closed.
+const NOTIFICATION_CLOSES_KEY = "reminder_notification_closes";
+const REMINDER_CLOSE_ALARM_NAME = "calendario-reminder-close";

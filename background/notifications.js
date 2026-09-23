@@ -1,4 +1,4 @@
-/* exported syncReminders, checkDueReminders, openReminderEvent, ensureReminderSyncAlarm, dropRemindersForProvider */
+/* exported syncReminders, checkDueReminders, openReminderEvent, ensureReminderSyncAlarm, dropRemindersForProvider, closeDueNotifications, handleReminderSettingsChange */
 
 /**
  * Reminder notifications: shows a system notification when an event's
@@ -40,6 +40,19 @@ const runExclusive = (task) => {
   const result = reminderQueue.then(task);
   reminderQueue = result.catch(() => {});
   return result;
+};
+
+// The two Settings > Reminder notifications values. Read fresh each time (not
+// cached) — the worker is short-lived and the user can change them at any time.
+const getReminderSettings = async () => {
+  const [enabled, autoCloseSeconds] = await Promise.all([
+    getStorageValue(REMINDER_NOTIFICATIONS_ENABLED_KEY, true),
+    getStorageValue(REMINDER_AUTO_CLOSE_KEY, 0),
+  ]);
+  return {
+    enabled: enabled !== false,
+    autoCloseMs: Number(autoCloseSeconds) > 0 ? Number(autoCloseSeconds) * 1000 : 0,
+  };
 };
 
 const buildReminderEntries = (events, provider, now) =>
@@ -96,8 +109,15 @@ const ensureReminderSyncAlarm = () => {
 
 let syncInFlight = null;
 let syncRequestedAgain = false;
+// Set when reminders are switched back on: whatever came due while they were
+// off must not pop up late, so the next scan marks it as already shown.
+let skipAlreadyDueOnNextSync = false;
 
 const runReminderSync = async () => {
+  // Turned off in Settings: nothing to scan for (and no API calls to make).
+  // Turning it back on triggers a scan — see handleReminderSettingsChange.
+  if (!(await getReminderSettings()).enabled) return;
+
   const now = Date.now();
   const range = {
     timeMin: new Date(now),
@@ -142,6 +162,14 @@ const runReminderSync = async () => {
         (!outlookEvents && entry.provider === "outlook"),
     );
     const pending = [...kept, ...refreshed];
+
+    if (skipAlreadyDueOnNextSync) {
+      skipAlreadyDueOnNextSync = false;
+      pending.forEach((entry) => {
+        if (entry.fireAt <= now) fired[entry.key] = entry.startMs;
+      });
+      await chrome.storage.local.set({ [FIRED_REMINDERS_KEY]: fired });
+    }
 
     await chrome.storage.local.set({ [PENDING_REMINDERS_KEY]: pending });
     scheduleNextReminderAlarm(pending, fired, now);
@@ -246,6 +274,8 @@ const checkDueReminders = () =>
         now < entry.startMs,
     );
 
+    const { enabled, autoCloseMs } = await getReminderSettings();
+
     // Marked fired *before* showing: a reminder that fails to display is
     // better lost than repeated every minute.
     due.forEach((entry) => {
@@ -264,6 +294,10 @@ const checkDueReminders = () =>
     });
     scheduleNextReminderAlarm(remaining, fired, now);
 
+    // Turned off in Settings: the reminders are still marked fired above, so
+    // switching it back on later doesn't replay ones that came due meanwhile.
+    if (!enabled) return;
+
     // One chime however many reminders came due together. Not awaited: a slow
     // or failed sound must never hold up the notifications themselves.
     if (due.length) {
@@ -276,7 +310,7 @@ const checkDueReminders = () =>
       let content;
       try {
         content = await buildNotificationContent(entry, now);
-        await publishReminderCard(entry, content);
+        await publishReminderCard(entry, content, autoCloseMs);
       } catch (error) {
         console.error("Calendario: failed to publish reminder card", error);
       }
@@ -293,17 +327,92 @@ const checkDueReminders = () =>
           // also play their own notification sound on top of it.
           silent: true,
         });
+        await scheduleNotificationClose(entry.key, autoCloseMs);
       } catch (error) {
         console.error("Calendario: failed to show reminder", error);
       }
     }
   });
 
+// System notifications are sticky (requireInteraction), so honoring the
+// auto-close setting means clearing them ourselves. Both a timer and an alarm
+// are used: the timer is exact but dies with an idle worker, the alarm
+// survives it but Chrome won't fire one sooner than about 30 seconds.
+const scheduleNotificationClose = async (notificationId, autoCloseMs) => {
+  if (!autoCloseMs) return;
+  const closes = await getStorageValue(NOTIFICATION_CLOSES_KEY, {});
+  closes[notificationId] = Date.now() + autoCloseMs;
+  await chrome.storage.local.set({ [NOTIFICATION_CLOSES_KEY]: closes });
+  chrome.alarms.create(REMINDER_CLOSE_ALARM_NAME, {
+    when: Math.min(...Object.values(closes)),
+  });
+  setTimeout(closeDueNotifications, autoCloseMs + 50);
+};
+
+// Cards remove themselves from the page when they expire, but their storage
+// entry would otherwise linger until the next reminder is published.
+const pruneExpiredReminderCards = async () => {
+  const cards = await getStorageValue(REMINDER_CARDS_KEY, {});
+  const now = Date.now();
+  const live = Object.fromEntries(
+    Object.entries(cards).filter(([, card]) => card.expiresAt > now),
+  );
+  if (Object.keys(live).length !== Object.keys(cards).length) {
+    await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: live });
+  }
+};
+
+const closeDueNotifications = async () => {
+  const closes = await getStorageValue(NOTIFICATION_CLOSES_KEY, {});
+  const now = Date.now();
+  Object.keys(closes).forEach((id) => {
+    if (closes[id] <= now + 250) {
+      chrome.notifications.clear(id);
+      delete closes[id];
+    }
+  });
+  await chrome.storage.local.set({ [NOTIFICATION_CLOSES_KEY]: closes });
+  await pruneExpiredReminderCards();
+
+  const remaining = Object.values(closes);
+  if (remaining.length) {
+    chrome.alarms.create(REMINDER_CLOSE_ALARM_NAME, { when: Math.min(...remaining) });
+  } else {
+    chrome.alarms.clear(REMINDER_CLOSE_ALARM_NAME);
+  }
+};
+
+// Switching reminders off takes effect at once: whatever is on screen goes
+// away and nothing further is scheduled. Switching them on rescans.
+const handleReminderSettingsChange = async (changes) => {
+  if (!(REMINDER_NOTIFICATIONS_ENABLED_KEY in changes)) return;
+
+  if (changes[REMINDER_NOTIFICATIONS_ENABLED_KEY].newValue === false) {
+    chrome.alarms.clear(REMINDER_FIRE_ALARM_NAME);
+    chrome.alarms.clear(REMINDER_CLOSE_ALARM_NAME);
+    // Cuts off a chime that is still ringing.
+    chrome.offscreen?.closeDocument().catch(() => {});
+    chrome.notifications.getAll((all) =>
+      Object.keys(all || {}).forEach((id) => chrome.notifications.clear(id)),
+    );
+    await runExclusive(() =>
+      chrome.storage.local.set({
+        [PENDING_REMINDERS_KEY]: [],
+        [REMINDER_CARDS_KEY]: {},
+        [NOTIFICATION_CLOSES_KEY]: {},
+      }),
+    );
+  } else {
+    skipAlreadyDueOnNextSync = true;
+    syncReminders();
+  }
+};
+
 // The system notification alone is easy to miss (or blocked by the OS), so a
 // due reminder is also published to storage, where the page content script
 // (content-script/reminderCards.js) turns it into a card in every open tab
 // and any tab opened before the event starts. Whoever dismisses it removes it.
-const publishReminderCard = async (entry, { title, message }) => {
+const publishReminderCard = async (entry, { title, message }, autoCloseMs) => {
   const cards = await getStorageValue(REMINDER_CARDS_KEY, {});
   const now = Date.now();
   Object.keys(cards).forEach((key) => {
@@ -315,7 +424,11 @@ const publishReminderCard = async (entry, { title, message }) => {
     link: entry.link,
     eventId: entry.eventId,
     startMs: entry.startMs,
-    expiresAt: entry.startMs + REMINDER_CARD_LINGER_MS,
+    // Auto-close (Settings) if set; otherwise the card stays until dismissed
+    // or a few minutes after the event starts.
+    expiresAt: autoCloseMs
+      ? Date.now() + autoCloseMs
+      : entry.startMs + REMINDER_CARD_LINGER_MS,
   };
   await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
 };

@@ -89,11 +89,16 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     refreshBadge();
     // Backstop for the precise reminder alarm below: catches a reminder that
     // came due while the machine slept or the alarm was cleared.
-    if (alarm.name === BADGE_ALARM_NAME) checkDueReminders();
+    if (alarm.name === BADGE_ALARM_NAME) {
+      checkDueReminders();
+      closeDueNotifications();
+    }
   } else if (alarm.name === REMINDER_SYNC_ALARM_NAME) {
     syncReminders();
   } else if (alarm.name === REMINDER_FIRE_ALARM_NAME) {
     checkDueReminders();
+  } else if (alarm.name === REMINDER_CLOSE_ALARM_NAME) {
+    closeDueNotifications();
   } else if (
     alarm.name === OUTLOOK_PROBE_ALARM_2MIN ||
     alarm.name === OUTLOOK_PROBE_ALARM_30MIN
@@ -117,6 +122,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   // Signing in/out (or a token refresh) changes what there is to remind
   // about: forget a provider's reminders once its token is gone, then rescan.
   if (areaName === "local") {
+    handleReminderSettingsChange(changes);
     if (ACCESS_TOKEN_KEY in changes && !changes[ACCESS_TOKEN_KEY].newValue) {
       dropRemindersForProvider("google");
     }

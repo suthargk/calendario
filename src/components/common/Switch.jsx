@@ -12,7 +12,13 @@ const Switch = ({ id, checked, onChange, disabled }) => {
   return (
     <label
       htmlFor={id}
-      className={`${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+      // relative: gives the visually-hidden input below a positioned parent to
+      // sit in. Without one, its absolute position resolves against the app
+      // root at the row's *unscrolled* location, so focusing it (a click on
+      // the switch does) made Chrome scroll the whole overflow-hidden app to
+      // reveal that spot — pushing the settings header out of view whenever
+      // the switch was far enough down the list (see ReminderNotifications).
+      className={`relative ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
     >
       {/* sr-only (not hidden/display:none) keeps this reachable via Tab —
           a display:none input can never receive focus, which was silently

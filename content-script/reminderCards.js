@@ -39,7 +39,11 @@
       margin-bottom: 10px;
       overflow: hidden;
       /* Opening: slides in from the right edge with a slight overshoot. */
-      animation: calendario-card-in 380ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+      /* "backwards", not "both"/"forwards": a fill that holds the final
+         keyframe keeps opacity and transform pinned by the animation, so
+         when .leaving arrives they snap to their end values instead of
+         transitioning — the card blinked out while only its height eased. */
+      animation: calendario-card-in 380ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
       /* Closing (see removeCard): the card slides back out while its own
          height and margin collapse to nothing, so the cards below glide up
          into the gap instead of jumping. */
@@ -215,7 +219,10 @@
     close.className = "close";
     close.textContent = "×";
     close.setAttribute("aria-label", "Dismiss");
-    close.addEventListener("click", () => dismiss(key));
+    close.addEventListener("click", () => {
+      removeCard(el); // instant feedback; storage below tells the other tabs
+      dismiss(key);
+    });
     head.append(icon, brand, close);
 
     // textContent throughout: the title comes from calendar data, so it must
@@ -257,6 +264,7 @@
             },
           );
         }
+        removeCard(el);
         dismiss(key);
       });
       el.appendChild(open);
