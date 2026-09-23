@@ -7,6 +7,7 @@ import PlusIcon from "../../../assets/icons/PlusIcon";
 import { MAX_REMINDER_MINUTES, MAX_REMINDERS } from "../createEventForm";
 import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
+import Dropdown from "../parts/Dropdown";
 import { LinkButton } from "../parts/ui";
 import useAccentClasses from "../parts/useAccentClasses";
 import {
@@ -29,34 +30,6 @@ const getRemindersValue = (reminders, t) => {
   return reminders.length === 1
     ? formatReminder(reminders[0].minutes, t)
     : fill(t("remindersCount"), { n: reminders.length });
-};
-
-// A native <select> drawn without the platform arrow, so its chevron matches
-// the other fields'.
-const SelectField = ({ value, onChange, options, label, className = "" }) => {
-  const accent = useAccentClasses();
-
-  return (
-    <span className={`relative block ${className}`}>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        className={`h-full w-full cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 outline-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} rounded-lg`}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <DownChevronIcon
-        width={14}
-        height={14}
-        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500"
-      />
-    </span>
-  );
 };
 
 // One reminder: an amount and unit ("10 minutes"), how it's delivered, and a
@@ -93,7 +66,7 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
           }}
           className={`h-full w-9 shrink-0 rounded-l-lg bg-transparent pl-2.5 text-left tabular-nums outline-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${accent.focus}`}
         />
-        <SelectField
+        <Dropdown
           value={unit}
           label={t("reminderUnit")}
           onChange={(nextUnit) =>
@@ -103,10 +76,23 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
             value: entry.unit,
             label: getUnitLabel(entry.unit, value, t),
           }))}
-          className="h-full min-w-0 flex-1 [&_select]:pl-1"
-        />
+          className="h-full min-w-0 flex-1"
+        >
+          {({ isOpen, toggle }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={t("reminderUnit")}
+              aria-expanded={isOpen}
+              className={`flex h-full w-full items-center justify-between gap-1 rounded-r-lg pl-1 pr-2 text-left outline-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${accent.focus}`}
+            >
+              <span className="truncate">{getUnitLabel(unit, value, t)}</span>
+              <DownChevronIcon width={12} height={12} className="shrink-0 text-gray-400 dark:text-slate-500" />
+            </button>
+          )}
+        </Dropdown>
       </div>
-      <SelectField
+      <Dropdown
         value={reminder.method}
         label={t("reminderMethod")}
         onChange={(method) => onChange({ method })}
@@ -114,8 +100,23 @@ const ReminderRow = ({ reminder, onChange, onRemove }) => {
           value: method,
           label: t(method === "email" ? "reminderEmail" : "reminderPopup"),
         }))}
-        className={`${FIELD} min-w-0 flex-1`}
-      />
+        className="min-w-0 flex-1"
+      >
+        {({ isOpen, toggle }) => (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={t("reminderMethod")}
+            aria-expanded={isOpen}
+            className={`${FIELD} flex h-8 w-full items-center justify-between gap-1 pl-2.5 pr-2 text-left outline-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus}`}
+          >
+            <span className="truncate">
+              {t(reminder.method === "email" ? "reminderEmail" : "reminderPopup")}
+            </span>
+            <DownChevronIcon width={14} height={14} className="shrink-0 text-gray-400 dark:text-slate-500" />
+          </button>
+        )}
+      </Dropdown>
       <button
         type="button"
         onClick={onRemove}
