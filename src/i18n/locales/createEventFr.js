@@ -17,6 +17,7 @@ export default {
   teamsHint: "Générer un lien Teams pour cet événement",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "Un lien Teams sera ajouté à l'invitation à l'événement.",
+  teamsUnsupported: "Les réunions Teams ne sont pas disponibles pour ce compte.",
   descriptionHint: "Ajoutez des notes, un ordre du jour ou d'autres détails",
   addGuests: "Ajouter des invités",
   addNotification: "Ajouter une notification",

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { AnimatePresence, motion } from "framer-motion";
 
 import TeamsIcon from "../../../assets/icons/TeamsIcon";
@@ -22,9 +24,26 @@ const InfoIcon = () => (
 // The Teams toggle, mirroring MeetSection: the join link is minted by Graph
 // once the event is created (isOnlineMeeting + onlineMeetingProvider), so
 // until then the box only shows the shape it will take.
+//
+// Personal Microsoft accounts (outlook.com/hotmail.com/live.com) don't
+// support Teams meetings — Graph accepts isOnlineMeeting/onlineMeetingProvider
+// without complaint but silently creates the event with no meeting attached,
+// which is indistinguishable from a bug unless it's caught here first. The
+// calendar's own allowedOnlineMeetingProviders is the source of truth.
 const TeamsSection = () => {
   const accent = useAccentClasses();
-  const { form, setField, t } = useCreateEvent();
+  const { form, setField, t, outlookAllCalendars } = useCreateEvent();
+  const calendar = outlookAllCalendars.find((c) => c.id === form.calendarId);
+  const supportsTeams = calendar
+    ? (calendar.allowedOnlineMeetingProviders || []).includes("teamsForBusiness")
+    : true;
+  const isOn = supportsTeams && form.addTeamsMeeting;
+
+  // A calendar switch (e.g. to an unsupported account) shouldn't leave a
+  // stale "on" toggle silently no-op-ing at submit time.
+  useEffect(() => {
+    if (!supportsTeams && form.addTeamsMeeting) setField({ addTeamsMeeting: false });
+  }, [supportsTeams, form.addTeamsMeeting, setField]);
 
   return (
     <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -37,18 +56,19 @@ const TeamsSection = () => {
             {t("addTeamsMeeting")}
           </span>
           <span className="block text-[11px] text-gray-500 dark:text-slate-400">
-            {t("teamsHint")}
+            {supportsTeams ? t("teamsHint") : t("teamsUnsupported")}
           </span>
         </span>
         <IosSwitch
           label={t("addTeamsMeeting")}
-          checked={form.addTeamsMeeting}
+          checked={isOn}
+          disabled={!supportsTeams}
           onChange={(addTeamsMeeting) => setField({ addTeamsMeeting })}
         />
       </div>
 
       <AnimatePresence initial={false}>
-        {form.addTeamsMeeting && (
+        {isOn && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}

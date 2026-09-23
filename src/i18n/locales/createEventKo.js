@@ -17,6 +17,7 @@ export default {
   teamsHint: "이 일정의 Teams 링크 만들기",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "일정 초대장에 Teams 링크가 추가됩니다.",
+  teamsUnsupported: "이 계정에서는 Teams 회의를 사용할 수 없습니다.",
   descriptionHint: "메모, 안건 또는 기타 세부정보를 추가하세요",
   addGuests: "게스트 추가",
   addNotification: "알림 추가",

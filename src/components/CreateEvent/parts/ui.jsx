@@ -145,7 +145,7 @@ export const Row = ({
   );
 };
 
-export const IosSwitch = ({ checked, onChange, label }) => {
+export const IosSwitch = ({ checked, onChange, label, disabled = false }) => {
   const accent = useAccentClasses();
 
   return (
@@ -154,10 +154,11 @@ export const IosSwitch = ({ checked, onChange, label }) => {
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative h-5 w-[34px] shrink-0 rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.focus} ${
-        checked ? accent.fill : "bg-gray-300 dark:bg-slate-600"
-      }`}
+        disabled ? "cursor-not-allowed opacity-50" : ""
+      } ${checked ? accent.fill : "bg-gray-300 dark:bg-slate-600"}`}
     >
       <span
         className={`absolute left-[2px] top-[2px] h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${

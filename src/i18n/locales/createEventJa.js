@@ -17,6 +17,7 @@ export default {
   teamsHint: "この予定の Teams リンクを作成します",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "予定の招待状に Teams リンクが追加されます。",
+  teamsUnsupported: "このアカウントでは Teams 会議を利用できません。",
   descriptionHint: "メモ、議題、その他の詳細を追加します",
   addGuests: "ゲストを追加",
   addNotification: "通知を追加",

@@ -17,6 +17,7 @@ export default {
   teamsHint: "এই ইভেন্টের জন্য একটি Teams লিংক তৈরি করুন",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "ইভেন্টের আমন্ত্রণে একটি Teams লিংক যোগ করা হবে।",
+  teamsUnsupported: "এই অ্যাকাউন্টের জন্য Teams মিটিং উপলব্ধ নেই।",
   descriptionHint: "নোট, এজেন্ডা বা অন্যান্য বিবরণ যোগ করুন",
   addGuests: "অতিথি যোগ করুন",
   addNotification: "বিজ্ঞপ্তি যোগ করুন",

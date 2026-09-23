@@ -54,6 +54,10 @@ export const fetchOutlookCalendarList = async () => {
           ? "writer"
           : "reader",
     ownerName: calendar.owner?.name || calendar.owner?.address || "",
+    // Personal Microsoft accounts (outlook.com/hotmail.com) don't support
+    // Teams meetings — Graph silently creates the event without one rather
+    // than erroring, so this is checked before the Teams toggle is offered.
+    allowedOnlineMeetingProviders: calendar.allowedOnlineMeetingProviders || [],
   });
 
   try {

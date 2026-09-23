@@ -17,6 +17,7 @@ export default {
   teamsHint: "ఈ ఈవెంట్ కోసం Teams లింక్‌ను రూపొందించండి",
   teamsLinkPlaceholder: "teams.microsoft.com/l/meetup-join/...",
   teamsNote: "ఈవెంట్ ఆహ్వానానికి Teams లింక్ జోడించబడుతుంది.",
+  teamsUnsupported: "ఈ ఖాతా కోసం Teams సమావేశాలు అందుబాటులో లేవు.",
   descriptionHint: "గమనికలు, ఎజెండా లేదా ఇతర వివరాలను జోడించండి",
   addGuests: "అతిథులను జోడించండి",
   addNotification: "నోటిఫికేషన్‌ను జోడించండి",

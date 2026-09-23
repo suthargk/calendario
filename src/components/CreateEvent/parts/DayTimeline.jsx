@@ -1,9 +1,12 @@
+import { formatMinutesAsTime } from "../formatters";
 import useAccentClasses from "./useAccentClasses";
 
 const PX_PER_HOUR = 44;
 const MIN_HOURS = 6;
 const BLOCK_MIN_HEIGHT = 18;
 const TOP_OFFSET = 10;
+const COLUMN_GAP_PX = 3;
+const NEW_EVENT_ID = "__new-event__";
 
 const formatHour = (hour, language, timeFormat) =>
   new Intl.DateTimeFormat(language, {
@@ -25,16 +28,64 @@ const getRange = (agenda, newEvent) => {
   return { low, high };
 };
 
+// Packs every block on the day (existing events plus the one being created)
+// into as few side-by-side columns as their overlaps actually require — the
+// standard "meeting rooms" column-assignment sweep. Without this, any two
+// existing events that overlap each other (not just the new one) would both
+// render at the same position and their titles would sit on top of each
+// other, illegibly.
+const layoutColumns = (items) => {
+  const sorted = [...items].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+  const placed = [];
+  let columnEnds = [];
+  let clusterStart = 0;
+  let clusterEnd = -Infinity;
+
+  // Once every column emptied out before this item starts, nothing further
+  // can share width with what came before — settle the column count for the
+  // cluster that just closed.
+  const closeCluster = (from, to) => {
+    const columnCount = columnEnds.length;
+    for (let i = from; i < to; i += 1) placed[i].columnCount = columnCount;
+  };
+
+  sorted.forEach((item) => {
+    if (item.startMin >= clusterEnd) {
+      closeCluster(clusterStart, placed.length);
+      columnEnds = [];
+      clusterStart = placed.length;
+      clusterEnd = -Infinity;
+    }
+
+    let column = columnEnds.findIndex((end) => end <= item.startMin);
+    if (column === -1) {
+      column = columnEnds.length;
+      columnEnds.push(item.endMin);
+    } else {
+      columnEnds[column] = item.endMin;
+    }
+
+    placed.push({ item, column, columnCount: 0 });
+    clusterEnd = Math.max(clusterEnd, item.endMin);
+  });
+  closeCluster(clusterStart, placed.length);
+
+  return placed;
+};
+
 // The start day as a vertical hour grid: existing events in red, the event
 // being created in the accent color on top, so an overlap is visible at a
-// glance.
+// glance. Overlapping blocks split the row into as many columns as they
+// need, instead of only ever splitting in two.
 const DayTimeline = ({ agenda, newEvent, nowMin, language, timeFormat }) => {
   const accent = useAccentClasses();
   const { low, high } = getRange(agenda, newEvent);
   const top = (minutes) => ((minutes - low * 60) / 60) * PX_PER_HOUR + TOP_OFFSET;
-  const overlapsNew = (item) =>
-    item.startMin < newEvent.endMin && item.endMin > newEvent.startMin;
-  const hasOverlap = agenda.some(overlapsNew);
+
+  const placements = layoutColumns([
+    ...agenda.map((item) => ({ ...item, isNew: false })),
+    { ...newEvent, id: NEW_EVENT_ID, isNew: true },
+  ]);
 
   return (
     <div
@@ -65,34 +116,38 @@ const DayTimeline = ({ agenda, newEvent, nowMin, language, timeFormat }) => {
       )}
 
       <div className="absolute inset-y-0 left-14 right-2">
-        {agenda.map((item) => (
-          <div
-            key={item.id}
-            className="absolute left-0 overflow-hidden rounded-lg border-l-[3px] border-red-400 bg-red-100 px-2 py-0.5 text-[11px] text-red-800 dark:bg-red-500/20 dark:text-red-200"
-            style={{
-              // An event that collides with the new one takes the left half
-              // and the new one the right, so both titles stay readable.
-              width: overlapsNew(item) ? "calc(50% - 2px)" : "100%",
-              top: top(item.startMin),
-              height: Math.max(BLOCK_MIN_HEIGHT, top(item.endMin) - top(item.startMin)),
-            }}
-          >
-            <span className="block truncate font-medium">{item.title}</span>
-          </div>
-        ))}
-
-        <div
-          data-testid="preview-new-event"
-          className={`absolute right-0 overflow-hidden rounded-lg border px-2 py-0.5 text-[11px] font-medium shadow-sm ${accent.soft} ${accent.text} ${accent.border}`}
-          style={{
-            width: hasOverlap ? "calc(50% - 2px)" : "100%",
-            top: top(newEvent.startMin),
-            height: Math.max(BLOCK_MIN_HEIGHT, top(newEvent.endMin) - top(newEvent.startMin)),
-          }}
-        >
-          <span className="block truncate">{newEvent.title}</span>
-          <span className="block truncate font-normal opacity-80">{newEvent.label}</span>
-        </div>
+        {placements.map(({ item, column, columnCount }) => {
+          const widthPct = 100 / columnCount;
+          const gap = ((columnCount - 1) * COLUMN_GAP_PX) / columnCount;
+          // A block can be too narrow (several overlapping events) or too
+          // short to show its time, so the full title and range are always
+          // available on hover.
+          const timeRange = `${formatMinutesAsTime(item.startMin, language, timeFormat)} – ${formatMinutesAsTime(item.endMin, language, timeFormat)}`;
+          return (
+            <div
+              key={item.id}
+              title={`${item.title} · ${timeRange}`}
+              data-testid={item.isNew ? "preview-new-event" : undefined}
+              className={
+                item.isNew
+                  ? `absolute overflow-hidden rounded-lg border px-2 py-0.5 text-[11px] font-medium shadow-sm ${accent.soft} ${accent.text} ${accent.border}`
+                  : "absolute overflow-hidden rounded-lg border-l-[3px] border-red-400 bg-red-100 px-2 py-0.5 text-[11px] text-red-800 dark:bg-red-500/20 dark:text-red-200"
+              }
+              style={{
+                left: `calc(${(column * 100) / columnCount}% + ${(column * gap) / (columnCount - 1 || 1)}px)`,
+                width: `calc(${widthPct}% - ${gap}px)`,
+                top: top(item.startMin),
+                height: Math.max(BLOCK_MIN_HEIGHT, top(item.endMin) - top(item.startMin)),
+                zIndex: item.isNew ? 2 : 1,
+              }}
+            >
+              <span className="block truncate font-medium">{item.title}</span>
+              {item.isNew && (
+                <span className="block truncate font-normal opacity-80">{item.label}</span>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
