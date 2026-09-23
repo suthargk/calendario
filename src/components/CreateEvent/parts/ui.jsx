@@ -609,7 +609,15 @@ export const RadioRow = ({ label, selected, onSelect }) => {
 
 // Card-style radio option (calendar picker): outlined box, radio dot, and an
 // accent wash when chosen.
-export const RadioCard = ({ selected, onSelect, leading, title, subtitle, trailing }) => {
+export const RadioCard = ({
+  selected,
+  onSelect,
+  leading,
+  title,
+  subtitle,
+  trailing,
+  disabled = false,
+}) => {
   const accent = useAccentClasses();
 
   return (
@@ -618,10 +626,13 @@ export const RadioCard = ({ selected, onSelect, leading, title, subtitle, traili
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
+      disabled={disabled}
       className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
-        selected
-          ? `${accent.tint} ${accent.border}`
-          : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/50"
+        disabled
+          ? "cursor-not-allowed border-gray-200 bg-white opacity-60 dark:border-slate-700 dark:bg-slate-800"
+          : selected
+            ? `${accent.tint} ${accent.border}`
+            : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/50"
       }`}
     >
       <span

@@ -10,9 +10,10 @@ import { bgColor, outlineColor, subtleBgColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { openCreateEvent } from "../../CreateEvent/createEventEvents";
 
-const EmptyCalendarListSection = ({ isGoogleSignedIn }) => {
+const EmptyCalendarListSection = ({ isGoogleSignedIn, isOutlookSignedIn }) => {
   const { t } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
+  const isSignedIn = isGoogleSignedIn || isOutlookSignedIn;
 
   return (
     <motion.div
@@ -29,13 +30,13 @@ const EmptyCalendarListSection = ({ isGoogleSignedIn }) => {
       </div>
       <div className="space-y-1.5 text-center px-8">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          {t(isGoogleSignedIn ? "noEventsForDay" : "noMeetings")}
+          {t(isSignedIn ? "noEventsForDay" : "noMeetings")}
         </h2>
         <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">
-          {t(isGoogleSignedIn ? "noEventsForDayDescription" : "noMeetingsDescription")}
+          {t(isSignedIn ? "noEventsForDayDescription" : "noMeetingsDescription")}
         </p>
       </div>
-      {isGoogleSignedIn && (
+      {isSignedIn && (
         <button
           type="button"
           onClick={openCreateEvent}
@@ -55,6 +56,7 @@ const EmptyCalendarListSection = ({ isGoogleSignedIn }) => {
 
 const mapStateToProps = (state) => ({
   isGoogleSignedIn: state.user.isSignedIn,
+  isOutlookSignedIn: state.outlookUser.isSignedIn,
 });
 
 export default connect(mapStateToProps)(EmptyCalendarListSection);

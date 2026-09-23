@@ -29,3 +29,6 @@ export const setStorageValue = (key, value) =>
 
 export const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
 export const OUTLOOK_ENABLED_CALENDAR_IDS_KEY = "outlook_enabled_calendar_ids";
+// The last {provider, calendarId} chosen in the create-event sheet's
+// calendar picker — remembered so the sheet reopens on it next time.
+export const LAST_SELECTED_CALENDAR_KEY = "last_selected_calendar";

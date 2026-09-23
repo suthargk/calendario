@@ -11,9 +11,11 @@ import { CreateEventContext } from "./CreateEventContext";
 import { createInitialForm, formReducer, getFormError } from "./createEventForm";
 import useCreateEventSubmit from "./useCreateEventSubmit";
 import useDayAgenda from "./useDayAgenda";
+import CalendarAccountView from "./views/CalendarAccountView";
 import CalendarView from "./views/CalendarView";
 import CustomRepeatView from "./views/CustomRepeatView";
 import MainView from "./views/MainView";
+import OutlookRepeatView from "./views/OutlookRepeatView";
 import RepeatView from "./views/RepeatView";
 import ScheduleView from "./views/ScheduleView";
 import TimeZoneRegionView from "./views/TimeZoneRegionView";
@@ -21,23 +23,32 @@ import TimeZoneView from "./views/TimeZoneView";
 
 const VIEWS = {
   main: MainView,
+  calendarAccount: CalendarAccountView,
   calendar: CalendarView,
   timezone: TimeZoneView,
   timezoneRegion: TimeZoneRegionView,
   repeat: RepeatView,
   customRepeat: CustomRepeatView,
+  outlookRepeat: OutlookRepeatView,
   schedule: ScheduleView,
 };
 
 // Pages that open as a second sheet stacked over the form instead of
 // replacing what's in the first one.
-const OVERLAY_VIEWS = new Set(["repeat", "customRepeat", "timezone", "timezoneRegion"]);
+const OVERLAY_VIEWS = new Set([
+  "repeat",
+  "customRepeat",
+  "outlookRepeat",
+  "timezone",
+  "timezoneRegion",
+]);
 // Overlays short enough to hug their content instead of filling the sheet's
 // height, so a compact form isn't left floating over a screenful of white.
-const COMPACT_OVERLAYS = new Set(["customRepeat"]);
+const COMPACT_OVERLAYS = new Set(["customRepeat", "outlookRepeat"]);
 const OVERLAY_LABEL_KEYS = {
   repeat: "repeat",
   customRepeat: "repeatCustomTitle",
+  outlookRepeat: "repeat",
   timezone: "timeZone",
   timezoneRegion: "timeZone",
 };
@@ -46,6 +57,26 @@ const DISMISS_DRAG_PX = 110;
 
 const getDefaultCalendarId = (calendars) =>
   (calendars.find((calendar) => calendar.primary) || calendars[0])?.id || null;
+
+// The sheet opens on the last calendar the user picked, when it's still a
+// real, selectable option; otherwise falls back to the default provider's
+// primary calendar, or the other provider's if that one has no calendars yet
+// (e.g. still loading), so the form never opens with an unusable calendarId.
+const getDefaultCalendarState = (googleCalendars, outlookCalendars, provider, preferred) => {
+  if (preferred) {
+    const list = preferred.provider === "outlook" ? outlookCalendars : googleCalendars;
+    if (list.some((calendar) => calendar.id === preferred.calendarId)) {
+      return { provider: preferred.provider, calendarId: preferred.calendarId };
+    }
+  }
+
+  const primary = provider === "outlook" ? outlookCalendars : googleCalendars;
+  const fallback = provider === "outlook" ? googleCalendars : outlookCalendars;
+  const list = primary.length ? primary : fallback;
+  const resolvedProvider = primary.length ? provider : provider === "outlook" ? "google" : "outlook";
+
+  return { provider: resolvedProvider, calendarId: getDefaultCalendarId(list) };
+};
 
 // One sheet of the overlay stack (Repeat, then Custom over it): a dimming
 // backdrop and the sheet itself. Sheets under the top one stay mounted, so
@@ -107,7 +138,14 @@ const OverlaySheet = ({ view, level, isTop, label, onDismiss, children }) => {
 
 const SheetContent = ({
   selectedDate,
-  calendars,
+  provider,
+  preferredCalendar,
+  googleCalendars,
+  outlookCalendars,
+  googleAllCalendars,
+  outlookAllCalendars,
+  googleEmail,
+  outlookEmail,
   confirmedEventList,
   cancelledEventList,
   contacts,
@@ -121,12 +159,13 @@ const SheetContent = ({
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
     createInitialForm({
       selectedDate,
-      calendarId: getDefaultCalendarId(calendars),
+      ...getDefaultCalendarState(googleCalendars, outlookCalendars, provider, preferredCalendar),
     }),
   );
   const initialSnapshot = useRef(JSON.stringify(form));
   const [stack, setStack] = useState([{ name: "main" }]);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
+  const [isConfirmCreateOpen, setIsConfirmCreateOpen] = useState(false);
 
   // The sheet underneath is the last page that isn't an overlay; every
   // overlay page above it gets a sheet of its own, stacked in order.
@@ -156,9 +195,12 @@ const SheetContent = ({
   };
   const requestClose = () => (isDirty ? setIsDiscardOpen(true) : onClose());
 
+  // Cmd/Ctrl+Enter opens the same "create this event on {calendar}?" prompt
+  // the footer button does, rather than submitting straight away — the
+  // shortcut shouldn't be a way around that confirmation.
   const submitRef = useRef();
   submitRef.current = () => {
-    if (!formError && !isSubmitting && stack.length === 1) submit();
+    if (!formError && !isSubmitting && stack.length === 1) setIsConfirmCreateOpen(true);
   };
 
   // Capture phase + stopPropagation so Escape backs out of the sheet without
@@ -168,6 +210,7 @@ const SheetContent = ({
   escapeHandlerRef.current = () => {
     // A date popover handles its own Escape.
     if (document.querySelector("[data-create-event-popover]")) return;
+    if (isConfirmCreateOpen) return setIsConfirmCreateOpen(false);
     if (isDiscardOpen) return setIsDiscardOpen(false);
     if (stack.length > 1) return back(1);
     requestClose();
@@ -203,17 +246,38 @@ const SheetContent = ({
       t,
       language,
       timeFormat,
-      calendars,
+      googleAllCalendars,
+      outlookAllCalendars,
+      googleEmail,
+      outlookEmail,
       agenda,
       contacts,
       formError,
       submit,
       isSubmitting,
       submitError,
+      isConfirmCreateOpen,
+      setIsConfirmCreateOpen,
     }),
     // go/back/requestClose only close over stable setters and `isDirty`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form, t, language, timeFormat, calendars, agenda, contacts, formError, isSubmitting, submitError, isDirty],
+    [
+      form,
+      t,
+      language,
+      timeFormat,
+      googleAllCalendars,
+      outlookAllCalendars,
+      googleEmail,
+      outlookEmail,
+      agenda,
+      contacts,
+      formError,
+      isSubmitting,
+      submitError,
+      isDirty,
+      isConfirmCreateOpen,
+    ],
   );
 
   const BaseView = VIEWS[baseView.name];

@@ -10,6 +10,7 @@ export { fetchCalendarList, setCalendarEnabled } from './calendarList';
 export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEvent } from './eventMutations';
 export { fetchEvents } from './eventFetch';
 export { createGoogleEvent } from './googleEventCreate';
+export { createOutlookEvent } from './outlookEventCreate';
 export { isPlacesConfigured, reportPlacesNotConfigured, searchPlaces } from './googlePlaces';
 export { forgetPeopleToken, hasPeopleAccess, isPeopleApiSupported, requestPeopleAccess, resetPeopleAccess, searchPeople } from './googlePeople';
 export { fetchEventsInRange } from './eventRangeFetch';

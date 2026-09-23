@@ -84,7 +84,7 @@ const formatUntil = (dateString, { allDay, timeZone }) =>
 // (Feb 29) lack — the case the "if this date doesn't exist" choice is for.
 export const hasMissingDates = (custom, startDate) => {
   const start = dayjs(startDate);
-  if (custom.pattern === "nthWeekday") return false;
+  if (custom.pattern !== "date") return false;
   if (custom.unit === "month") return start.date() > 28;
   if (custom.unit === "year") return start.month() === 1 && start.date() === 29;
   return false;
@@ -237,6 +237,9 @@ const getPeriodDates = (custom, start, index) => {
 
       if (custom.pattern === "nthWeekday") {
         return [getNthWeekdayOfMonth(month, start.day(), getMonthlyPosition(start))];
+      }
+      if (custom.pattern === "lastWeekday") {
+        return [getNthWeekdayOfMonth(month, start.day(), -1)];
       }
       const day = start.date();
       if (day <= month.daysInMonth()) return [month.date(day)];

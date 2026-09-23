@@ -125,20 +125,31 @@ export const getEveryText = (interval, unit, t) => {
     : fill(t("repeatEveryMany"), { n: interval, unit: label });
 };
 
+// "the fourth Wednesday", or "the last Wednesday" for the explicit
+// last-weekday pattern (Outlook-only; distinct from the nth-weekday one,
+// which already collapses to "last" itself when the start date happens to
+// be a month's 5th occurrence of its weekday).
+const getWhenText = (custom, start, t, language) =>
+  custom.pattern === "lastWeekday"
+    ? `${t("ordinalLast")} ${getWeekdayName(start.day(), language)}`
+    : getNthWeekdayText(start, t, language);
+
 const getPatternText = (custom, start, t, language) => {
-  const nth = custom.pattern === "nthWeekday";
+  const isWeekdayPattern = custom.pattern !== "date";
 
   if (custom.unit === "month") {
-    if (nth) return fill(t("repeatOnThe"), { when: getNthWeekdayText(start, t, language) });
+    if (isWeekdayPattern) {
+      return fill(t("repeatOnThe"), { when: getWhenText(custom, start, t, language) });
+    }
     return fill(t(custom.missingDate === "last" && start.date() > 28 ? "repeatOnDayOrLast" : "repeatOnDay"), {
       day: start.date(),
     });
   }
 
   // year
-  if (nth) {
+  if (isWeekdayPattern) {
     return fill(t("repeatOnTheOfMonth"), {
-      when: getNthWeekdayText(start, t, language),
+      when: getWhenText(custom, start, t, language),
       month: getMonthName(start, language),
     });
   }

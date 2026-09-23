@@ -7,7 +7,9 @@ import GlobeOutlineIcon from "../../../assets/icons/GlobeOutlineIcon";
 import RepeatIcon from "../../../assets/icons/RepeatIcon";
 import SparkleIcon from "../../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
+import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
+import AlertOverlay from "../../common/AlertOverlay";
 import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
 import { useCreateEvent } from "../CreateEventContext";
 import {
@@ -15,7 +17,7 @@ import {
   formatTime,
   formatTimeZone,
 } from "../formatters";
-import { getRepeatLabel } from "../repeatLabels";
+import { fill, getRepeatLabel } from "../repeatLabels";
 import { findConflicts, getFormInterval } from "../useDayAgenda";
 import {
   FieldButton,
@@ -23,6 +25,7 @@ import {
   LinkButton,
   PrimaryButton,
   Row,
+  SecondaryButton,
   SheetBody,
   SheetFooter,
   SheetHeader,
@@ -36,10 +39,12 @@ import LocationField from "../parts/LocationField";
 import GuestsSection from "../sections/GuestsSection";
 import MeetSection from "../sections/MeetSection";
 import NotificationSection from "../sections/NotificationSection";
+import TeamsSection from "../sections/TeamsSection";
 import TimeField from "../parts/TimeField";
 import useAccentClasses from "../parts/useAccentClasses";
 
 const ICON = { width: 15, height: 15 };
+const WRITER_ROLES = ["owner", "writer"];
 const SectionTitle = ({ children }) => (
   <p className="pb-1 text-[13px] font-semibold text-gray-900 dark:text-slate-50">
     {children}
@@ -104,13 +109,18 @@ const MainView = () => {
     t,
     language,
     timeFormat,
-    calendars,
+    googleAllCalendars,
+    outlookAllCalendars,
+    googleEmail,
+    outlookEmail,
     agenda,
     formError,
     requestClose,
     submit,
     isSubmitting,
     submitError,
+    isConfirmCreateOpen,
+    setIsConfirmCreateOpen,
   } = useCreateEvent();
 
   const titleRef = useRef(null);
@@ -140,7 +150,28 @@ const MainView = () => {
     el.style.height = `${el.scrollHeight}px`;
   }, [form.title]);
 
-  const calendar = calendars.find(({ id }) => id === form.calendarId);
+  // The full lists, not the enabled-only ones — a calendar picked in the
+  // Calendar picker (which offers every writable calendar, enabled in
+  // Settings or not) must still resolve here, or it reads back as "No
+  // calendar available" the moment it's chosen.
+  const allCalendars = form.provider === "outlook" ? outlookAllCalendars : googleAllCalendars;
+  const calendar = allCalendars.find(({ id }) => id === form.calendarId);
+  const calendarLabel =
+    calendar?.primary && form.provider === "google"
+      ? t("googleCalendar")
+      : calendar?.summary || t("createEventNoCalendar");
+  const accountEmail = form.provider === "outlook" ? outlookEmail : googleEmail;
+  const googleWritableCount = googleAllCalendars.filter((c) =>
+    WRITER_ROLES.includes(c.accessRole),
+  ).length;
+  const outlookWritableCount = outlookAllCalendars.filter((c) =>
+    WRITER_ROLES.includes(c.accessRole),
+  ).length;
+  const totalCalendars = googleWritableCount + outlookWritableCount;
+  // Straight to Choose Calendar when only one account is connected — nothing
+  // to pick between yet, so the account-selection step would just be an
+  // extra tap.
+  const bothProvidersConnected = googleWritableCount > 0 && outlookWritableCount > 0;
   const conflicts =
     form.allDay || formError ? [] : findConflicts(agenda, getFormInterval(form));
 
@@ -241,23 +272,26 @@ const MainView = () => {
 
         <Row
           boxed
+          // Calls out which calendar the confirmation dialog is asking
+          // about, since the dialog itself sits over the rest of the form.
+          highlighted={isConfirmCreateOpen}
           leading={
             <span className="flex items-center gap-2">
               <span className={accent.text}>
                 <CalendarIcon {...ICON} />
               </span>
-              <GoogleIcon width={20} height={20} />
+              {form.provider === "outlook" ? (
+                <OutlookIcon width={20} height={20} />
+              ) : (
+                <GoogleIcon width={20} height={20} />
+              )}
             </span>
           }
-          label={
-            calendar?.primary
-              ? t("googleCalendar")
-              : calendar?.summary || t("createEventNoCalendar")
-          }
-          subtitle={calendar?.id}
-          onClick={() => go("calendar")}
-          chevron={calendars.length > 1 ? "right" : false}
-          disabled={calendars.length < 2}
+          label={calendarLabel}
+          subtitle={calendar?.primary ? accountEmail : null}
+          onClick={() => go(bothProvidersConnected ? "calendarAccount" : "calendar")}
+          chevron={totalCalendars > 1 ? "right" : false}
+          disabled={totalCalendars < 2}
         />
 
         <LocationField />
@@ -300,7 +334,7 @@ const MainView = () => {
               <FieldButton
                 icon={<RepeatIcon {...ICON} />}
                 chevron="right"
-                onClick={() => go("repeat")}
+                onClick={() => go(form.provider === "outlook" ? "outlookRepeat" : "repeat")}
               >
                 {getRepeatLabel(form.repeat, form.startDate, t, language)}
               </FieldButton>
@@ -330,7 +364,7 @@ const MainView = () => {
           {t("additionalDetails")}
         </h3>
         <Stack>
-          <MeetSection />
+          {form.provider === "outlook" ? <TeamsSection /> : <MeetSection />}
           <GuestsSection spacerRef={spacerRef} />
           <NotificationSection spacerRef={spacerRef} />
           <DescriptionSection spacerRef={spacerRef} />
@@ -351,11 +385,61 @@ const MainView = () => {
       )}
 
       <SheetFooter>
-        <PrimaryButton onClick={submit} disabled={Boolean(formError) || isSubmitting}>
+        <PrimaryButton
+          onClick={() => setIsConfirmCreateOpen(true)}
+          disabled={Boolean(formError) || isSubmitting}
+        >
           {isSubmitting && <SpinnerIcon width={13} height={13} className="text-white" />}
           {t("createEvent")}
         </PrimaryButton>
       </SheetFooter>
+
+      <AlertOverlay
+        isAlertOverlayOpen={isConfirmCreateOpen}
+        setIsAlertOverlayOpen={setIsConfirmCreateOpen}
+        icon={<CalendarIcon width={20} height={20} className="text-blue-500" />}
+        title={t("confirmCreateEventTitle")}
+        description={fill(t("confirmCreateEventDescription"), { calendar: calendarLabel })}
+        body={
+          <div className="mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 dark:border-slate-600 dark:bg-slate-700/50">
+            <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+              {form.provider === "outlook" ? (
+                <OutlookIcon width={16} height={16} />
+              ) : (
+                <GoogleIcon width={16} height={16} />
+              )}
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: calendar?.backgroundColor }}
+                className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-700"
+              />
+            </span>
+            <span className="min-w-0 truncate text-[12px] font-medium text-gray-700 dark:text-slate-200">
+              {calendarLabel}
+            </span>
+            {accountEmail && (
+              <span className="min-w-0 truncate text-[11px] text-gray-500 dark:text-slate-400">
+                {accountEmail}
+              </span>
+            )}
+          </div>
+        }
+        footerAction={
+          <div className="flex gap-2 p-3">
+            <SecondaryButton onClick={() => setIsConfirmCreateOpen(false)}>
+              {t("cancel")}
+            </SecondaryButton>
+            <PrimaryButton
+              onClick={() => {
+                setIsConfirmCreateOpen(false);
+                submit();
+              }}
+            >
+              {t("createEvent")}
+            </PrimaryButton>
+          </div>
+        }
+      />
     </>
   );
 };

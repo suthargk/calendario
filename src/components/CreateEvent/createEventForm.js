@@ -17,10 +17,11 @@ export const MAX_REMINDERS = 5;
 
 export const toDayjs = (date, time) => dayjs(`${date}T${time}`);
 
-export const createInitialForm = ({ selectedDate, calendarId }) => {
+export const createInitialForm = ({ selectedDate, calendarId, provider = "google" }) => {
   const { start, end } = getDefaultEventRange(selectedDate);
 
   return {
+    provider,
     title: "",
     location: "",
     description: "",
@@ -36,6 +37,7 @@ export const createInitialForm = ({ selectedDate, calendarId }) => {
       custom: createDefaultCustomRepeat(start.format(DATE_FORMAT)),
     },
     addMeet: false,
+    addTeamsMeeting: false,
     guests: [],
     // null = the calendar's own default reminders; an array (even an empty
     // one) is an explicit override.
