@@ -34,10 +34,10 @@ const AccountDetail = ({
 
   return (
     <div className="w-full h-full flex flex-col">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-2">
         <BackButton onClick={onBack} />
         <h2 className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
-          {t("account")}
+          {t(config.titleKey)}
         </h2>
         <button
           type="button"
@@ -50,7 +50,7 @@ const AccountDetail = ({
 
       {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
           regions — see Setting/index.jsx's identical comment. */}
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3" tabIndex={-1}>
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pb-2" tabIndex={-1}>
         <AccountProfileHeader
           profile={profile}
           Icon={Icon}
@@ -66,7 +66,6 @@ const AccountDetail = ({
           isDisconnecting={isDisconnecting}
           handleSyncNow={handleSyncNow}
           handleDisconnect={handleDisconnect}
-          accentColor={accentColor}
           t={t}
         />
       </div>

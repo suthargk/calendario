@@ -1,17 +1,16 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { connect } from "react-redux";
 
-import { AccentColorContext } from "../../../App";
 import CheckedRoundedIcon from "../../../assets/icons/CheckedRoundedIcon";
 import NextChevron from "../../../assets/icons/NextChevron";
 import RefreshIcon from "../../../assets/icons/RefreshIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import ZoomIcon from "../../../assets/icons/ZoomIcon";
-import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { fetchEvents, fetchHolidays } from "../../../store/services";
+import useAccentClasses from "../../common/useAccentClasses";
 import { formatRelativeTime, getInitials } from "../accountUtils";
 
 const PROVIDER_ICONS = {
@@ -28,7 +27,7 @@ const PROVIDER_LABEL_KEYS = {
 
 const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
   const { t } = useTranslation();
-  const { accentColor } = useContext(AccentColorContext);
+  const accent = useAccentClasses();
   const [isSyncing, setIsSyncing] = useState(false);
   const [, setTick] = useState(0);
 
@@ -61,54 +60,56 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
   const ProviderIcon = PROVIDER_ICONS[provider];
 
   return (
-    <div className="space-y-2">
+    <div className="rounded-xl border border-gray-200 dark:border-slate-700/60">
       <button
         type="button"
         onClick={() => onOpenDetail(provider)}
-        className={`w-full border border-gray-200 p-2 rounded-md flex items-center justify-between duration-300 hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-xl px-3 py-2 text-left duration-300 hover:bg-gray-50 dark:hover:bg-slate-800/60 ${accent.focus}`}
       >
-        <div className="flex items-center space-x-2.5 min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
             {profile.picture ? (
               <img
                 src={profile.picture}
                 alt={profile.name}
-                className="w-10 h-10 rounded-full object-cover"
+                className="h-11 w-11 rounded-full object-cover"
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-xs font-medium text-gray-600 dark:text-slate-300">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-sm font-medium text-gray-600 dark:bg-slate-700 dark:text-slate-300">
                 {getInitials(profile.name)}
               </div>
             )}
-            <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-slate-900 rounded-full p-[2px] shadow">
-              <ProviderIcon width={12} height={12} />
+            <div className="absolute -bottom-0.5 -right-0.5 rounded-full bg-white p-[2px] shadow dark:bg-slate-900">
+              <ProviderIcon width={14} height={14} />
             </div>
           </div>
-          <div className="flex flex-col text-xs min-w-0 text-left">
-            <span className="font-medium dark:text-slate-50 truncate">
+          <div className="flex min-w-0 flex-col text-left">
+            <span className="truncate text-sm font-medium text-gray-900 dark:text-slate-50">
               {profile.name}
             </span>
-            <span className="text-[10px] text-gray-500 dark:text-slate-400 truncate">
+            <span className="truncate text-xs text-gray-500 dark:text-slate-400">
               {profile.email}
             </span>
-            <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-              <CheckedRoundedIcon className="w-2.5 h-2.5" />
+            <span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+              <CheckedRoundedIcon className="h-3 w-3" />
               {t(PROVIDER_LABEL_KEYS[provider])}
             </span>
           </div>
         </div>
-        <NextChevron className="w-2.5 h-2.5 text-gray-300 shrink-0 dark:text-slate-600 mr-2" />
+        <NextChevron className="mr-1 h-2.5 w-2.5 shrink-0 text-gray-300 dark:text-slate-600" />
       </button>
 
-      <div className="border border-gray-200 p-2 rounded-md flex items-center justify-between dark:border-slate-700">
-        <div className="flex items-center space-x-2 min-w-0">
+      <div className="mx-3 border-t border-gray-200 dark:border-slate-700/60" />
+
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
           <RefreshIcon
-            className={`w-4 h-4 text-gray-400 dark:text-slate-400 shrink-0 ${
+            className={`h-4 w-4 shrink-0 text-gray-400 dark:text-slate-400 ${
               isSyncing ? "animate-spin" : ""
             }`}
           />
-          <span className="text-[11px] text-gray-600 dark:text-slate-400 truncate">
+          <span className="truncate text-xs text-gray-600 dark:text-slate-400">
             {t("lastSynced")} {formatRelativeTime(lastSyncedAt, t)}
           </span>
         </div>
@@ -116,8 +117,9 @@ const AccountRow = ({ provider, profile, lastSyncedAt, onOpenDetail }) => {
           type="button"
           onClick={handleSyncNow}
           disabled={isSyncing}
-          className={`shrink-0 text-[11px] font-medium text-blue-600 border border-blue-200 px-2.5 py-1 rounded-md duration-300 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-blue-500/30 dark:text-blue-400 dark:hover:bg-blue-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
+          className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${accent.text} ${accent.border} ${accent.tint} ${accent.focus}`}
         >
+          <RefreshIcon width={14} height={14} />
           {isSyncing ? t("syncing") : t("syncNow")}
         </button>
       </div>
@@ -135,8 +137,6 @@ const Account = ({
   zoomProfile,
   zoomLastSyncedAt,
 }) => {
-  const { t } = useTranslation();
-
   const accounts = [
     googleProfile && {
       provider: "google",
@@ -159,10 +159,6 @@ const Account = ({
 
   return (
     <div key={tabActive} className="space-y-3">
-      <div>
-        <h2 className="text-sm dark:text-slate-50">{t("account")}</h2>
-      </div>
-
       {accounts.map((account) => (
         <AccountRow
           key={account.provider}

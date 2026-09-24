@@ -1,13 +1,16 @@
 import CalendarIcon from "../../../../assets/icons/CalendarIcon";
 import RefreshIcon from "../../../../assets/icons/RefreshIcon";
 import ShieldIcon from "../../../../assets/icons/ShieldIcon";
-import { outlineColor } from "../../../../color";
+import useAccentClasses from "../../../common/useAccentClasses";
 import { formatRelativeTime } from "../../accountUtils";
 import ConnectedCalendars from "../ConnectedCalendars";
 
-const SectionIcon = ({ children, className }) => (
+const CARD = "rounded-xl border border-gray-200 dark:border-slate-700/60";
+
+// Rounded-square icon that leads each card's title.
+const SectionIcon = ({ children, className = "" }) => (
   <div
-    className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center ${className}`}
+    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${className}`}
   >
     {children}
   </div>
@@ -22,70 +25,94 @@ const AccountActionsPanel = ({
   isDisconnecting,
   handleSyncNow,
   handleDisconnect,
-  accentColor,
   t,
 }) => {
+  const accent = useAccentClasses();
+  const iconTile = `${accent.soft} ${accent.text}`;
+
   return (
     <>
-      <div className="border border-gray-200 rounded-md p-2.5 flex items-center space-x-2.5 dark:border-slate-700">
-        <SectionIcon className="bg-blue-50 text-blue-500 dark:bg-blue-500/10 dark:text-blue-400">
+      <div className={`${CARD} flex items-center gap-2.5 p-2.5`}>
+        <SectionIcon className={iconTile}>
           <RefreshIcon
-            className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`}
+            className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`}
           />
         </SectionIcon>
-        <div className="min-w-0">
-          <p className="text-xs font-medium dark:text-slate-50">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-gray-900 dark:text-slate-50">
             {t("syncStatus")}
           </p>
-          <p className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-slate-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-            {t("lastSynced")} {formatRelativeTime(lastSyncedAt, t)}
+          <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" />
+            <span className="truncate">
+              {t("lastSynced")} {formatRelativeTime(lastSyncedAt, t)}
+            </span>
           </p>
         </div>
+        <button
+          type="button"
+          onClick={handleSyncNow}
+          disabled={isSyncing}
+          className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${accent.text} ${accent.border} ${accent.tint} ${accent.focus}`}
+        >
+          <RefreshIcon width={14} height={14} />
+          {isSyncing ? t("syncing") : t("syncNow")}
+        </button>
       </div>
 
       {config.hasConnectedCalendars !== false && (
-        <div className="border border-gray-200 rounded-md p-2.5 space-y-2.5 dark:border-slate-700">
-          <div className="flex items-center space-x-2.5">
-            <SectionIcon className="bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10 dark:text-indigo-400">
-              <CalendarIcon className="w-4 h-4" />
+        <div className={`${CARD} space-y-2.5 p-2.5`}>
+          <div className="flex items-center gap-2.5">
+            <SectionIcon className={iconTile}>
+              <CalendarIcon className="h-4 w-4" />
             </SectionIcon>
-            <p className="text-xs font-medium dark:text-slate-50">
-              {t("connectedCalendars")}
-            </p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-gray-900 dark:text-slate-50">
+                {t("connectedCalendars")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                {t("connectedCalendarsDescription")}
+              </p>
+            </div>
           </div>
-          <div className="pl-[42px]">
-            <ConnectedCalendars provider={provider} />
-          </div>
+          <ConnectedCalendars provider={provider} />
         </div>
       )}
 
       <button
         type="button"
-        onClick={handleSyncNow}
-        disabled={isSyncing}
-        className={`w-full flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-blue-500 py-2 rounded-md duration-300 hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
-      >
-        <RefreshIcon
-          className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`}
-        />
-        {isSyncing ? t("syncing") : t("syncNow")}
-      </button>
-
-      <button
-        type="button"
         onClick={handleDisconnect}
         disabled={isDisconnecting}
-        className={`w-full flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 py-2 rounded-md duration-300 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`}
+        className={`flex w-full items-center gap-2.5 rounded-xl border border-red-200 bg-red-50/60 p-2.5 text-left duration-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-500/40 dark:bg-red-500/5 dark:hover:bg-red-500/10 ${accent.focus}`}
       >
-        <Icon width={14} height={14} />
-        {isDisconnecting ? t("disconnecting") : t(config.disconnectLabelKey)}
+        <SectionIcon className="border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <Icon width={20} height={20} />
+        </SectionIcon>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-red-600 dark:text-red-400">
+            {isDisconnecting
+              ? t("disconnecting")
+              : t(config.disconnectLabelKey)}
+          </p>
+          <p className="text-xs text-red-500 dark:text-red-400/80">
+            {t(config.disconnectDescriptionKey)}
+          </p>
+        </div>
       </button>
 
-      <p className="flex items-start gap-1.5 text-[10px] text-gray-400 dark:text-slate-400 px-1">
-        <ShieldIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-        {t("dataSecurityNote")}
-      </p>
+      <div className={`${CARD} flex items-start gap-2.5 p-2.5`}>
+        <SectionIcon className="border border-gray-200 text-gray-500 dark:border-slate-700 dark:text-slate-300">
+          <ShieldIcon className="h-4 w-4" />
+        </SectionIcon>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-gray-900 dark:text-slate-50">
+            {t("dataPrivacyTitle")}
+          </p>
+          <p className="text-xs text-gray-500 dark:text-slate-400">
+            {t("dataSecurityNote")}
+          </p>
+        </div>
+      </div>
     </>
   );
 };

@@ -16,16 +16,18 @@ const IntegrationsList = ({
   handleGoogleToggle,
   handleOutlookToggle,
   handleZoomToggle,
+  onOpenAccountDetail,
   t,
 }) => {
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <Integration
         key={`google-${isUserSignedIn}`}
         initialValue={isUserSignedIn}
         icon={<GoogleIcon width={24} height={24} />}
         title="Google"
         id="google"
+        onOpenDetail={() => onOpenAccountDetail("google")}
         disabled={isGoogleBusy}
         handleSwitch={handleGoogleToggle}
         description={t("googleSyncDescription")}
@@ -41,6 +43,7 @@ const IntegrationsList = ({
         icon={<OutlookIcon width={24} height={24} />}
         title="Outlook"
         id="outlook"
+        onOpenDetail={() => onOpenAccountDetail("outlook")}
         disabled={isOutlookBusy}
         handleSwitch={handleOutlookToggle}
         description={t("outlookSyncDescription")}
@@ -56,6 +59,7 @@ const IntegrationsList = ({
         icon={<ZoomIcon width={24} height={24} />}
         title="Zoom"
         id="zoom"
+        onOpenDetail={() => onOpenAccountDetail("zoom")}
         disabled={isZoomBusy}
         handleSwitch={handleZoomToggle}
         description={t("zoomSyncDescription")}

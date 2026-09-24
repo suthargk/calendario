@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 import { useTranslation } from "../../i18n";
 import Tab from "../CalendarEvents/CalendarTabSection/Tab";
@@ -60,17 +62,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
     };
   }, [openAccountProvider, setIsSettingPageOpen]);
 
-  if (openAccountProvider) {
-    return (
-      <AccountDetail
-        provider={openAccountProvider}
-        onBack={() => setOpenAccountProvider(null)}
-        onClose={() => setIsSettingPageOpen(false)}
-      />
-    );
-  }
-
-  return (
+  const settingsList = (
     <div className="w-full h-full">
       <div className="relative">
         <h2 className="flex flex-col mb-3">
@@ -132,6 +124,44 @@ const Setting = ({ setIsSettingPageOpen }) => {
         {tabSection[tabActive]}
       </div>
     </div>
+  );
+
+  // Opening an account slides its page in from the right and back slides the
+  // list in from the left. "wait" plays the outgoing page's exit first, so the
+  // two never overlap; initial={false} keeps the very first render (opening
+  // Settings itself) from animating here as well.
+  return (
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait" initial={false}>
+        {openAccountProvider ? (
+          <motion.div
+            key="account"
+            initial={{ x: 32, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 32, opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="w-full h-full overflow-x-clip"
+          >
+            <AccountDetail
+              provider={openAccountProvider}
+              onBack={() => setOpenAccountProvider(null)}
+              onClose={() => setIsSettingPageOpen(false)}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="list"
+            initial={{ x: -32, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -32, opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="w-full h-full overflow-x-clip"
+          >
+            {settingsList}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 };
 
