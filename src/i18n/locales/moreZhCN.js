@@ -229,4 +229,9 @@ export default {
   opensInPopupDescription: "点击工具栏图标，在弹出窗口中打开 Calendario。",
   opensInSidePanel: "在侧边栏中打开",
   opensInSidePanelDescription: "点击工具栏图标，在侧边栏中打开 Calendario。",
+  replayAnimation: "重新播放动画",
+  sampleEventStandup: "团队站会",
+  sampleEventDesignReview: "设计评审",
+  sampleEventLunch: "午餐",
+  sampleEventClientSync: "客户同步会",
 };

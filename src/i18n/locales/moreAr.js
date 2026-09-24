@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "انقر على أيقونة شريط الأدوات لفتح Calendario في نافذة منبثقة.",
   opensInSidePanel: "يُفتح في لوحة جانبية",
   opensInSidePanelDescription: "انقر على أيقونة شريط الأدوات لفتح Calendario في اللوحة الجانبية.",
+  replayAnimation: "إعادة تشغيل الحركة",
+  sampleEventStandup: "اجتماع الفريق اليومي",
+  sampleEventDesignReview: "مراجعة التصميم",
+  sampleEventLunch: "الغداء",
+  sampleEventClientSync: "اجتماع مع العميل",
 };

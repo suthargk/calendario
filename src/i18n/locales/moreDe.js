@@ -201,4 +201,9 @@ export default {
   opensInPopupDescription: "Klicke auf das Symbol in der Symbolleiste, um Calendario in einem Popup-Fenster zu öffnen.",
   opensInSidePanel: "Öffnet sich in einer Seitenleiste",
   opensInSidePanelDescription: "Klicke auf das Symbol in der Symbolleiste, um Calendario in der Seitenleiste zu öffnen.",
+  replayAnimation: "Animation wiederholen",
+  sampleEventStandup: "Team-Standup",
+  sampleEventDesignReview: "Design-Review",
+  sampleEventLunch: "Mittagessen",
+  sampleEventClientSync: "Kundenabstimmung",
 };

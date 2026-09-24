@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "Calendario'yu açılır pencerede açmak için araç çubuğundaki simgeye tıklayın.",
   opensInSidePanel: "Yan panelde açılır",
   opensInSidePanelDescription: "Calendario'yu yan panelde açmak için araç çubuğundaki simgeye tıklayın.",
+  replayAnimation: "Animasyonu tekrar oynat",
+  sampleEventStandup: "Ekip toplantısı",
+  sampleEventDesignReview: "Tasarım incelemesi",
+  sampleEventLunch: "Öğle yemeği",
+  sampleEventClientSync: "Müşteri görüşmesi",
 };

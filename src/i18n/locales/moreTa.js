@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "Calendario-வை பாப்அப் சாளரத்தில் திறக்க கருவிப்பட்டி ஐகானைக் கிளிக் செய்யுங்கள்.",
   opensInSidePanel: "பக்கப் பலகத்தில் திறக்கும்",
   opensInSidePanelDescription: "Calendario-வை பக்கப் பலகத்தில் திறக்க கருவிப்பட்டி ஐகானைக் கிளிக் செய்யுங்கள்.",
+  replayAnimation: "அனிமேஷனை மீண்டும் இயக்கு",
+  sampleEventStandup: "குழு ஸ்டாண்டப்",
+  sampleEventDesignReview: "வடிவமைப்பு மதிப்பாய்வு",
+  sampleEventLunch: "மதிய உணவு",
+  sampleEventClientSync: "வாடிக்கையாளர் சந்திப்பு",
 };

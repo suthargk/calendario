@@ -201,4 +201,9 @@ export default {
   opensInPopupDescription: "Calendario को पॉपअप विंडो में खोलने के लिए टूलबार आइकन पर क्लिक करें।",
   opensInSidePanel: "साइड पैनल में खुलता है",
   opensInSidePanelDescription: "Calendario को साइड पैनल में खोलने के लिए टूलबार आइकन पर क्लिक करें।",
+  replayAnimation: "एनिमेशन फिर से चलाएँ",
+  sampleEventStandup: "टीम स्टैंडअप",
+  sampleEventDesignReview: "डिज़ाइन रिव्यू",
+  sampleEventLunch: "दोपहर का भोजन",
+  sampleEventClientSync: "क्लाइंट सिंक",
 };

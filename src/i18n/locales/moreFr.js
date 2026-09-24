@@ -201,4 +201,9 @@ export default {
   opensInPopupDescription: "Cliquez sur l'icône de la barre d'outils pour ouvrir Calendario dans une fenêtre contextuelle.",
   opensInSidePanel: "S'ouvre dans un panneau latéral",
   opensInSidePanelDescription: "Cliquez sur l'icône de la barre d'outils pour ouvrir Calendario dans le panneau latéral.",
+  replayAnimation: "Rejouer l'animation",
+  sampleEventStandup: "Point d'équipe",
+  sampleEventDesignReview: "Revue de design",
+  sampleEventLunch: "Déjeuner",
+  sampleEventClientSync: "Point client",
 };

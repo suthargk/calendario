@@ -281,4 +281,9 @@ export default {
   opensInPopupDescription: "Clique no ícone da barra de ferramentas para abrir o Calendario em uma janela pop-up.",
   opensInSidePanel: "Abre em um painel lateral",
   opensInSidePanelDescription: "Clique no ícone da barra de ferramentas para abrir o Calendario no painel lateral.",
+  replayAnimation: "Repetir animação",
+  sampleEventStandup: "Reunião diária da equipe",
+  sampleEventDesignReview: "Revisão de design",
+  sampleEventLunch: "Almoço",
+  sampleEventClientSync: "Alinhamento com cliente",
 };

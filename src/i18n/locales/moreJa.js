@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "ツールバーのアイコンをクリックすると、Calendarioがポップアップウィンドウで開きます。",
   opensInSidePanel: "サイドパネルで開きます",
   opensInSidePanelDescription: "ツールバーのアイコンをクリックすると、Calendarioがサイドパネルで開きます。",
+  replayAnimation: "アニメーションを再生",
+  sampleEventStandup: "チームのスタンドアップ",
+  sampleEventDesignReview: "デザインレビュー",
+  sampleEventLunch: "ランチ",
+  sampleEventClientSync: "クライアントとの同期",
 };

@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "Calendarioని పాపప్ విండోలో తెరవడానికి టూల్‌బార్ ఐకాన్‌పై క్లిక్ చేయండి.",
   opensInSidePanel: "సైడ్ ప్యానెల్‌లో తెరుచుకుంటుంది",
   opensInSidePanelDescription: "Calendarioని సైడ్ ప్యానెల్‌లో తెరవడానికి టూల్‌బార్ ఐకాన్‌పై క్లిక్ చేయండి.",
+  replayAnimation: "యానిమేషన్‌ను మళ్లీ ప్లే చేయండి",
+  sampleEventStandup: "టీమ్ స్టాండప్",
+  sampleEventDesignReview: "డిజైన్ రివ్యూ",
+  sampleEventLunch: "మధ్యాహ్న భోజనం",
+  sampleEventClientSync: "క్లయింట్ సింక్",
 };

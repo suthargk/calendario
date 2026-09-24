@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "도구 모음 아이콘을 클릭하면 Calendario가 팝업 창으로 열립니다.",
   opensInSidePanel: "사이드 패널로 열림",
   opensInSidePanelDescription: "도구 모음 아이콘을 클릭하면 Calendario가 사이드 패널에서 열립니다.",
+  replayAnimation: "애니메이션 다시 재생",
+  sampleEventStandup: "팀 스탠드업",
+  sampleEventDesignReview: "디자인 리뷰",
+  sampleEventLunch: "점심",
+  sampleEventClientSync: "클라이언트 미팅",
 };

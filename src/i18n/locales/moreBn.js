@@ -228,4 +228,9 @@ export default {
   opensInPopupDescription: "Calendario পপআপ উইন্ডোতে খুলতে টুলবার আইকনে ক্লিক করুন।",
   opensInSidePanel: "সাইড প্যানেলে খোলে",
   opensInSidePanelDescription: "Calendario সাইড প্যানেলে খুলতে টুলবার আইকনে ক্লিক করুন।",
+  replayAnimation: "অ্যানিমেশন আবার চালান",
+  sampleEventStandup: "টিম স্ট্যান্ডআপ",
+  sampleEventDesignReview: "ডিজাইন রিভিউ",
+  sampleEventLunch: "দুপুরের খাবার",
+  sampleEventClientSync: "ক্লায়েন্ট সিঙ্ক",
 };
