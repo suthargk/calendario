@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "このアカウントのすべてのカレンダーの同期が停止します。",
   disconnectZoomDescription: "Zoomミーティングの表示が停止します。",
   dataPrivacyTitle: "データは非公開のままです",
+  connectProvider: "接続",
+  disconnectProvider: "接続解除",
+  statusConnected: "接続済み",
+  statusNotConnected: "未接続",
 };

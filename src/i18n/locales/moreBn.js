@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "এতে এই অ্যাকাউন্টের সব ক্যালেন্ডারের সিঙ্ক বন্ধ হয়ে যাবে।",
   disconnectZoomDescription: "এতে আপনার Zoom মিটিং দেখানো বন্ধ হয়ে যাবে।",
   dataPrivacyTitle: "আপনার ডেটা ব্যক্তিগত থাকে",
+  connectProvider: "সংযুক্ত করুন",
+  disconnectProvider: "সংযোগ বিচ্ছিন্ন করুন",
+  statusConnected: "সংযুক্ত",
+  statusNotConnected: "সংযুক্ত নয়",
 };

@@ -300,4 +300,8 @@ export default {
   disconnectAccountDescription: "Questo interromperà la sincronizzazione di tutti i calendari di questo account.",
   disconnectZoomDescription: "Questo smetterà di mostrare le tue riunioni Zoom.",
   dataPrivacyTitle: "I tuoi dati restano privati",
+  connectProvider: "Connetti",
+  disconnectProvider: "Disconnetti",
+  statusConnected: "Connesso",
+  statusNotConnected: "Non connesso",
 };

@@ -16,20 +16,17 @@ const IntegrationsList = ({
   handleGoogleToggle,
   handleOutlookToggle,
   handleZoomToggle,
-  onOpenAccountDetail,
   t,
 }) => {
   return (
     <div className="space-y-3">
       <Integration
-        key={`google-${isUserSignedIn}`}
-        initialValue={isUserSignedIn}
+        isConnected={isUserSignedIn}
         icon={<GoogleIcon width={24} height={24} />}
         title="Google"
-        id="google"
-        onOpenDetail={() => onOpenAccountDetail("google")}
         disabled={isGoogleBusy}
-        handleSwitch={handleGoogleToggle}
+        onConnect={() => handleGoogleToggle(true)}
+        onDisconnect={() => handleGoogleToggle(false)}
         description={t("googleSyncDescription")}
       />
       {googleError && (
@@ -38,14 +35,12 @@ const IntegrationsList = ({
         </p>
       )}
       <Integration
-        key={`outlook-${isOutlookSignedIn}`}
-        initialValue={isOutlookSignedIn}
+        isConnected={isOutlookSignedIn}
         icon={<OutlookIcon width={24} height={24} />}
         title="Outlook"
-        id="outlook"
-        onOpenDetail={() => onOpenAccountDetail("outlook")}
         disabled={isOutlookBusy}
-        handleSwitch={handleOutlookToggle}
+        onConnect={() => handleOutlookToggle(true)}
+        onDisconnect={() => handleOutlookToggle(false)}
         description={t("outlookSyncDescription")}
       />
       {outlookError && (
@@ -54,14 +49,12 @@ const IntegrationsList = ({
         </p>
       )}
       <Integration
-        key={`zoom-${isZoomSignedIn}`}
-        initialValue={isZoomSignedIn}
+        isConnected={isZoomSignedIn}
         icon={<ZoomIcon width={24} height={24} />}
         title="Zoom"
-        id="zoom"
-        onOpenDetail={() => onOpenAccountDetail("zoom")}
         disabled={isZoomBusy}
-        handleSwitch={handleZoomToggle}
+        onConnect={() => handleZoomToggle(true)}
+        onDisconnect={() => handleZoomToggle(false)}
         description={t("zoomSyncDescription")}
       />
       {zoomError && (

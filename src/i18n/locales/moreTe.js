@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "ఇది ఈ ఖాతాలోని అన్ని క్యాలెండర్‌ల సింక్‌ను ఆపివేస్తుంది.",
   disconnectZoomDescription: "ఇది మీ Zoom మీటింగ్‌లను చూపడం ఆపివేస్తుంది.",
   dataPrivacyTitle: "మీ డేటా ప్రైవేట్‌గానే ఉంటుంది",
+  connectProvider: "కనెక్ట్ చేయండి",
+  disconnectProvider: "డిస్‌కనెక్ట్ చేయండి",
+  statusConnected: "కనెక్ట్ అయింది",
+  statusNotConnected: "కనెక్ట్ కాలేదు",
 };

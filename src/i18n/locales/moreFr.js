@@ -220,4 +220,8 @@ export default {
   disconnectAccountDescription: "Cela arrêtera la synchronisation de tous les calendriers de ce compte.",
   disconnectZoomDescription: "Cela arrêtera l'affichage de vos réunions Zoom.",
   dataPrivacyTitle: "Vos données restent privées",
+  connectProvider: "Connecter",
+  disconnectProvider: "Déconnecter",
+  statusConnected: "Connecté",
+  statusNotConnected: "Non connecté",
 };

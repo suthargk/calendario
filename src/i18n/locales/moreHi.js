@@ -220,4 +220,8 @@ export default {
   disconnectAccountDescription: "इससे इस खाते के सभी कैलेंडर का सिंक बंद हो जाएगा।",
   disconnectZoomDescription: "इससे आपकी Zoom मीटिंग दिखना बंद हो जाएगा।",
   dataPrivacyTitle: "आपका डेटा निजी रहता है",
+  connectProvider: "कनेक्ट करें",
+  disconnectProvider: "डिस्कनेक्ट करें",
+  statusConnected: "कनेक्टेड",
+  statusNotConnected: "कनेक्ट नहीं है",
 };

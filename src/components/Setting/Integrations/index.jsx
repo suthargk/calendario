@@ -89,7 +89,6 @@ const Integrations = ({
           handleGoogleToggle={handleGoogleToggle}
           handleOutlookToggle={handleOutlookToggle}
           handleZoomToggle={handleZoomToggle}
-          onOpenAccountDetail={onOpenAccountDetail}
           t={t}
         />
       </IntegrationsCard>

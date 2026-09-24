@@ -206,4 +206,8 @@ export default {
     autoClose1Minute: "1 minute",
     autoClose5Minutes: "5 minutes",
     autoClose10Minutes: "10 minutes",
+    connectProvider: "Connect",
+    disconnectProvider: "Disconnect",
+    statusConnected: "Connected",
+    statusNotConnected: "Not connected",
 };

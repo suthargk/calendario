@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "Bu, bu hesaptaki tüm takvimlerin eşitlenmesini durduracak.",
   disconnectZoomDescription: "Bu, Zoom toplantılarınızın gösterilmesini durduracak.",
   dataPrivacyTitle: "Verileriniz gizli kalır",
+  connectProvider: "Bağlan",
+  disconnectProvider: "Bağlantıyı kes",
+  statusConnected: "Bağlı",
+  statusNotConnected: "Bağlı değil",
 };

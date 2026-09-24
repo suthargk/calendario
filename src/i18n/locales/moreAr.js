@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "سيؤدي هذا إلى إيقاف مزامنة جميع التقاويم من هذا الحساب.",
   disconnectZoomDescription: "سيؤدي هذا إلى إيقاف عرض اجتماعات Zoom الخاصة بك.",
   dataPrivacyTitle: "بياناتك تظل خاصة",
+  connectProvider: "ربط",
+  disconnectProvider: "قطع الاتصال",
+  statusConnected: "متصل",
+  statusNotConnected: "غير متصل",
 };

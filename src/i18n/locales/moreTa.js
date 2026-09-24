@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "இது இந்தக் கணக்கின் அனைத்து காலண்டர்களின் ஒத்திசைவையும் நிறுத்தும்.",
   disconnectZoomDescription: "இது உங்கள் Zoom சந்திப்புகளைக் காட்டுவதை நிறுத்தும்.",
   dataPrivacyTitle: "உங்கள் தரவு தனிப்பட்டதாகவே இருக்கும்",
+  connectProvider: "இணை",
+  disconnectProvider: "துண்டி",
+  statusConnected: "இணைக்கப்பட்டது",
+  statusNotConnected: "இணைக்கப்படவில்லை",
 };

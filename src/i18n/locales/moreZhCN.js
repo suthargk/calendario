@@ -248,4 +248,8 @@ export default {
   disconnectAccountDescription: "这将停止同步此账户下的所有日历。",
   disconnectZoomDescription: "这将停止显示您的 Zoom 会议。",
   dataPrivacyTitle: "您的数据保持私密",
+  connectProvider: "连接",
+  disconnectProvider: "断开连接",
+  statusConnected: "已连接",
+  statusNotConnected: "未连接",
 };

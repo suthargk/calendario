@@ -247,4 +247,8 @@ export default {
   disconnectAccountDescription: "이 계정의 모든 캘린더 동기화가 중지됩니다.",
   disconnectZoomDescription: "Zoom 회의 표시가 중지됩니다.",
   dataPrivacyTitle: "데이터는 비공개로 유지됩니다",
+  connectProvider: "연결",
+  disconnectProvider: "연결 해제",
+  statusConnected: "연결됨",
+  statusNotConnected: "연결 안 됨",
 };
