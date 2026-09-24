@@ -33,13 +33,8 @@ const AccentColor = () => {
   };
 
   return (
-    <div className="pt-2 space-y-3">
-      <div>
-        <h2 className="text-sm dark:text-slate-50">{t("accentColor")}</h2>
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          {t("accentColorDescription")}
-        </p>
-      </div>
+    <div className="space-y-3">
+      <h2 className="text-sm dark:text-slate-50">{t("accentColor")}</h2>
 
       <div className="flex gap-2">
         <Theme

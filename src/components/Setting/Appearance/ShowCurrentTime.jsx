@@ -32,15 +32,15 @@ const ShowCurrentTime = () => {
 
   return (
     <div className="space-y-3">
-      <div className="space-y-3 pt-2 flex justify-between items-center">
-        <div>
+      <div className="flex justify-between items-start gap-4">
+        <div className="min-w-0">
           <h2 className="text-sm dark:text-slate-50">{t("showCurrentTime")}</h2>
           <p className="text-xs text-gray-600 dark:text-slate-400">
             {t("showCurrentTimeDescription")}
           </p>
         </div>
 
-        <div>
+        <div className="shrink-0">
           <Switch
             id="show_current_time"
             onChange={handleChange}

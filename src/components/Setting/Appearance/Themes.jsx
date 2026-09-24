@@ -60,12 +60,7 @@ const Themes = () => {
 
   return (
     <div className="space-y-3">
-      <div>
-        <h2 className="text-sm dark:text-slate-50">{t("interfaceTheme")}</h2>
-        <p className="text-xs text-gray-600 dark:text-slate-400">
-          {t("interfaceThemeDescription")}
-        </p>
-      </div>
+      <h2 className="text-sm dark:text-slate-50">{t("interfaceTheme")}</h2>
       <div className="flex gap-1 h-full">
         <Theme
           className={`w-1/3 ${textColor[accentColor].dark}`}

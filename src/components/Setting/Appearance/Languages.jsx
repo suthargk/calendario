@@ -22,7 +22,7 @@ const Languages = () => {
   };
 
   return (
-    <div className="space-y-3 pt-2">
+    <div className="flex items-start justify-between gap-3">
       <div>
         <h2 className="text-sm dark:text-slate-50">{t("language")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
@@ -30,7 +30,7 @@ const Languages = () => {
         </p>
       </div>
 
-      <div>
+      <div className="w-[150px] shrink-0">
         <Select
           value={language}
           label={t("language")}

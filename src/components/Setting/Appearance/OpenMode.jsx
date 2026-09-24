@@ -5,6 +5,8 @@ import { setStorageValue } from "../../../store/services/storage";
 import Select from "../../common/Select";
 
 export const OPEN_MODE_STORAGE_KEY = "open_mode";
+// Lets the preview under Extension behavior follow this dropdown.
+export const OPEN_MODE_CHANGE_EVENT = "open-mode-change";
 
 // The background worker appends ?view=sidepanel to the side panel's path, so
 // this is how the shared index.html knows which surface it's rendered in.
@@ -36,6 +38,9 @@ const OpenMode = () => {
     // where its onChanged listener re-applies the toolbar-click behaviour.
     localStorage.setItem(OPEN_MODE_STORAGE_KEY, nextValue);
     await setStorageValue(OPEN_MODE_STORAGE_KEY, nextValue);
+    window.dispatchEvent(
+      new CustomEvent(OPEN_MODE_CHANGE_EVENT, { detail: nextValue }),
+    );
 
     if (nextValue === "sidepanel" && !isSidePanelView()) {
       // Switch surfaces immediately instead of making the user re-click the
@@ -49,23 +54,33 @@ const OpenMode = () => {
       }
       window.close();
     } else if (nextValue === "popup" && isSidePanelView()) {
-      // Closing the panel is all we can do — Chrome doesn't allow opening
-      // the action popup programmatically from here. The next toolbar click
-      // opens the popup.
+      // Have the worker open the popup once this panel is gone. Doing it from
+      // here doesn't work: the popup closes itself as soon as it loses focus,
+      // and closing this panel (below) moves focus — see the listener for
+      // CALENDARIO_OPEN_POPUP in background.js.
+      try {
+        const { id: windowId } = await chrome.windows.getCurrent();
+        await chrome.runtime.sendMessage({
+          type: "CALENDARIO_OPEN_POPUP",
+          windowId,
+        });
+      } catch (error) {
+        console.error("Calendario: failed to request popup", error);
+      }
       window.close();
     }
   };
 
   return (
-    <div className="space-y-3 pt-2 flex justify-between items-center">
-      <div>
+    <div className="flex justify-between items-start gap-4">
+      <div className="min-w-0">
         <h2 className="text-sm dark:text-slate-50">{t("openExtensionIn")}</h2>
         <p className="text-xs text-gray-600 dark:text-slate-400">
           {t("openExtensionInDescription")}
         </p>
       </div>
 
-      <div className="w-[130px] shrink-0">
+      <div className="w-[104px] shrink-0">
         <Select
           value={openMode}
           label={t("openExtensionIn")}

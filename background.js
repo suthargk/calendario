@@ -173,6 +173,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // async response
 });
 
+// Sent by the settings page when the user switches the side panel over to the
+// popup (OpenMode.jsx). The popup has to open *after* the panel has closed: a
+// popup dismisses itself the moment it loses focus, and closing the panel
+// hands focus back to the page — so opening it from the panel's own page,
+// right before that page closes, made it flash open and vanish. The panel
+// page can't wait around for this (it is closing), hence the worker does it.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_OPEN_POPUP") return;
+
+  // Acknowledge right away so the panel can close itself.
+  sendResponse({ ok: true });
+
+  (async () => {
+    try {
+      // Make sure the toolbar popup is set before opening it (chrome.action
+      // .openPopup needs one), then give the closing panel time to hand focus
+      // back.
+      await applyOpenMode();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await chrome.action.openPopup(
+        message.windowId != null ? { windowId: message.windowId } : undefined,
+      );
+    } catch (error) {
+      // Older Chrome (< 127) or the window wasn't focused: the next toolbar
+      // click opens the popup instead.
+      console.error("Calendario: failed to open popup after mode switch", error);
+    }
+  })();
+});
+
 // Interactive Outlook sign-in has to be kicked off from here rather than the
 // popup — see the comment above performOutlookSignIn for why.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

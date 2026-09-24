@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { animate, motion, useMotionValue } from "framer-motion";
+import { animate, AnimatePresence, motion, useMotionValue } from "framer-motion";
 
+import AnchoredPopover from "../../common/AnchoredPopover";
 import BackButton from "../../common/BackButton";
 import CloseIcon from "../../../assets/icons/CloseIcon";
 import DownChevronIcon from "../../../assets/icons/DownChevronIcon";
@@ -519,30 +520,115 @@ export const Stepper = ({
   );
 };
 
-// A native dropdown dressed like the other fields — native so the list, the
-// keyboard handling and the screen-reader behavior come for free.
-export const SelectField = ({ value, onChange, options, label }) => {
+// The list a SelectField opens: hangs from the field, the current choice
+// carries a checkmark, and arrow keys move between the choices.
+const SelectMenu = ({ anchorRef, width, label, value, options, onSelect, onClose }) => {
   const accent = useAccentClasses();
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    const selected = listRef.current?.querySelector('[aria-selected="true"]');
+    (selected || listRef.current?.querySelector("button"))?.focus({ preventScroll: true });
+  }, []);
+
+  const onKeyDown = (e) => {
+    const steps = { ArrowDown: 1, ArrowUp: -1 };
+    if (!steps[e.key]) return;
+    e.preventDefault();
+    const items = [...listRef.current.querySelectorAll("button")];
+    const next = items.indexOf(document.activeElement) + steps[e.key];
+    items[(next + items.length) % items.length].focus();
+  };
 
   return (
-    <div className="relative min-w-0">
-      <select
-        value={value}
+    <AnchoredPopover anchorRef={anchorRef} label={label} width={width} onClose={onClose}>
+      <ul
+        ref={listRef}
+        role="listbox"
         aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-8 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white pl-2.5 pr-7 text-[13px] text-gray-900 outline-0 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus}`}
+        onKeyDown={onKeyDown}
+        className="max-h-56 space-y-0.5 overflow-y-auto"
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        {options.map((option) => {
+          const isSelected = option.value === value;
+          return (
+            <li key={option.value} role="presentation">
+              <button
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => onSelect(option.value)}
+                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] focus-visible:outline-none ${
+                  isSelected
+                    ? `${accent.tint} font-semibold text-gray-900 dark:text-slate-50`
+                    : "text-gray-700 hover:bg-gray-50 focus-visible:bg-gray-50 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800"
+                }`}
+              >
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {isSelected && <Checkmark />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </AnchoredPopover>
+  );
+};
+
+// A dropdown dressed like the other fields. Its list is the app's own
+// popover rather than the browser's, so it matches the sheet in both themes.
+export const SelectField = ({ value, onChange, options, label }) => {
+  const accent = useAccentClasses();
+  const anchorRef = useRef(null);
+  const buttonRef = useRef(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
+  const current = options.find((option) => option.value === value);
+
+  return (
+    <div ref={anchorRef} className="relative min-w-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        className={`flex h-8 w-full items-center rounded-lg border pl-2.5 pr-7 text-left text-[13px] text-gray-900 transition-colors dark:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 ${accent.focus} ${
+          isOpen
+            ? `${accent.tint} ${accent.border}`
+            : "border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+        }`}
+      >
+        <span className="min-w-0 truncate">{current?.label}</span>
+      </button>
       <DownChevronIcon
         width={14}
         height={14}
-        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500"
+        className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 transition-transform dark:text-slate-500 ${
+          isOpen ? "rotate-180" : ""
+        }`}
       />
+      <AnimatePresence>
+        {isOpen && (
+          <SelectMenu
+            anchorRef={anchorRef}
+            width={anchorRef.current?.offsetWidth}
+            label={label}
+            value={value}
+            options={options}
+            onSelect={(next) => {
+              onChange(next);
+              close();
+              buttonRef.current?.focus();
+            }}
+            onClose={() => {
+              close();
+              buttonRef.current?.focus();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

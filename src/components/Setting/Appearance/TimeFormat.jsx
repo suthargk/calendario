@@ -20,7 +20,6 @@ import {
   SHOW_CURRENT_TIME_CHANGE_EVENT,
   SHOW_CURRENT_TIME_STORAGE_KEY,
 } from "./ShowCurrentTime";
-import ToolTip from "../../common/ToolTip";
 
 export { TIME_FORMAT_STORAGE_KEY, TIME_FORMAT_CHANGE_EVENT };
 
@@ -50,7 +49,6 @@ const TimeFormat = () => {
     return stored === "true";
   });
   const [tick, setTick] = useState(0);
-  const [onDescriptionHover, setOnDescriptionHover] = useState(false);
 
   // Recompute preview periodically so it reflects the current time.
   const preview = useMemo(() => formatPreview(format), [format, tick]);
@@ -88,27 +86,14 @@ const TimeFormat = () => {
       className={`space-y-3 pt-2 rounded-md outline-dashed outline-1 ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} py-1.5 px-1.5 -mx-[4px] ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark}`}
     >
       <div className="flex justify-between items-start gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-sm dark:text-slate-50">{t("timeFormat")}</h2>
-          <div
-            className="relative"
-            onMouseEnter={() => setOnDescriptionHover(true)}
-            onMouseLeave={() => setOnDescriptionHover(false)}
-          >
-            <p className="text-xs cursor-pointer text-gray-600 dark:text-slate-400 truncate max-w-[160px]">
-              {t("timeFormatDescription")}
-            </p>
-            {onDescriptionHover && (
-              <ToolTip
-                text={t("timeFormatDescription")}
-                direction="bottom"
-                parentDivClass="left-0 translate-x-0 top-full mt-1"
-              />
-            )}
-          </div>
+          <p className="text-xs text-gray-600 dark:text-slate-400">
+            {t("timeFormatDescription")}
+          </p>
         </div>
 
-        <div className="w-[130px] shrink-0">
+        <div className="w-[152px] shrink-0">
           <Select
             value={format}
             label={t("timeFormat")}

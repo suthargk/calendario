@@ -2,17 +2,33 @@ import React from "react";
 
 import { motion } from "framer-motion";
 
+import BellIcon from "../../../assets/icons/BellIcon";
+import CalendarIcon from "../../../assets/icons/CalendarIcon";
+import GlobeOutlineIcon from "../../../assets/icons/GlobeOutlineIcon";
+import MonitorIcon from "../../../assets/icons/MonitorIcon";
+import PaletteIcon from "../../../assets/icons/PaletteIcon";
+import { useTranslation } from "../../../i18n";
 import AccentColor from "./AccentColor";
 import ExpandMultipleEvents from "./ExpandMultipleEvents";
 import Languages from "./Languages";
 import OpenMode from "./OpenMode";
+import OpenModePreview from "./OpenModePreview";
 import PageLauncher from "./PageLauncher";
 import ReminderNotifications from "./ReminderNotifications";
 import ScrollWithTime from "./ScrollWithTime";
+import SettingsSection from "./SettingsSection";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
 
 const Appearance = ({ tabActive }) => {
+  const { t } = useTranslation();
+
+  // Both settings under "Extension behavior" only exist on Chrome 114+ (the
+  // side panel API — see OpenMode.jsx / PageLauncher.jsx), so the whole card
+  // is dropped where they'd render empty (including the localhost dev stub).
+  const hasExtensionBehavior =
+    typeof chrome !== "undefined" && !!chrome.sidePanel;
+
   return (
     <motion.div
       key={tabActive}
@@ -20,19 +36,56 @@ const Appearance = ({ tabActive }) => {
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: -10, opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="p-2 pt-4 divide-y space-y-3 dark:divide-slate-700"
+      className="py-2 pt-4 space-y-3"
     >
-      <Themes />
-      <AccentColor />
-      {/* <Animation /> */}
-      <ScrollWithTime />
-      <ShowCurrentTime />
-      <ExpandMultipleEvents />
-      <OpenMode />
-      <PageLauncher />
-      <ReminderNotifications />
+      <SettingsSection
+        icon={PaletteIcon}
+        title={t("appearance")}
+        description={t("appearanceDescription")}
+        defaultOpen
+      >
+        <Themes />
+        <AccentColor />
+        {/* <Animation /> */}
+      </SettingsSection>
 
-      <Languages />
+      <SettingsSection
+        icon={CalendarIcon}
+        title={t("calendarDisplay")}
+        description={t("calendarDisplayDescription")}
+      >
+        <ScrollWithTime />
+        <ShowCurrentTime />
+        <ExpandMultipleEvents />
+      </SettingsSection>
+
+      {hasExtensionBehavior && (
+        <SettingsSection
+          icon={MonitorIcon}
+          title={t("extensionBehavior")}
+          description={t("extensionBehaviorDescription")}
+        >
+          <OpenMode />
+          <PageLauncher />
+          <OpenModePreview />
+        </SettingsSection>
+      )}
+
+      <SettingsSection
+        icon={BellIcon}
+        title={t("notifications")}
+        description={t("notificationsDescription")}
+      >
+        <ReminderNotifications />
+      </SettingsSection>
+
+      <SettingsSection
+        icon={GlobeOutlineIcon}
+        title={t("languageRegion")}
+        description={t("languageRegionDescription")}
+      >
+        <Languages />
+      </SettingsSection>
     </motion.div>
   );
 };
