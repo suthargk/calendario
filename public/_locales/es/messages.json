@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Reuniones de Google, Outlook y Zoom en un solo lugar. Consulta tu próxima reunión, crea eventos y únete a llamadas desde la barra.",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

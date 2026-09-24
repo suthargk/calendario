@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Google, Outlook మరియు Zoom మీటింగ్‌లు ఒకే చోట. తదుపరి మీటింగ్ చూడండి, ఈవెంట్‌లు సృష్టించండి, కాల్స్‌లో చేరండి.",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

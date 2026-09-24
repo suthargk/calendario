@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Google, Outlook மற்றும் Zoom சந்திப்புகள் ஒரே இடத்தில். அடுத்த சந்திப்பைப் பார்த்து, நிகழ்வுகளை உருவாக்கி, அழைப்புகளில் சேருங்கள்.",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "在一处查看 Google、Outlook 和 Zoom 会议。直接从浏览器工具栏查看下一场会议、创建日程并加入通话。",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

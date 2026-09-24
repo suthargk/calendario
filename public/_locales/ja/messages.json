@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Google・Outlook・Zoom の会議を一か所で確認。次の予定をチェックし、イベントを作成し、ツールバーからそのまま通話に参加できます。",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

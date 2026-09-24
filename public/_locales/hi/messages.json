@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Google, Outlook और Zoom मीटिंग एक ही जगह। अपनी अगली मीटिंग देखें, इवेंट बनाएँ और कॉल से जुड़ें, सीधे ब्राउज़र टूलबार से।",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}

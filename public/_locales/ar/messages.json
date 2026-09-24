@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Calendario",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "اجتماعات Google وOutlook وZoom في مكان واحد. اطّلع على اجتماعك القادم وأنشئ الأحداث وانضم إلى المكالمات من شريط أدوات المتصفح.",
+    "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  }
+}
