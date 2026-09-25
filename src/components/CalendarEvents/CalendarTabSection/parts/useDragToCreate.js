@@ -345,7 +345,12 @@ export default function useDragToCreate({
     isDraggingRef.current = false;
     setDraggingStyle(false);
 
-    setSelection({ phase: "selected", ...range });
+    setSelection({
+      phase: "selected",
+      ...range,
+      edge: 0,
+      pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
+    });
     commit(range.start, range.end);
     lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
   };

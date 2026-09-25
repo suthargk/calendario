@@ -33,7 +33,8 @@ const RAIL_LEFT = 64;
 // free to press and drag in — otherwise there'd be no way to start a new event
 // during an existing one.
 const DRAG_GUTTER = 22;
-const HINT_HEIGHT = 24;
+const TOOLTIP_ONE_LINE = 24;
+const TOOLTIP_TWO_LINES = 52;
 
 export const useNow = (intervalMs = 30000) => {
   const [now, setNow] = useState(() => new Date());
@@ -203,31 +204,33 @@ const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
 // after release, as the create sheet opens).
 // top/height ease over 100 ms, so the 15-minute snapping glides after the
 // pointer instead of jumping (it isn't applied on first paint, only on change).
-const SelectionBlock = ({ top, height, label }) => {
+const SelectionBlock = ({ top, height }) => {
   const accent = useAccentClasses();
 
   return (
     <div
-      role="status"
+      aria-hidden="true"
       style={{ top, height: Math.max(height, 18), left: RAIL_LEFT }}
-      className={`pointer-events-none absolute right-0 z-[5] flex items-center justify-center overflow-hidden rounded-xl border-2 transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
-    >
-      <span className={`truncate px-2 text-xs font-medium ${accent.text} dark:text-slate-100`}>
-        {label}
-      </span>
-    </div>
+      className={`pointer-events-none absolute right-0 z-[5] rounded-xl border-2 transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
+    />
   );
 };
 
-// "Hold to continue to Sep 26": shown beside the pointer while it's parked at
-// the top or bottom of the day, so it's clear that waiting there is what pushes
-// the event into the neighboring day.
-const SelectionHint = ({ top, text }) => (
+const TOOLTIP_PILL =
+  "w-fit rounded-full bg-gray-900/90 px-3 py-1 text-[11px] font-medium leading-none text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900";
+
+// Follows the pointer during a drag: the range being selected (a long range's
+// middle can be far off-screen, so it can't live on the block), and — parked
+// at the top or bottom of the day — "Hold to continue to Sep 26", so it's clear
+// that waiting there is what pushes the event into the neighboring day.
+const SelectionTooltip = ({ top, label, hint }) => (
   <div
+    role="status"
     style={{ top, left: RAIL_LEFT + 8 }}
-    className="pointer-events-none absolute z-[6] rounded-full bg-gray-900/90 px-3 py-1 text-[11px] font-medium leading-none text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900"
+    className="pointer-events-none absolute z-[6] flex flex-col gap-1"
   >
-    {text}
+    <span className={TOOLTIP_PILL}>{label}</span>
+    {hint && <span className={TOOLTIP_PILL}>{hint}</span>}
   </div>
 );
 
@@ -238,11 +241,11 @@ const SelectionLayer = ({ store, project }) => {
   const selection = useSyncExternalStore(store.subscribe, store.get);
   if (!selection) return null;
 
-  const { top, height, label, hint } = project(selection);
+  const { top, height, tooltip } = project(selection);
   return (
     <>
-      <SelectionBlock top={top} height={height} label={label} />
-      {hint && <SelectionHint top={hint.top} text={hint.text} />}
+      <SelectionBlock top={top} height={height} />
+      <SelectionTooltip top={tooltip.top} label={tooltip.label} hint={tooltip.hint} />
     </>
   );
 };
@@ -378,6 +381,8 @@ export const TimelineDay = ({
     const projectSelection = (selection) => {
       const from = Math.max(selection.start, rangeStart) - rangeStart;
       const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
+      const blockTop = Math.min(flip(yOf(from)), flip(yOf(to)));
+      const blockHeight = Math.abs(yOf(to) - yOf(from));
 
       // The day the range is heading into: the one the end (or start) is on,
       // or the very next / previous one while it's still exactly at midnight.
@@ -387,20 +392,25 @@ export const TimelineDay = ({
             timeFormat,
           ).shortDate
         : null;
+      const hint = edgeDate ? t("dragHoldToContinue").replace("{date}", edgeDate) : null;
+
+      // The tooltip sits on the side of the pointer facing the block's middle
+      // (above it when the pointer is at the block's lower end, below it at the
+      // upper end), and always inside the grid — poking out past it would make
+      // the list scrollable further, which autoscroll then chases.
+      const tooltipHeight = hint ? TOOLTIP_TWO_LINES : TOOLTIP_ONE_LINE;
+      const pointerAtBottom = selection.pointerY > blockTop + blockHeight / 2;
+      const raw = pointerAtBottom
+        ? selection.pointerY - tooltipHeight - 12
+        : selection.pointerY + 16;
 
       return {
-        top: Math.min(flip(yOf(from)), flip(yOf(to))),
-        height: Math.abs(yOf(to) - yOf(from)),
-        label: `${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`,
-        hint: edgeDate && {
-          text: t("dragHoldToContinue").replace("{date}", edgeDate),
-          // Above the pointer at the bottom edge, below it at the top edge — but
-          // always inside the grid: a hint poking out past it makes the list
-          // scrollable further, which autoscroll then chases (a runaway loop).
-          top: Math.min(
-            Math.max(selection.pointerY + (selection.edge > 0 ? -38 : 18), 0),
-            total - HINT_HEIGHT,
-          ),
+        top: blockTop,
+        height: blockHeight,
+        tooltip: {
+          label: `${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`,
+          hint,
+          top: Math.min(Math.max(raw, 0), total - tooltipHeight),
         },
       };
     };
