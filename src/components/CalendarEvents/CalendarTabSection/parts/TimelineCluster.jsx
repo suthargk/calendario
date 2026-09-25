@@ -103,6 +103,7 @@ export const TimelineCluster = ({
   layout,
   top,
   left,
+  right,
   isSortByAsc,
   now,
   eventRefs,
@@ -113,8 +114,8 @@ export const TimelineCluster = ({
 
   return (
     <div
-      style={{ top, left, height: blockHeight }}
-      className="absolute right-0"
+      style={{ top, left, right, height: blockHeight }}
+      className="absolute"
     >
       {layout.cells.map((cell) => {
         const cellTop = isSortByAsc

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 const SNAP_MINUTES = 15;
 // A mouse press turns into a drag after this much movement; anything less is
@@ -47,6 +47,31 @@ const toRange = (from, to, { min, max }) => {
 //
 // state: idle (selection === null) → dragging → selected (briefly) → idle,
 // or → cancelled (Escape, pointer leaving the list, browser cancel) → idle.
+const isSameSelection = (a, b) =>
+  a === b ||
+  (a && b && a.phase === b.phase && a.start === b.start && a.end === b.end);
+
+// The selection lives outside React state: it changes on every pointer move,
+// and re-rendering the whole timeline (every card) for that makes the drag
+// stutter. Only the small component subscribed to the store re-renders.
+const createSelectionStore = () => {
+  let value = null;
+  const listeners = new Set();
+
+  return {
+    get: () => value,
+    set: (next) => {
+      if (isSameSelection(value, next)) return;
+      value = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
 export default function useDragToCreate({
   enabled,
   gridRef,
@@ -58,7 +83,10 @@ export default function useDragToCreate({
   bounds,
   onCommit,
 }) {
-  const [selection, setSelection] = useState(null);
+  const storeRef = useRef(null);
+  if (!storeRef.current) storeRef.current = createSelectionStore();
+  const store = storeRef.current;
+  const setSelection = store.set;
   const drag = useRef(null);
   const frame = useRef(0);
   const lingerTimer = useRef(0);
@@ -84,6 +112,14 @@ export default function useDragToCreate({
     frame.current = 0;
   };
 
+  // Straight on the DOM for the same reason as the store: no re-render.
+  const setDraggingStyle = (isDragging) => {
+    const element = gridRef.current;
+    if (!element) return;
+    element.style.cursor = isDragging ? "ns-resize" : "";
+    element.classList.toggle("select-none", isDragging);
+  };
+
   const cancel = useCallback(() => {
     const current = drag.current;
     if (!current) return;
@@ -94,7 +130,9 @@ export default function useDragToCreate({
     }
     drag.current = null;
     isDraggingRef.current = false;
+    setDraggingStyle(false);
     setSelection(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gridRef]);
 
   // The time under the pointer, plus any overflow into the neighboring day
@@ -172,6 +210,7 @@ export default function useDragToCreate({
     if (!current || current.engaged) return;
     current.engaged = true;
     isDraggingRef.current = true;
+    setDraggingStyle(true);
     if (!current.captured) {
       gridRef.current.setPointerCapture(current.pointerId);
       current.captured = true;
@@ -287,6 +326,7 @@ export default function useDragToCreate({
     }
     drag.current = null;
     isDraggingRef.current = false;
+    setDraggingStyle(false);
 
     setSelection({ phase: "selected", ...range });
     commit(range.start, range.end);
@@ -294,9 +334,8 @@ export default function useDragToCreate({
   };
 
   useEffect(() => {
-    if (!selection) return undefined;
     const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || !store.get()) return;
       clearTimeout(lingerTimer.current);
       cancel();
       // After release there's no drag left to cancel, only the lingering box.
@@ -304,7 +343,8 @@ export default function useDragToCreate({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selection, cancel]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cancel]);
 
   // Once a touch drag is running, the page must not scroll under the finger.
   // React's touchmove is passive, so this needs a native listener.
@@ -328,8 +368,7 @@ export default function useDragToCreate({
   );
 
   return {
-    selection,
-    isDragging: selection?.phase === "dragging",
+    selectionStore: store,
     handlers: {
       onPointerDown,
       onPointerMove,

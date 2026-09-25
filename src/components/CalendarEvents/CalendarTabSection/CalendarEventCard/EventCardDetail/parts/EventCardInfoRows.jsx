@@ -3,7 +3,6 @@ import AttendeeIcon from "../../../../../../assets/icons/AttendeeIcon";
 import BellIcon from "../../../../../../assets/icons/BellIcon";
 import OrganizerIcon from "../../../../../../assets/icons/OrganizerIcon";
 import TimeClockIcon from "../../../../../../assets/icons/TimeClockIcon";
-import { truncateText } from "../../../../../../utils";
 import Reminder from "../../../../../common/Reminder";
 import Attendees from "../../Attendees";
 import EventCardDetailItem from "../EventCardDetailItem";
@@ -45,7 +44,7 @@ const EventCardInfoRows = ({
             />
           }
         >
-          <p className="text-sm dark:text-slate-50">
+          <p className="min-w-0 pr-7 text-sm dark:text-slate-50">
             {isCrossDay
               ? `${startTimeFormat.shortDate}, ${startTimeFormat.time} - ${endTimeFormat.shortDate}, ${endTimeFormat.time}`
               : `${startTimeFormat.time} - ${endTimeFormat.time}`}
@@ -62,7 +61,7 @@ const EventCardInfoRows = ({
               />
             }
           >
-            <p className="text-sm space-y-1 dark:text-slate-50">
+            <p className="min-w-0 text-sm space-y-1 dark:text-slate-50">
               <span>
                 {attendees.length} {t("attendee")}{" "}
                 <span className="text-gray-600 opacity-85 dark:opacity-100 dark:text-slate-400">
@@ -99,8 +98,13 @@ const EventCardInfoRows = ({
               />
             }
           >
-            <p className="text-sm dark:text-slate-50">
-              {truncateText(organizerName)}
+            {/* min-w-0 + truncate: in a narrow card (the timeline leaves a strip
+                free at its right) a long address must shrink, not overflow. */}
+            <p
+              title={organizerName}
+              className="min-w-0 truncate text-sm dark:text-slate-50"
+            >
+              {organizerName}
             </p>
           </EventCardDetailItem>
         )}

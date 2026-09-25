@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
@@ -22,6 +29,10 @@ import {
 import useDragToCreate from "./useDragToCreate";
 
 const RAIL_LEFT = 64;
+// Cards stop this far short of the right edge, leaving a strip that's always
+// free to press and drag in — otherwise there'd be no way to start a new event
+// during an existing one.
+const DRAG_GUTTER = 22;
 
 export const useNow = (intervalMs = 30000) => {
   const [now, setNow] = useState(() => new Date());
@@ -55,11 +66,11 @@ const MeasuredEvent = ({ id, top, minHeight, onHeight, children }) => {
     <div
       ref={ref}
       data-timeline-item
-      style={{ top, left: RAIL_LEFT, minHeight }}
+      style={{ top, left: RAIL_LEFT, right: DRAG_GUTTER, minHeight }}
       // The wrapper's child is the card's ref div and its child the card
       // itself; both stretch to the wrapper's min-height. The card is a <button>,
       // which would centre its content vertically once taller than it needs.
-      className="absolute right-0 z-[1] flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div>button]:flex-1 [&>div>button]:!flex [&>div>button]:flex-col [&>div>button]:justify-start"
+      className="absolute z-[1] flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div>button]:flex-1 [&>div>button]:!flex [&>div>button]:flex-col [&>div>button]:justify-start"
     >
       {children}
     </div>
@@ -86,6 +97,8 @@ const NowMarker = ({ now, top }) => {
 
 // The highlighted range while dragging out a new event (and for a moment
 // after release, as the create sheet opens).
+// top/height ease over 100 ms, so the 15-minute snapping glides after the
+// pointer instead of jumping (it isn't applied on first paint, only on change).
 const SelectionBlock = ({ top, height, label }) => {
   const accent = useAccentClasses();
 
@@ -93,13 +106,24 @@ const SelectionBlock = ({ top, height, label }) => {
     <div
       role="status"
       style={{ top, height: Math.max(height, 18), left: RAIL_LEFT }}
-      className={`pointer-events-none absolute right-0 z-[5] flex items-center justify-center overflow-hidden rounded-xl border-2 ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
+      className={`pointer-events-none absolute right-0 z-[5] flex items-center justify-center overflow-hidden rounded-xl border-2 transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
     >
       <span className={`truncate px-2 text-xs font-medium ${accent.text} dark:text-slate-100`}>
         {label}
       </span>
     </div>
   );
+};
+
+// Subscribes to the drag's selection on its own, so a pointer move re-renders
+// this block and nothing else. `project` turns a selection into where and how
+// to draw it.
+const SelectionLayer = ({ store, project }) => {
+  const selection = useSyncExternalStore(store.subscribe, store.get);
+  if (!selection) return null;
+
+  const { top, height, label } = project(selection);
+  return <SelectionBlock top={top} height={height} label={label} />;
 };
 
 const AllDayRow = ({ children }) => {
@@ -225,12 +249,25 @@ export const TimelineDay = ({
       commit: (start, end) => openCreateEventWithRange(toDate(start), toDate(end)),
     };
 
-    renderGrid = ({ gridRef, selection, isDragging, handlers }) => (
+    // Where and how to draw a selection; drawn only where it overlaps this
+    // day, the label carrying the rest.
+    const projectSelection = (selection) => {
+      const from = Math.max(selection.start, rangeStart) - rangeStart;
+      const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
+
+      return {
+        top: Math.min(flip(yOf(from)), flip(yOf(to))),
+        height: Math.abs(yOf(to) - yOf(from)),
+        label: `${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`,
+      };
+    };
+
+    renderGrid = ({ gridRef, selectionStore, handlers }) => (
       <div
         ref={gridRef}
         {...handlers}
-        className={`relative ${isDragging ? "select-none" : ""}`}
-        style={{ height: total, cursor: isDragging ? "ns-resize" : undefined }}
+        className="relative"
+        style={{ height: total }}
       >
         <div
           style={{ left: RAIL_LEFT }}
@@ -268,6 +305,7 @@ export const TimelineDay = ({
                 layout={cluster.layout}
                 top={isSortByAsc ? top : total - top - blockHeight}
                 left={RAIL_LEFT}
+                right={DRAG_GUTTER}
                 isSortByAsc={isSortByAsc}
                 now={now}
                 eventRefs={eventRefs}
@@ -294,19 +332,7 @@ export const TimelineDay = ({
             </MeasuredEvent>
           );
         })}
-        {selection && (() => {
-          // Drawn only where it overlaps this day; the label carries the rest.
-          const from = Math.max(selection.start, rangeStart) - rangeStart;
-          const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
-
-          return (
-            <SelectionBlock
-              top={Math.min(flip(yOf(from)), flip(yOf(to)))}
-              height={Math.abs(yOf(to) - yOf(from))}
-              label={`${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`}
-            />
-          );
-        })()}
+        <SelectionLayer store={selectionStore} project={projectSelection} />
         {nowHour !== null && (
           <NowMarker now={now} top={flip(yOf(nowMinute - rangeStart))} />
         )}
