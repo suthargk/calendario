@@ -55,8 +55,8 @@ const Appearance = ({ tabActive }) => {
         title={t("calendarDisplay")}
         description={t("calendarDisplayDescription")}
       >
-        <ScrollWithTime />
         <TimelineView />
+        <ScrollWithTime />
         <ShowCurrentTime />
         <ExpandMultipleEvents />
       </SettingsSection>

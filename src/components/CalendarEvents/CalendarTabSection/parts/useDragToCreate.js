@@ -54,6 +54,7 @@ const isSameSelection = (a, b) =>
     a.phase === b.phase &&
     a.start === b.start &&
     a.end === b.end &&
+    a.anchor === b.anchor &&
     a.edge === b.edge &&
     a.pointerY === b.pointerY);
 
@@ -124,6 +125,10 @@ export default function useDragToCreate({
     if (!element) return;
     element.style.cursor = isDragging ? "ns-resize" : "";
     element.classList.toggle("select-none", isDragging);
+    // Lets the pinned "Now" bars get out of the way (see NowPin) while dragging.
+    const scroller = element.closest(".overflow-auto");
+    if (isDragging) scroller?.setAttribute("data-dragging", "true");
+    else scroller?.removeAttribute("data-dragging");
   };
 
   const cancel = useCallback(() => {
@@ -197,6 +202,8 @@ export default function useDragToCreate({
       ...toRange(current.startMinute, end, latest.current.bounds),
       // For the "hold to continue" hint: which edge the pointer is parked at,
       // and where it is in the grid.
+      // Where the drag began — the handle is drawn there.
+      anchor: current.startMinute,
       edge: current.edge,
       pointerY: Math.round(clientY - gridRef.current.getBoundingClientRect().top),
     });
@@ -348,6 +355,7 @@ export default function useDragToCreate({
     setSelection({
       phase: "selected",
       ...range,
+      anchor: current.startMinute,
       edge: 0,
       pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
     });
@@ -382,6 +390,7 @@ export default function useDragToCreate({
 
   useEffect(
     () => () => {
+      gridRef.current?.closest(".overflow-auto")?.removeAttribute("data-dragging");
       clearTimeout(lingerTimer.current);
       clearTimeout(drag.current?.holdTimer);
       stopAutoscroll();

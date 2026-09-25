@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 
 import dayjs from "dayjs";
@@ -13,9 +12,9 @@ import { useSelector } from "react-redux";
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import { useTranslation } from "../../../../i18n";
 import { openCreateEventWithRange } from "../../../CreateEvent/createEventEvents";
-import useAccentClasses from "../../../common/useAccentClasses";
-import { formatEventDateTime } from "../../../../utils/timeFormat";
+import { formatDurationShort, formatEventDateTime } from "../../../../utils/timeFormat";
 import { ClusterOverlay, TimelineCluster } from "./TimelineCluster";
+import { SelectionLayer } from "./TimelineSelection";
 import {
   CARD_GAP,
   computeAxis,
@@ -33,8 +32,7 @@ const RAIL_LEFT = 64;
 // free to press and drag in — otherwise there'd be no way to start a new event
 // during an existing one.
 const DRAG_GUTTER = 22;
-const TOOLTIP_ONE_LINE = 24;
-const TOOLTIP_TWO_LINES = 52;
+const HINT_HEIGHT = 30;
 
 export const useNow = (intervalMs = 30000) => {
   const [now, setNow] = useState(() => new Date());
@@ -160,7 +158,8 @@ const NowArrow = ({ direction }) => (
 // The Now line, pinned to the list's top or bottom edge while it's scrolled
 // out of sight, as a full-width bar with a "Jump to now" action. Two
 // zero-height sticky anchors (one first in the list, one last) hold it at
-// each edge; only the one for the line's side shows.
+// each edge; only the one for the line's side shows — and not at all while
+// dragging out an event, when it would sit on top of the selection.
 const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
@@ -184,7 +183,7 @@ const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
         <button
           type="button"
           onClick={scrollToNow}
-          className={`absolute inset-x-0 flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-rose-500 shadow-md transition-colors hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 ${
+          className={`absolute inset-x-0 flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-rose-500 shadow-md transition-[opacity,background-color] hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 [[data-dragging]_&]:pointer-events-none [[data-dragging]_&]:opacity-0 ${
             isTop ? "top-1" : "bottom-1"
           }`}
         >
@@ -197,56 +196,6 @@ const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
         </button>
       )}
     </div>
-  );
-};
-
-// The highlighted range while dragging out a new event (and for a moment
-// after release, as the create sheet opens).
-// top/height ease over 100 ms, so the 15-minute snapping glides after the
-// pointer instead of jumping (it isn't applied on first paint, only on change).
-const SelectionBlock = ({ top, height }) => {
-  const accent = useAccentClasses();
-
-  return (
-    <div
-      aria-hidden="true"
-      style={{ top, height: Math.max(height, 18), left: RAIL_LEFT }}
-      className={`pointer-events-none absolute right-0 z-[5] rounded-xl border-2 transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
-    />
-  );
-};
-
-const TOOLTIP_PILL =
-  "w-fit rounded-full bg-gray-900/90 px-3 py-1 text-[11px] font-medium leading-none text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900";
-
-// Follows the pointer during a drag: the range being selected (a long range's
-// middle can be far off-screen, so it can't live on the block), and — parked
-// at the top or bottom of the day — "Hold to continue to Sep 26", so it's clear
-// that waiting there is what pushes the event into the neighboring day.
-const SelectionTooltip = ({ top, label, hint }) => (
-  <div
-    role="status"
-    style={{ top, left: RAIL_LEFT + 8 }}
-    className="pointer-events-none absolute z-[6] flex flex-col gap-1"
-  >
-    <span className={TOOLTIP_PILL}>{label}</span>
-    {hint && <span className={TOOLTIP_PILL}>{hint}</span>}
-  </div>
-);
-
-// Subscribes to the drag's selection on its own, so a pointer move re-renders
-// this block and nothing else. `project` turns a selection into where and how
-// to draw it.
-const SelectionLayer = ({ store, project }) => {
-  const selection = useSyncExternalStore(store.subscribe, store.get);
-  if (!selection) return null;
-
-  const { top, height, tooltip } = project(selection);
-  return (
-    <>
-      <SelectionBlock top={top} height={height} />
-      <SelectionTooltip top={tooltip.top} label={tooltip.label} hint={tooltip.hint} />
-    </>
   );
 };
 
@@ -283,6 +232,7 @@ export const TimelineDay = ({
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
   const now = useNow();
+  const gridRef = useRef(null);
   const [heights, setHeights] = useState({});
   // Which cluster's overlay is open, and (once one is picked) which event.
   const [overlay, setOverlay] = useState(null);
@@ -363,17 +313,26 @@ export const TimelineDay = ({
         .minute(minuteOfDay % 60)
         .toDate();
     };
-    // "9:00 PM", or "Sep 24, 3:00 AM" once the range leaves the viewed day.
-    const formatSelectionTime = (minute) => {
-      const { time, shortDate } = formatEventDateTime(toDate(minute), timeFormat);
-      return minute >= 0 && minute < 1440 ? time : `${shortDate}, ${time}`;
-    };
-
     dragAxis = {
       // Pointer offset from the grid's top (in the axis's drawing direction) → minute.
       minuteAt: (offset) => rangeStart + minuteAt(flip(offset)),
       bounds: { min: rangeStart, max: rangeStart + rangeMinutes },
       commit: (start, end) => openCreateEventWithRange(toDate(start), toDate(end)),
+    };
+
+    // The part of the grid currently scrolled into view (grid coordinates), so
+    // the label can sit in the middle of what's visible, not of a block whose
+    // middle may be far off-screen.
+    const getViewport = () => {
+      const grid = gridRef.current;
+      const scroller = grid?.closest(".overflow-auto");
+      if (!grid || !scroller) return { top: 0, bottom: total };
+      const gridRect = grid.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      return {
+        top: scrollerRect.top - gridRect.top,
+        bottom: scrollerRect.bottom - gridRect.top,
+      };
     };
 
     // Where and how to draw a selection; drawn only where it overlaps this
@@ -382,35 +341,87 @@ export const TimelineDay = ({
       const from = Math.max(selection.start, rangeStart) - rangeStart;
       const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
       const blockTop = Math.min(flip(yOf(from)), flip(yOf(to)));
-      const blockHeight = Math.abs(yOf(to) - yOf(from));
+      const blockBottom = Math.max(flip(yOf(from)), flip(yOf(to)));
 
-      // The day the range is heading into: the one the end (or start) is on,
-      // or the very next / previous one while it's still exactly at midnight.
+      // The guide runs between the two handles and its arrow points from where
+      // the drag began to the block's other end (where the pointer is).
+      const anchorMinute = Math.min(
+        Math.max(selection.anchor, rangeStart),
+        rangeStart + rangeMinutes,
+      );
+      const anchorY = flip(yOf(anchorMinute - rangeStart));
+      const isAnchorAtTop = anchorY - blockTop <= blockBottom - anchorY;
+
+      // Centered in the visible slice of the block.
+      const viewport = getViewport();
+      const visibleTop = Math.max(blockTop, viewport.top + 28);
+      const visibleBottom = Math.min(blockBottom, viewport.bottom - 28);
+      const labelY =
+        visibleBottom > visibleTop
+          ? (visibleTop + visibleBottom) / 2
+          : (blockTop + blockBottom) / 2;
+
+      // "Sep 26 → Sep 27" once the range leaves the day it started on.
+      const startDate = formatEventDateTime(toDate(selection.start), timeFormat).shortDate;
+      const endDate = formatEventDateTime(toDate(selection.end), timeFormat).shortDate;
+      const timeOf = (minute) => formatEventDateTime(toDate(minute), timeFormat).time;
+
+      // A handle's label: just the time, plus the date when it's on another day.
+      const handleLabel = (minute) =>
+        minute >= 0 && minute < 1440
+          ? timeOf(minute)
+          : `${formatEventDateTime(toDate(minute), timeFormat).shortDate}, ${timeOf(minute)}`;
+      // Handles only where the block actually ends; a range running past the
+      // day's edge has its real start/end off-grid.
+      const isStartInGrid = selection.start >= rangeStart;
+      const isEndInGrid = selection.end <= rangeStart + rangeMinutes;
+      const startHandle = isStartInGrid && {
+        label: handleLabel(selection.start),
+        y: flip(yOf(selection.start - rangeStart)),
+      };
+      const endHandle = isEndInGrid && {
+        label: handleLabel(selection.end),
+        y: flip(yOf(selection.end - rangeStart)),
+      };
+      // Chronological start is at the top, unless the day is drawn reversed.
+      const [topHandle, bottomHandle] = isSortByAsc
+        ? [startHandle, endHandle]
+        : [endHandle, startHandle];
+
+      // Parked at the top or bottom of the day: what to do to run into the
+      // neighboring one.
       const edgeDate = selection.edge
         ? formatEventDateTime(
             toDate(selection.edge > 0 ? selection.end : selection.start - 1),
             timeFormat,
           ).shortDate
         : null;
-      const hint = edgeDate ? t("dragHoldToContinue").replace("{date}", edgeDate) : null;
-
-      // The tooltip sits on the side of the pointer facing the block's middle
-      // (above it when the pointer is at the block's lower end, below it at the
-      // upper end), and always inside the grid — poking out past it would make
-      // the list scrollable further, which autoscroll then chases.
-      const tooltipHeight = hint ? TOOLTIP_TWO_LINES : TOOLTIP_ONE_LINE;
-      const pointerAtBottom = selection.pointerY > blockTop + blockHeight / 2;
-      const raw = pointerAtBottom
-        ? selection.pointerY - tooltipHeight - 12
-        : selection.pointerY + 16;
 
       return {
+        phase: selection.phase,
         top: blockTop,
-        height: blockHeight,
-        tooltip: {
-          label: `${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`,
-          hint,
-          top: Math.min(Math.max(raw, 0), total - tooltipHeight),
+        height: blockBottom - blockTop,
+        topHandle: topHandle && { ...topHandle, active: !isAnchorAtTop },
+        bottomHandle: bottomHandle && { ...bottomHandle, active: isAnchorAtTop },
+        lineFrom: blockTop + 10,
+        lineTo: blockBottom - 10,
+        arrowY: isAnchorAtTop ? blockBottom - 10 : blockTop + 10,
+        arrow: isAnchorAtTop ? "down" : "up",
+        labelY,
+        time: `${timeOf(selection.start)} – ${timeOf(selection.end)} · ${formatDurationShort(selection.end - selection.start)}`,
+        range: `${timeOf(selection.start)} – ${timeOf(selection.end)}`,
+        duration: formatDurationShort(selection.end - selection.start),
+        dates: startDate === endDate ? null : `${startDate} → ${endDate}`,
+        hint: edgeDate && {
+          text: t("dragHoldToContinue").replace("{date}", edgeDate),
+          direction: selection.edge > 0 ? "down" : "up",
+          // Just inside the block's end at that edge, and inside the grid —
+          // poking out past it would make the list scrollable further, which
+          // autoscroll then chases.
+          top: Math.min(
+            Math.max(selection.edge > 0 ? blockBottom - HINT_HEIGHT - 8 : blockTop + 8, 0),
+            total - HINT_HEIGHT,
+          ),
         },
       };
     };
@@ -485,7 +496,7 @@ export const TimelineDay = ({
             </MeasuredEvent>
           );
         })}
-        <SelectionLayer store={selectionStore} project={projectSelection} />
+        <SelectionLayer store={selectionStore} project={projectSelection} left={RAIL_LEFT} />
         {nowHour !== null && (
           <NowMarker now={now} top={nowTop} />
         )}
@@ -497,7 +508,6 @@ export const TimelineDay = ({
   const canCreate = useSelector(
     (state) => state.user.isSignedIn || state.outlookUser.isSignedIn,
   );
-  const gridRef = useRef(null);
   const drag = useDragToCreate({
     enabled: canCreate && Boolean(dragAxis),
     gridRef,
