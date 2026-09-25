@@ -4,6 +4,10 @@ import dayjs from "dayjs";
 // per hour; a card taller than its slot stretches the time axis under it
 // instead of overlapping its neighbours.
 export const HOUR_PX = 80;
+// Width of the hour-label column left of the rail, and the strip kept free at
+// the right of the cards (always empty, so a drag can start there).
+export const RAIL_LEFT = 64;
+export const DRAG_GUTTER = 22;
 export const CARD_GAP = 8;
 export const MIN_SPAN_MINUTES = 15;
 export const DEFAULT_CARD_PX = 110;

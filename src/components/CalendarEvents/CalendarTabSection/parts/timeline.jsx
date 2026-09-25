@@ -19,19 +19,16 @@ import {
   CARD_GAP,
   computeAxis,
   DEFAULT_CARD_PX,
+  DRAG_GUTTER,
   getEventSpan,
   groupIntoClusters,
   HOUR_PX,
   HOUR_RANGE,
   layoutCluster,
+  RAIL_LEFT,
 } from "./timelineLayout";
 import useDragToCreate from "./useDragToCreate";
 
-const RAIL_LEFT = 64;
-// Cards stop this far short of the right edge, leaving a strip that's always
-// free to press and drag in — otherwise there'd be no way to start a new event
-// during an existing one.
-const DRAG_GUTTER = 22;
 const HINT_HEIGHT = 30;
 
 export const useNow = (intervalMs = 30000) => {

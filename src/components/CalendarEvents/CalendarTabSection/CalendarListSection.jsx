@@ -11,6 +11,7 @@ import useNextUpcomingEventId from "./parts/useNextUpcomingEventId";
 import useOpenEventState from "./parts/useOpenEventState";
 import useScrollToCurrentTime from "./parts/useScrollToCurrentTime";
 import SkeletonEventCard from "./SkeletonEventCard";
+import TimelineSkeleton from "./parts/TimelineSkeleton";
 
 const SKELETON_CARD_COUNT = 5;
 
@@ -56,7 +57,11 @@ const CalendarListSection = ({
     onPendingEventOpened,
   });
 
-  if (isEventSectionLoading || isHolidaySectionLoading)
+  if (isEventSectionLoading || isHolidaySectionLoading) {
+    // Timeline view loads as the timeline itself (the Holidays tab is a plain
+    // list either way).
+    if (isTimelineView && tabActive === "Meetings") return <TimelineSkeleton />;
+
     return (
       <div className="space-y-1 overflow-hidden flex-1 min-h-0">
         {Array.from({ length: SKELETON_CARD_COUNT }).map((_, index) => (
@@ -64,6 +69,7 @@ const CalendarListSection = ({
         ))}
       </div>
     );
+  }
 
   const shouldShowCreateButton = tabActive === "Meetings";
 
