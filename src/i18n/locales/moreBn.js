@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "সংযোগ বিচ্ছিন্ন করুন",
   statusConnected: "সংযুক্ত",
   statusNotConnected: "সংযুক্ত নয়",
+  timelineView: "টাইমলাইন ভিউ",
+  timelineViewDescription: "ইভেন্টের পাশে শুরুর সময় দেখান, বর্তমান সময় চিহ্নিত একটি রেখাসহ",
+  moreEvents: "আরও ইভেন্ট",
+  overlappingEventsTitle: "{n}টি ওভারল্যাপিং ইভেন্ট",
+  viewAllEventsAtThisTime: "এই সময়ের সব ইভেন্ট দেখুন",
+  overlappingEventsSubtitle: "এই ইভেন্টগুলোর সময় একে অপরের সাথে মিলে যায়",
 };

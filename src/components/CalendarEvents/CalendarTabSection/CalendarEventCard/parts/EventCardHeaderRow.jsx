@@ -1,9 +1,7 @@
 import DownChevronIcon from "../../../../../assets/icons/DownChevronIcon";
-import GoogleMeetIcon from "../../../../../assets/icons/GoogleMeetIcon";
-import OutlookIcon from "../../../../../assets/icons/OutlookIcon";
-import ZoomIcon from "../../../../../assets/icons/ZoomIcon";
 import { bgColor, borderColor, HeadingTextColor, subtleBgColor, textColor } from "../../../../../color";
 import { useTranslation } from "../../../../../i18n";
+import ProviderIcon from "./ProviderIcon";
 
 const EventCardHeaderRow = ({
   provider,
@@ -23,13 +21,7 @@ const EventCardHeaderRow = ({
     <div className="flex justify-between items-start gap-1">
       <div className="space-y-0.5 overflow-hidden">
         <div className="flex items-center gap-1.5">
-          {provider === "outlook" ? (
-            <OutlookIcon width={14} height={14} className="shrink-0" title="Outlook" />
-          ) : provider === "zoom" ? (
-            <ZoomIcon width={14} height={14} className="shrink-0" title="Zoom" />
-          ) : (
-            <GoogleMeetIcon width={14} height={14} className="shrink-0" title="Google Meet" />
-          )}
+          <ProviderIcon provider={provider} />
           <h2
             title={summary}
             className={`text-sm dark:text-slate-50 ${HeadingTextColor[color]} whitespace-nowrap overflow-hidden text-ellipsis min-w-0`}

@@ -19,6 +19,7 @@ import ScrollWithTime from "./ScrollWithTime";
 import SettingsSection from "./SettingsSection";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
+import TimelineView from "./TimelineView";
 
 const Appearance = ({ tabActive }) => {
   const { t } = useTranslation();
@@ -55,6 +56,7 @@ const Appearance = ({ tabActive }) => {
         description={t("calendarDisplayDescription")}
       >
         <ScrollWithTime />
+        <TimelineView />
         <ShowCurrentTime />
         <ExpandMultipleEvents />
       </SettingsSection>

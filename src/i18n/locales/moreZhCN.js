@@ -252,4 +252,10 @@ export default {
   disconnectProvider: "断开连接",
   statusConnected: "已连接",
   statusNotConnected: "未连接",
+  timelineView: "时间线视图",
+  timelineViewDescription: "在事件旁显示开始时间，并用一条线标出当前时间",
+  moreEvents: "更多事件",
+  overlappingEventsTitle: "{n} 个重叠事件",
+  viewAllEventsAtThisTime: "查看此时间段的所有事件",
+  overlappingEventsSubtitle: "这些事件的时间相互重叠",
 };

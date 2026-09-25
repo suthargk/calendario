@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "డిస్‌కనెక్ట్ చేయండి",
   statusConnected: "కనెక్ట్ అయింది",
   statusNotConnected: "కనెక్ట్ కాలేదు",
+  timelineView: "టైమ్‌లైన్ వీక్షణ",
+  timelineViewDescription: "ఈవెంట్‌ల పక్కన ప్రారంభ సమయాలను చూపి, ప్రస్తుత సమయాన్ని సూచించే గీతను చూపండి",
+  moreEvents: "మరిన్ని ఈవెంట్‌లు",
+  overlappingEventsTitle: "{n} అతివ్యాప్తి చెందే ఈవెంట్‌లు",
+  viewAllEventsAtThisTime: "ఈ సమయంలోని అన్ని ఈవెంట్‌లను చూడండి",
+  overlappingEventsSubtitle: "ఈ ఈవెంట్‌లు సమయంలో అతివ్యాప్తి చెందుతాయి",
 };

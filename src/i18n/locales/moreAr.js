@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "قطع الاتصال",
   statusConnected: "متصل",
   statusNotConnected: "غير متصل",
+  timelineView: "عرض الجدول الزمني",
+  timelineViewDescription: "اعرض أوقات البدء بجانب الأحداث مع خط يحدد الوقت الحالي",
+  moreEvents: "المزيد من الأحداث",
+  overlappingEventsTitle: "{n} أحداث متداخلة",
+  viewAllEventsAtThisTime: "عرض كل الأحداث في هذا الوقت",
+  overlappingEventsSubtitle: "هذه الأحداث متداخلة زمنياً",
 };

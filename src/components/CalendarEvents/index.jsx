@@ -94,6 +94,7 @@ const CalendarEvents = ({
         isHolidaySectionLoading={isHolidaySectionLoading}
         selectedDateEventList={selectedDateEventList}
         currentFullDate={currentFullDate}
+        isSortByAsc={isSortByAsc}
         shouldScrollWithTime={shouldScrollWithTime}
         setIsEventSectionLoading={setIsEventSectionLoading}
         pendingOpenEventId={pendingOpenEventId}

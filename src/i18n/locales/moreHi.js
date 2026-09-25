@@ -224,4 +224,10 @@ export default {
   disconnectProvider: "डिस्कनेक्ट करें",
   statusConnected: "कनेक्टेड",
   statusNotConnected: "कनेक्ट नहीं है",
+  timelineView: "टाइमलाइन व्यू",
+  timelineViewDescription: "इवेंट के बगल में शुरू होने का समय दिखाएँ, साथ में वर्तमान समय दर्शाने वाली एक रेखा",
+  moreEvents: "और इवेंट",
+  overlappingEventsTitle: "{n} ओवरलैपिंग इवेंट",
+  viewAllEventsAtThisTime: "इस समय के सभी इवेंट देखें",
+  overlappingEventsSubtitle: "ये इवेंट समय में एक-दूसरे से ओवरलैप होते हैं",
 };

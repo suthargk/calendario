@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "接続解除",
   statusConnected: "接続済み",
   statusNotConnected: "未接続",
+  timelineView: "タイムライン表示",
+  timelineViewDescription: "イベントの横に開始時刻を表示し、現在時刻を示す線を引きます",
+  moreEvents: "その他の予定",
+  overlappingEventsTitle: "重複する予定 {n}件",
+  viewAllEventsAtThisTime: "この時間帯のすべての予定を表示",
+  overlappingEventsSubtitle: "これらの予定は時間が重なっています",
 };

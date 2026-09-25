@@ -1,10 +1,30 @@
+import useTimelineView from "../../../../hooks/useTimelineView";
 import CalendarEventCard from "../CalendarEventCard";
 import CalendarHolidayCard from "../CalendarHolidayCard";
 import EmptyCalendarListSection from "../EmptyCalendarListSection";
+import { TimelineDay } from "./timeline";
+
+// The wrapper is what useScrollToCurrentTime / useOpenEventState measure, so
+// it carries the ref in both list styles.
+const EventItem = ({ event, eventRefs, children }) => (
+  <div
+    ref={(element) => {
+      if (element) {
+        eventRefs.current[event.id] = element;
+      } else {
+        delete eventRefs.current[event.id];
+      }
+    }}
+  >
+    {children}
+  </div>
+);
 
 const CalendarEventCardsList = ({
   tabActive,
   selectedDateEventList,
+  currentFullDate,
+  isSortByAsc,
   publicHolidays,
   eventRefs,
   openEventIds,
@@ -12,35 +32,52 @@ const CalendarEventCardsList = ({
   nextUpcomingEventId,
   setIsEventSectionLoading,
 }) => {
+  const isTimelineView = useTimelineView();
+
+  const renderEvent = (event) => (
+    <EventItem key={event.id} event={event} eventRefs={eventRefs}>
+      <CalendarEventCard
+        event={event}
+        handleEventOpen={handleEventOpen}
+        isOpen={openEventIds.includes(event.id)}
+        isNextUpcoming={event.id === nextUpcomingEventId}
+        setIsEventSectionLoading={setIsEventSectionLoading}
+      />
+    </EventItem>
+  );
+
+  // Overlapping events sit in narrow columns, so their full card opens in an
+  // overlay instead of expanding in place.
+  const renderDetail = (event, extraSections) => (
+    <CalendarEventCard
+      event={event}
+      layout="popup"
+      extraSections={extraSections}
+      handleEventOpen={() => {}}
+      isOpen
+      isNextUpcoming={false}
+      setIsEventSectionLoading={setIsEventSectionLoading}
+    />
+  );
+
   switch (tabActive) {
     case "Meetings":
       if (!selectedDateEventList.length) return <EmptyCalendarListSection />;
-      return (
-        <>
-          {selectedDateEventList.map((event) => {
-            return (
-              <div
-                key={event.id}
-                ref={(element) => {
-                  if (element) {
-                    eventRefs.current[event.id] = element;
-                  } else {
-                    delete eventRefs.current[event.id];
-                  }
-                }}
-              >
-                <CalendarEventCard
-                  event={event}
-                  handleEventOpen={handleEventOpen}
-                  isOpen={openEventIds.includes(event.id)}
-                  isNextUpcoming={event.id === nextUpcomingEventId}
-                  setIsEventSectionLoading={setIsEventSectionLoading}
-                />
-              </div>
-            );
-          })}
-        </>
-      );
+
+      if (isTimelineView) {
+        return (
+          <TimelineDay
+            eventList={selectedDateEventList}
+            currentFullDate={currentFullDate}
+            isSortByAsc={isSortByAsc}
+            renderEvent={renderEvent}
+            renderDetail={renderDetail}
+            eventRefs={eventRefs}
+          />
+        );
+      }
+
+      return <>{selectedDateEventList.map(renderEvent)}</>;
 
     case "Holidays":
       return (

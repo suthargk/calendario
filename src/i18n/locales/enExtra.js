@@ -210,4 +210,10 @@ export default {
     disconnectProvider: "Disconnect",
     statusConnected: "Connected",
     statusNotConnected: "Not connected",
+    timelineView: "Timeline view",
+    timelineViewDescription: "Show start times beside events, with a line marking the current time",
+    moreEvents: "More events",
+    overlappingEventsTitle: "{n} overlapping events",
+    viewAllEventsAtThisTime: "View all events at this time",
+    overlappingEventsSubtitle: "These events overlap in time",
 };

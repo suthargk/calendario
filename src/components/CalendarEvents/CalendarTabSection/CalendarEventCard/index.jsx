@@ -13,6 +13,7 @@ import EventCardCalendarAttendeesRow from "./parts/EventCardCalendarAttendeesRow
 import EventCardHeaderRow from "./parts/EventCardHeaderRow";
 import EventCardOngoingBanner from "./parts/EventCardOngoingBanner";
 import EventCardRsvpPrompt from "./parts/EventCardRsvpPrompt";
+import { PopupHeader } from "./parts/PopupParts";
 import useEventCardRsvp from "./parts/useEventCardRsvp";
 import useEventCardTiming from "./parts/useEventCardTiming";
 import RsvpOverlay from "./RsvpOverlay";
@@ -24,6 +25,10 @@ const CalendarEventCard = ({
   isOpen,
   isNextUpcoming,
   onEventDetailOverlayClose,
+  // "popup" is the event shown on its own inside an overlay: no card frame or
+  // chevron, plus whatever `extraSections` adds.
+  layout = "card",
+  extraSections = null,
   currentYear,
   currentMonth,
   dispatch,
@@ -63,6 +68,63 @@ const CalendarEventCard = ({
     setIsEventSectionLoading,
     dispatch,
   });
+
+  const rsvpSection = rsvp.isAttendee && (
+    <EventCardRsvpPrompt
+      hasResponded={rsvp.hasResponded}
+      rsvpRowTheme={rsvp.rsvpRowTheme}
+      rsvpStatusLabel={rsvp.rsvpStatusLabel}
+      rsvpStatusDescription={rsvp.rsvpStatusDescription}
+      onOpen={() => rsvp.setIsRsvpOverlayOpen(true)}
+    />
+  );
+
+  const rsvpOverlay = (
+    <RsvpOverlay
+      isOpen={rsvp.isRsvpOverlayOpen}
+      setIsOpen={rsvp.setIsRsvpOverlayOpen}
+      isRecurringEvent={rsvp.isRecurringEvent}
+      currentResponseStatus={rsvp.userResponseStatus}
+      isSaving={rsvp.isRsvpLoading}
+      onSave={rsvp.handleRsvpSave}
+    />
+  );
+
+  if (layout === "popup") {
+    return (
+      <div className="space-y-3">
+        <PopupHeader
+          provider={provider}
+          summary={summary}
+          start={start}
+          startTimeFormat={timing.startTimeFormat}
+          endTimeFormat={timing.endTimeFormat}
+        />
+        <CalendarInfoSection event={event} />
+        <EventCardDetail
+          event={event}
+          onEventDetailOverlayClose={onEventDetailOverlayClose}
+          startTimeFormat={timing.startTimeFormat}
+          endTimeFormat={timing.endTimeFormat}
+          attendees={attendees}
+          organizer={organizer}
+          conferenceData={conferenceData}
+          color={color}
+          reminders={reminders}
+          hangoutLink={hangoutLink}
+          summary={summary}
+          description={description}
+          location={location}
+          attachments={attachments}
+          meetingStatus={status}
+          setIsEventSectionLoading={setIsEventSectionLoading}
+          rsvpSection={rsvpSection}
+        />
+        {extraSections}
+        {rsvpOverlay}
+      </div>
+    );
+  }
 
   const leftBorderColorClass = getEventLeftBorderColorClass(color, timing.isOngoing);
   const eventDescription = truncateText(description);
@@ -120,28 +182,11 @@ const CalendarEventCard = ({
           attachments={attachments}
           meetingStatus={status}
           setIsEventSectionLoading={setIsEventSectionLoading}
-          rsvpSection={
-            rsvp.isAttendee && (
-              <EventCardRsvpPrompt
-                hasResponded={rsvp.hasResponded}
-                rsvpRowTheme={rsvp.rsvpRowTheme}
-                rsvpStatusLabel={rsvp.rsvpStatusLabel}
-                rsvpStatusDescription={rsvp.rsvpStatusDescription}
-                onOpen={() => rsvp.setIsRsvpOverlayOpen(true)}
-              />
-            )
-          }
+          rsvpSection={rsvpSection}
         />
       )}
 
-      <RsvpOverlay
-        isOpen={rsvp.isRsvpOverlayOpen}
-        setIsOpen={rsvp.setIsRsvpOverlayOpen}
-        isRecurringEvent={rsvp.isRecurringEvent}
-        currentResponseStatus={rsvp.userResponseStatus}
-        isSaving={rsvp.isRsvpLoading}
-        onSave={rsvp.handleRsvpSave}
-      />
+      {rsvpOverlay}
     </motion.button>
   );
 };

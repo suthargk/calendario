@@ -224,4 +224,10 @@ export default {
   disconnectProvider: "Trennen",
   statusConnected: "Verbunden",
   statusNotConnected: "Nicht verbunden",
+  timelineView: "Zeitleistenansicht",
+  timelineViewDescription: "Zeige Startzeiten neben den Terminen, mit einer Linie für die aktuelle Uhrzeit",
+  moreEvents: "Weitere Termine",
+  overlappingEventsTitle: "{n} überschneidende Termine",
+  viewAllEventsAtThisTime: "Alle Termine zu dieser Zeit anzeigen",
+  overlappingEventsSubtitle: "Diese Termine überschneiden sich zeitlich",
 };

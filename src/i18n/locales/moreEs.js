@@ -224,4 +224,10 @@ export default {
   disconnectProvider: "Desconectar",
   statusConnected: "Conectado",
   statusNotConnected: "No conectado",
+  timelineView: "Vista de línea de tiempo",
+  timelineViewDescription: "Muestra las horas de inicio junto a los eventos, con una línea que marca la hora actual",
+  moreEvents: "Más eventos",
+  overlappingEventsTitle: "{n} eventos superpuestos",
+  viewAllEventsAtThisTime: "Ver todos los eventos de esta hora",
+  overlappingEventsSubtitle: "Estos eventos se solapan en el tiempo",
 };

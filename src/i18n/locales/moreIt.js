@@ -304,4 +304,10 @@ export default {
   disconnectProvider: "Disconnetti",
   statusConnected: "Connesso",
   statusNotConnected: "Non connesso",
+  timelineView: "Vista cronologica",
+  timelineViewDescription: "Mostra gli orari di inizio accanto agli eventi, con una linea che indica l'ora attuale",
+  moreEvents: "Altri eventi",
+  overlappingEventsTitle: "{n} eventi sovrapposti",
+  viewAllEventsAtThisTime: "Vedi tutti gli eventi a quest'ora",
+  overlappingEventsSubtitle: "Questi eventi si sovrappongono nel tempo",
 };

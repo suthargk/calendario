@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import dayjs from "dayjs";
+
+import useTimeFormat from "../../../../hooks/useTimeFormat";
+import { useTranslation } from "../../../../i18n";
+import { formatEventDateTime } from "../../../../utils/timeFormat";
+import { ClusterOverlay, TimelineCluster } from "./TimelineCluster";
+import {
+  CARD_GAP,
+  computeAxis,
+  DEFAULT_CARD_PX,
+  getEventSpan,
+  getHourRange,
+  groupIntoClusters,
+  HOUR_PX,
+  layoutCluster,
+} from "./timelineLayout";
+
+const RAIL_LEFT = 64;
+
+export const useNow = (intervalMs = 30000) => {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(interval);
+  }, [intervalMs]);
+
+  return now;
+};
+
+// Reports the card's natural height back up; the layout depends on it, but
+// never feeds it back (the wrapper is content-sized).
+const MeasuredEvent = ({ id, top, onHeight, children }) => {
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+
+    const report = () => onHeight(id, element.offsetHeight);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, onHeight]);
+
+  return (
+    <div
+      ref={ref}
+      style={{ top, left: RAIL_LEFT }}
+      className="absolute right-0 z-[1]"
+    >
+      {children}
+    </div>
+  );
+};
+
+const NowMarker = ({ now, top }) => {
+  const { t } = useTranslation();
+  const timeFormat = useTimeFormat();
+
+  return (
+    <div
+      style={{ top, left: RAIL_LEFT }}
+      className="pointer-events-none absolute right-0 z-10 flex -translate-y-1/2 items-center"
+    >
+      <span className="-ml-[5px] h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500" />
+      <span className="h-px flex-1 bg-rose-500" />
+      <span className="shrink-0 rounded-full bg-rose-500 px-3 py-1 text-[11px] font-medium leading-none text-white">
+        {t("now")} • {formatEventDateTime(now, timeFormat).time}
+      </span>
+    </div>
+  );
+};
+
+const AllDayRow = ({ children }) => {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex pb-2">
+      <span
+        style={{ width: RAIL_LEFT }}
+        className="shrink-0 truncate pr-2 pt-[18px] text-right text-[11px] leading-[14px] text-gray-500 dark:text-slate-400"
+      >
+        {t("allDay")}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2 border-l border-gray-300 dark:border-slate-700">
+        {children}
+      </div>
+    </div>
+  );
+};
+
+// The "Meetings" list drawn as a day timeline: hour lines down the left, each
+// event placed at its real start time and running for its duration, and a
+// "Now" line at the current time (today only). Events that overlap are drawn
+// side by side (see timelineLayout.js).
+export const TimelineDay = ({
+  eventList,
+  currentFullDate,
+  isSortByAsc,
+  renderEvent,
+  renderDetail,
+  eventRefs,
+}) => {
+  const timeFormat = useTimeFormat();
+  const now = useNow();
+  const [heights, setHeights] = useState({});
+  // Which cluster's overlay is open, and (once one is picked) which event.
+  const [overlay, setOverlay] = useState(null);
+
+  const handleHeight = useCallback((id, height) => {
+    setHeights((prev) =>
+      Math.abs((prev[id] ?? 0) - height) < 0.5 ? prev : { ...prev, [id]: height },
+    );
+  }, []);
+
+  const viewedDay = dayjs(
+    new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date),
+  );
+  const nowHour = viewedDay.isSame(now, "day") ? now.getHours() : null;
+
+  const allDayEvents = eventList.filter((event) => !event.start?.dateTime);
+  const timedEvents = eventList.filter((event) => event.start?.dateTime);
+  const spans = timedEvents.map((event) => getEventSpan(event, viewedDay));
+  const range = getHourRange(spans, nowHour);
+
+  const allDayRow = allDayEvents.length > 0 && (
+    <AllDayRow>{allDayEvents.map(renderEvent)}</AllDayRow>
+  );
+
+  let grid = null;
+  let overlayEvents = [];
+  if (range) {
+    const rangeStart = range.first * 60;
+    const perMinute = HOUR_PX / 60;
+    const clusters = groupIntoClusters(spans).map((cluster) => ({
+      ...cluster,
+      layout: cluster.spans.length > 1 ? layoutCluster(cluster) : null,
+    }));
+
+    const { tops, yOf, total } = computeAxis(
+      clusters.map((cluster) => {
+        const { layout } = cluster;
+        const single = cluster.spans[0];
+        const cardHeight = heights[single.id] ?? DEFAULT_CARD_PX;
+
+        return {
+          id: cluster.id,
+          start: cluster.start,
+          end: cluster.end,
+          spanPx: layout
+            ? layout.height
+            : Math.max(cardHeight + CARD_GAP, (cluster.end - cluster.start) * perMinute),
+          tail: layout?.tail ?? 0,
+        };
+      }),
+      rangeStart,
+      (range.last - range.first + 1) * 60,
+    );
+    // Descending order is the same axis mirrored, so a card's bottom edge
+    // (rather than its top) lands on its start time.
+    const flip = (y) => (isSortByAsc ? y : total - y);
+    const hours = Array.from(
+      { length: range.last - range.first + 1 },
+      (_, i) => range.first + i,
+    );
+    const nowMinute = now.getHours() * 60 + now.getMinutes();
+
+    const openCluster = clusters.find((cluster) => cluster.id === overlay?.clusterId);
+    overlayEvents = openCluster ? openCluster.spans.map((span) => span.event) : [];
+
+    grid = (
+      <div className="relative" style={{ height: total }}>
+        <div
+          style={{ left: RAIL_LEFT }}
+          className="absolute inset-y-0 border-l border-gray-300 dark:border-slate-700"
+        />
+        {hours.map((hour) => (
+          <div
+            key={hour}
+            style={{ top: flip(yOf(hour * 60 - rangeStart)) }}
+            className="absolute inset-x-0 flex -translate-y-1/2 items-center"
+          >
+            <span
+              style={{ width: RAIL_LEFT }}
+              className={`shrink-0 truncate pr-2 text-right text-[11px] leading-[14px] ${
+                hour === nowHour
+                  ? "font-semibold text-gray-900 dark:text-slate-50"
+                  : "text-gray-500 dark:text-slate-400"
+              }`}
+            >
+              {formatEventDateTime(viewedDay.hour(hour).toDate(), timeFormat).time}
+            </span>
+            <span className="flex-1 border-t border-dotted border-gray-300 dark:border-slate-700" />
+          </div>
+        ))}
+        {clusters.map((cluster) => {
+          const top = tops[cluster.id];
+
+          if (cluster.layout) {
+            const blockHeight = cluster.layout.height + cluster.layout.tail;
+
+            return (
+              <TimelineCluster
+                key={cluster.id}
+                cluster={cluster}
+                layout={cluster.layout}
+                top={isSortByAsc ? top : total - top - blockHeight}
+                left={RAIL_LEFT}
+                isSortByAsc={isSortByAsc}
+                now={now}
+                eventRefs={eventRefs}
+                onOpenEvent={(clusterId, eventId) =>
+                  setOverlay({ clusterId, eventId })
+                }
+                onOpenList={(clusterId) => setOverlay({ clusterId, eventId: null })}
+              />
+            );
+          }
+
+          const { event } = cluster.spans[0];
+          const height = heights[event.id] ?? DEFAULT_CARD_PX;
+
+          return (
+            <MeasuredEvent
+              key={cluster.id}
+              id={event.id}
+              top={isSortByAsc ? top : total - top - height}
+              onHeight={handleHeight}
+            >
+              {renderEvent(event)}
+            </MeasuredEvent>
+          );
+        })}
+        {nowHour !== null && (
+          <NowMarker now={now} top={flip(yOf(nowMinute - rangeStart))} />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pt-2">
+      {isSortByAsc && allDayRow}
+      {grid}
+      {!isSortByAsc && allDayRow}
+      <ClusterOverlay
+        events={overlayEvents}
+        openEventId={overlay?.eventId}
+        onSelectEvent={(eventId) => setOverlay((prev) => ({ ...prev, eventId }))}
+        onShowList={() => setOverlay((prev) => ({ ...prev, eventId: null }))}
+        onClose={() => setOverlay(null)}
+        renderDetail={renderDetail}
+      />
+    </div>
+  );
+};

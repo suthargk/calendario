@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "Bağlantıyı kes",
   statusConnected: "Bağlı",
   statusNotConnected: "Bağlı değil",
+  timelineView: "Zaman çizelgesi görünümü",
+  timelineViewDescription: "Etkinliklerin yanında başlangıç saatlerini ve geçerli saati gösteren bir çizgi göster",
+  moreEvents: "Diğer etkinlikler",
+  overlappingEventsTitle: "{n} çakışan etkinlik",
+  viewAllEventsAtThisTime: "Bu saatteki tüm etkinlikleri göster",
+  overlappingEventsSubtitle: "Bu etkinlikler zaman olarak çakışıyor",
 };

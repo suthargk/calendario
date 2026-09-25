@@ -20,6 +20,7 @@ const CalendarListSection = ({
   isEventSectionLoading,
   selectedDateEventList,
   currentFullDate,
+  isSortByAsc,
   shouldScrollWithTime,
   setIsEventSectionLoading,
   pendingOpenEventId,
@@ -86,6 +87,8 @@ const CalendarListSection = ({
         <CalendarEventCardsList
           tabActive={tabActive}
           selectedDateEventList={selectedDateEventList}
+          currentFullDate={currentFullDate}
+          isSortByAsc={isSortByAsc}
           publicHolidays={publicHolidays}
           eventRefs={eventRefs}
           openEventIds={openEventIds}

@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "연결 해제",
   statusConnected: "연결됨",
   statusNotConnected: "연결 안 됨",
+  timelineView: "타임라인 보기",
+  timelineViewDescription: "이벤트 옆에 시작 시간을 표시하고 현재 시간을 나타내는 선을 그립니다",
+  moreEvents: "이벤트 더보기",
+  overlappingEventsTitle: "겹치는 이벤트 {n}개",
+  viewAllEventsAtThisTime: "이 시간대의 모든 이벤트 보기",
+  overlappingEventsSubtitle: "이 이벤트들은 시간이 겹칩니다",
 };

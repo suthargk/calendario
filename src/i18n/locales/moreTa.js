@@ -251,4 +251,10 @@ export default {
   disconnectProvider: "துண்டி",
   statusConnected: "இணைக்கப்பட்டது",
   statusNotConnected: "இணைக்கப்படவில்லை",
+  timelineView: "காலவரிசை காட்சி",
+  timelineViewDescription: "நிகழ்வுகளுக்கு அருகில் தொடக்க நேரத்தைக் காட்டி, தற்போதைய நேரத்தைக் குறிக்கும் கோட்டையும் காட்டவும்",
+  moreEvents: "மேலும் நிகழ்வுகள்",
+  overlappingEventsTitle: "{n} மேற்பொருந்தும் நிகழ்வுகள்",
+  viewAllEventsAtThisTime: "இந்த நேரத்தில் உள்ள அனைத்து நிகழ்வுகளையும் காண்க",
+  overlappingEventsSubtitle: "இந்த நிகழ்வுகள் நேரத்தில் ஒன்றோடொன்று மேற்பொருந்துகின்றன",
 };
