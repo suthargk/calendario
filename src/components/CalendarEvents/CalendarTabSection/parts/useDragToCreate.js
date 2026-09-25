@@ -17,6 +17,8 @@ const EXTEND_SLOW_MS = 160;
 const EXTEND_FAST_MS = 70;
 const EXTEND_FAST_AFTER_MS = 1000;
 const MAX_EXTEND_MINUTES = 24 * 60;
+// A double click creates a slot this long, starting where you clicked.
+const DOUBLE_CLICK_MINUTES = 30;
 // How long the finished selection stays on screen while the sheet opens.
 const SELECTED_LINGER_MS = 700;
 
@@ -294,6 +296,29 @@ export default function useDragToCreate({
     if (isOnEmptySpace(event)) event.preventDefault();
   };
 
+  // Double click on empty timeline: a half-hour event from the clicked time,
+  // straight into the create sheet — no drag needed.
+  const onDoubleClick = (event) => {
+    if (!isOnEmptySpace(event)) return;
+    cancel();
+
+    const { max } = latest.current.bounds;
+    const start = Math.min(minuteFromPointer(event.clientY), max - SNAP_MINUTES);
+    const end = start + DOUBLE_CLICK_MINUTES;
+
+    clearTimeout(lingerTimer.current);
+    setSelection({
+      phase: "selected",
+      start,
+      end,
+      anchor: start,
+      edge: 0,
+      pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
+    });
+    latest.current.onCommit(start, end);
+    lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
+  };
+
   const onPointerMove = (event) => {
     const current = drag.current;
     if (!current || event.pointerId !== current.pointerId) return;
@@ -406,6 +431,7 @@ export default function useDragToCreate({
       onPointerUp,
       onPointerCancel: cancel,
       onMouseDown,
+      onDoubleClick,
     },
   };
 }

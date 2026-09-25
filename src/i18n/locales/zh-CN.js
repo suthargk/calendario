@@ -46,7 +46,7 @@ export default {
   accentColor: "强调色",
   accentColorDescription: "选择日历强调色",
   scrollEventList: "滚动事件列表",
-  scrollEventListDescription: "根据当前时间自动滚动事件",
+  scrollEventListDescription: "自动滚动到当前或即将开始的事件",
   expandMultipleEvents: "展开多个事件",
   expandMultipleEventsDescription: "同时展开多个事件，而不折叠其他事件",
   timeFormat: "时间格式",

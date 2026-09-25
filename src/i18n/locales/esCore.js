@@ -53,8 +53,7 @@ export default {
     accentColor: "Color de acento",
     accentColorDescription: "Selecciona el color de acento",
     scrollEventList: "Desplazar lista de eventos",
-    scrollEventListDescription:
-      "Desplazar automáticamente según la hora actual",
+    scrollEventListDescription: "Desplázate automáticamente al evento actual o próximo",
     expandMultipleEvents: "Expandir varios eventos",
     expandMultipleEventsDescription:
       "Mantén varios eventos expandidos a la vez en lugar de cerrar los demás",

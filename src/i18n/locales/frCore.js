@@ -54,7 +54,7 @@ export default {
     accentColor: "Couleur d'accent",
     accentColorDescription: "Sélectionnez la couleur d'accent",
     scrollEventList: "Faire défiler la liste",
-    scrollEventListDescription: "Défilement automatique selon l'heure actuelle",
+    scrollEventListDescription: "Défilement automatique vers l'événement en cours ou à venir",
     expandMultipleEvents: "Développer plusieurs événements",
     expandMultipleEventsDescription:
       "Garder plusieurs événements développés au lieu de fermer les autres",

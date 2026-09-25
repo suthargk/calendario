@@ -52,7 +52,7 @@ export default {
     accentColor: "Akzentfarbe",
     accentColorDescription: "Akzentfarbe auswählen",
     scrollEventList: "Eventliste scrollen",
-    scrollEventListDescription: "Automatisch zur aktuellen Zeit scrollen",
+    scrollEventListDescription: "Automatisch zum aktuellen oder nächsten Termin scrollen",
     expandMultipleEvents: "Mehrere Events erweitern",
     expandMultipleEventsDescription:
       "Mehrere Events gleichzeitig geöffnet halten, statt andere zu schließen",

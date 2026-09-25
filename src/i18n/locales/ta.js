@@ -50,7 +50,7 @@ export default {
   accentColor: "உச்சரிப்பு நிறம்",
   accentColorDescription: "உங்கள் நாட்காட்டி உச்சரிப்பு நிறத்தைத் தேர்ந்தெடுக்கவும்",
   scrollEventList: "நிகழ்வு பட்டியலை உருட்டு",
-  scrollEventListDescription: "தற்போதைய நேரத்துடன் நிகழ்வை தானாக உருட்டு",
+  scrollEventListDescription: "தற்போதைய அல்லது அடுத்த நிகழ்வுக்கு தானாக உருட்டு",
   expandMultipleEvents: "பல நிகழ்வுகளை விரிவாக்கு",
   expandMultipleEventsDescription: "மற்றவைகளை மூடாமல் ஒரே நேரத்தில் பல நிகழ்வுகளை திறந்து வைக்கவும்",
   timeFormat: "நேர வடிவம்",

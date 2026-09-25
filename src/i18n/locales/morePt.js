@@ -216,7 +216,7 @@ export default {
   accentColor: "Cor de destaque",
   accentColorDescription: "Selecione a cor de destaque do calendário",
   scrollEventList: "Rolar lista de eventos",
-  scrollEventListDescription: "Rolar automaticamente até o evento do horário atual",
+  scrollEventListDescription: "Rolar automaticamente até o evento atual ou próximo",
   expandMultipleEvents: "Expandir vários eventos",
   expandMultipleEventsDescription: "Mantenha vários eventos expandidos ao mesmo tempo em vez de recolher os outros",
   timeFormat: "Formato de hora",

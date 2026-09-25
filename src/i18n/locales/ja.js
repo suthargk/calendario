@@ -49,7 +49,7 @@ export default {
   accentColor: "アクセントカラー",
   accentColorDescription: "カレンダーのアクセントカラーを選択",
   scrollEventList: "イベントリストをスクロール",
-  scrollEventListDescription: "現在時刻に合わせてイベントを自動スクロール",
+  scrollEventListDescription: "現在または次の予定まで自動スクロール",
   expandMultipleEvents: "複数のイベントを展開",
   expandMultipleEventsDescription: "他のイベントを閉じずに複数のイベントを同時に開いたままにする",
   timeFormat: "時刻形式",

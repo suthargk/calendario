@@ -53,7 +53,7 @@ export default {
     accentColor: "एक्सेंट रंग",
     accentColorDescription: "अपना कैलेंडर एक्सेंट रंग चुनें",
     scrollEventList: "इवेंट सूची स्क्रॉल करें",
-    scrollEventListDescription: "वर्तमान समय के साथ इवेंट ऑटो स्क्रॉल करें",
+    scrollEventListDescription: "वर्तमान या आगामी इवेंट तक ऑटो स्क्रॉल करें",
     expandMultipleEvents: "कई इवेंट खोलें",
     expandMultipleEventsDescription:
       "अन्य इवेंट बंद किए बिना एक साथ कई इवेंट खुले रखें",

@@ -84,7 +84,7 @@ export default {
     accentColor: "Accent color",
     accentColorDescription: "Select your calendar accent color",
     scrollEventList: "Scroll event list",
-    scrollEventListDescription: "Auto scroll event with current time",
+    scrollEventListDescription: "Auto scroll to the current or upcoming event",
     expandMultipleEvents: "Expand multiple events",
     expandMultipleEventsDescription:
       "Keep several events expanded at once instead of collapsing others",

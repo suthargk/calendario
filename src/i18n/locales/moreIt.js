@@ -216,7 +216,7 @@ export default {
   accentColor: "Colore di risalto",
   accentColorDescription: "Seleziona il colore di risalto del calendario",
   scrollEventList: "Scorri l'elenco degli eventi",
-  scrollEventListDescription: "Scorri automaticamente fino all'evento all'ora corrente",
+  scrollEventListDescription: "Scorri automaticamente fino all'evento in corso o successivo",
   expandMultipleEvents: "Espandi più eventi",
   expandMultipleEventsDescription: "Mantieni più eventi espansi contemporaneamente invece di comprimere gli altri",
   timeFormat: "Formato dell'ora",

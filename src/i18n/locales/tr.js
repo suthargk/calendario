@@ -49,7 +49,7 @@ export default {
   accentColor: "Vurgu rengi",
   accentColorDescription: "Takvim vurgu renginizi seçin",
   scrollEventList: "Etkinlik listesini kaydır",
-  scrollEventListDescription: "Geçerli saatle etkinlikleri otomatik kaydır",
+  scrollEventListDescription: "Geçerli veya sıradaki etkinliğe otomatik kaydır",
   expandMultipleEvents: "Birden çok etkinliği genişlet",
   expandMultipleEventsDescription: "Diğerlerini kapatmadan birden çok etkinliği aynı anda açık tut",
   timeFormat: "Saat biçimi",

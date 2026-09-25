@@ -47,7 +47,7 @@ export default {
   accentColor: "لون التمييز",
   accentColorDescription: "اختر لون تمييز التقويم",
   scrollEventList: "تمرير قائمة الأحداث",
-  scrollEventListDescription: "تمرير الأحداث تلقائياً مع الوقت الحالي",
+  scrollEventListDescription: "تمرير تلقائي إلى الحدث الحالي أو القادم",
   expandMultipleEvents: "توسيع عدة أحداث",
   expandMultipleEventsDescription: "احتفظ بعدة أحداث موسّعة في الوقت نفسه بدلاً من إغلاق البقية",
   timeFormat: "تنسيق الوقت",

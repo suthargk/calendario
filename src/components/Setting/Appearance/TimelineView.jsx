@@ -8,7 +8,10 @@ export const TIMELINE_VIEW_STORAGE_KEY = "timeline_view";
 export const TIMELINE_VIEW_CHANGE_EVENT = "timeline-view-change";
 
 export const getTimelineViewValue = () => {
-  return localStorage.getItem(TIMELINE_VIEW_STORAGE_KEY) === "true";
+  // default: on, until the user picks otherwise
+  const stored = localStorage.getItem(TIMELINE_VIEW_STORAGE_KEY);
+  if (stored === null) return true;
+  return stored === "true";
 };
 
 const TimelineView = () => {

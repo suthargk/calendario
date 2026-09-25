@@ -218,7 +218,7 @@ const TimelineViewPreview = ({ enabled }) => {
         </AnimatePresence>
       </div>
 
-      <div className={`flex items-start gap-2 rounded-lg border p-3 text-xs text-gray-600 dark:text-slate-300 ${accent.tint}`}>
+      <div className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
         <span className={accent.text}>
           <InfoIcon />
         </span>
