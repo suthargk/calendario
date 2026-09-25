@@ -194,18 +194,5 @@ export const computeAxis = (items, rangeStart, rangeMinutes) => {
   return { tops, yOf, minuteAt, total };
 };
 
-export const getHourRange = (spans, nowHour) => {
-  const hours = spans.flatMap((span) => [
-    Math.floor(span.start / 60),
-    // Ending exactly on the hour doesn't reach into the next one.
-    Math.floor(Math.max(span.end - 1, span.start) / 60),
-  ]);
-  if (nowHour !== null) hours.push(nowHour);
-  if (!hours.length) return null;
-
-  return {
-    first: Math.min(...hours),
-    // One trailing empty hour so the last card isn't flush with the bottom.
-    last: Math.min(Math.max(...hours) + 1, 23),
-  };
-};
+// The timeline always covers the whole day, 12 AM to 11 PM.
+export const HOUR_RANGE = { first: 0, last: 23 };

@@ -14,9 +14,9 @@ import {
   computeAxis,
   DEFAULT_CARD_PX,
   getEventSpan,
-  getHourRange,
   groupIntoClusters,
   HOUR_PX,
+  HOUR_RANGE,
   layoutCluster,
 } from "./timelineLayout";
 import useDragToCreate from "./useDragToCreate";
@@ -34,9 +34,10 @@ export const useNow = (intervalMs = 30000) => {
   return now;
 };
 
-// Reports the card's natural height back up; the layout depends on it, but
-// never feeds it back (the wrapper is content-sized).
-const MeasuredEvent = ({ id, top, onHeight, children }) => {
+// A card fills its whole time span (`minHeight`, from the event's duration),
+// growing past it only when it expands. Its height is reported back up for the
+// layout, which never feeds into minHeight, so collapsing shrinks it again.
+const MeasuredEvent = ({ id, top, minHeight, onHeight, children }) => {
   const ref = useRef(null);
 
   useLayoutEffect(() => {
@@ -54,8 +55,11 @@ const MeasuredEvent = ({ id, top, onHeight, children }) => {
     <div
       ref={ref}
       data-timeline-item
-      style={{ top, left: RAIL_LEFT }}
-      className="absolute right-0 z-[1]"
+      style={{ top, left: RAIL_LEFT, minHeight }}
+      // The wrapper's child is the card's ref div and its child the card
+      // itself; both stretch to the wrapper's min-height. The card is a <button>,
+      // which would centre its content vertically once taller than it needs.
+      className="absolute right-0 z-[1] flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div>button]:flex-1 [&>div>button]:!flex [&>div>button]:flex-col [&>div>button]:justify-start"
     >
       {children}
     </div>
@@ -148,7 +152,7 @@ export const TimelineDay = ({
   const allDayEvents = eventList.filter((event) => !event.start?.dateTime);
   const timedEvents = eventList.filter((event) => event.start?.dateTime);
   const spans = timedEvents.map((event) => getEventSpan(event, viewedDay));
-  const range = getHourRange(spans, nowHour);
+  const range = HOUR_RANGE;
 
   const allDayRow = allDayEvents.length > 0 && (
     <AllDayRow>{allDayEvents.map(renderEvent)}</AllDayRow>
@@ -197,11 +201,22 @@ export const TimelineDay = ({
     overlayEvents = openCluster ? openCluster.spans.map((span) => span.event) : [];
 
     const rangeMinutes = (range.last - range.first + 1) * 60;
-    // Minutes into the day → the Date the create form is seeded with.
-    const toDate = (minute) =>
-      minute >= 1440
-        ? viewedDay.add(1, "day").toDate()
-        : viewedDay.hour(Math.floor(minute / 60)).minute(minute % 60).toDate();
+    // Minutes from the viewed day's midnight (negative, or 1440 and beyond, for
+    // the neighboring days) → the Date the create form is seeded with.
+    const toDate = (minute) => {
+      const dayOffset = Math.floor(minute / 1440);
+      const minuteOfDay = minute - dayOffset * 1440;
+      return viewedDay
+        .add(dayOffset, "day")
+        .hour(Math.floor(minuteOfDay / 60))
+        .minute(minuteOfDay % 60)
+        .toDate();
+    };
+    // "9:00 PM", or "Sep 24, 3:00 AM" once the range leaves the viewed day.
+    const formatSelectionTime = (minute) => {
+      const { time, shortDate } = formatEventDateTime(toDate(minute), timeFormat);
+      return minute >= 0 && minute < 1440 ? time : `${shortDate}, ${time}`;
+    };
 
     dragAxis = {
       // Pointer offset from the grid's top (in the axis's drawing direction) → minute.
@@ -272,26 +287,26 @@ export const TimelineDay = ({
               key={cluster.id}
               id={event.id}
               top={isSortByAsc ? top : total - top - height}
+              minHeight={Math.max((cluster.end - cluster.start) * perMinute - CARD_GAP, 0)}
               onHeight={handleHeight}
             >
               {renderEvent(event)}
             </MeasuredEvent>
           );
         })}
-        {selection && (
-          <SelectionBlock
-            top={Math.min(
-              flip(yOf(selection.start - rangeStart)),
-              flip(yOf(selection.end - rangeStart)),
-            )}
-            height={Math.abs(
-              yOf(selection.end - rangeStart) - yOf(selection.start - rangeStart),
-            )}
-            label={`${formatEventDateTime(toDate(selection.start), timeFormat).time} – ${
-              formatEventDateTime(toDate(selection.end), timeFormat).time
-            }`}
-          />
-        )}
+        {selection && (() => {
+          // Drawn only where it overlaps this day; the label carries the rest.
+          const from = Math.max(selection.start, rangeStart) - rangeStart;
+          const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
+
+          return (
+            <SelectionBlock
+              top={Math.min(flip(yOf(from)), flip(yOf(to)))}
+              height={Math.abs(yOf(to) - yOf(from))}
+              label={`${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`}
+            />
+          );
+        })()}
         {nowHour !== null && (
           <NowMarker now={now} top={flip(yOf(nowMinute - rangeStart))} />
         )}

@@ -10,6 +10,13 @@ const TOUCH_HOLD_MS = 300;
 const TOUCH_SLOP_PX = 8;
 const AUTOSCROLL_EDGE_PX = 28;
 const AUTOSCROLL_STEP_PX = 10;
+// Holding the pointer at the very bottom (top) of the day, once the list can't
+// scroll any further, keeps pushing the end (start) into the next (previous)
+// day: a step every EXTEND_SLOW_MS at first, then faster after EXTEND_FAST_AFTER_MS.
+const EXTEND_SLOW_MS = 160;
+const EXTEND_FAST_MS = 70;
+const EXTEND_FAST_AFTER_MS = 1000;
+const MAX_EXTEND_MINUTES = 24 * 60;
 // How long the finished selection stays on screen while the sheet opens.
 const SELECTED_LINGER_MS = 700;
 
@@ -19,6 +26,8 @@ const snap = (minute) => Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
 // the bounds — dragging up or down gives the same range, and a drag that ends
 // on the snap it started on still yields one 15-minute slot.
 const toRange = (from, to, { min, max }) => {
+  min -= MAX_EXTEND_MINUTES;
+  max += MAX_EXTEND_MINUTES;
   let start = Math.min(from, to);
   let end = Math.max(from, to);
   if (start === end) {
@@ -32,6 +41,9 @@ const toRange = (from, to, { min, max }) => {
 // release to get the snapped range. This hook owns only the gesture and its
 // state; the caller maps pixels to time (`minuteAt`) and decides what to do
 // with the finished range (`onCommit`).
+//
+// A range can run past midnight (or before 12 AM) — minutes are then beyond
+// the day's 0..1440 — so the caller must handle values outside `bounds`.
 //
 // state: idle (selection === null) → dragging → selected (briefly) → idle,
 // or → cancelled (Escape, pointer leaving the list, browser cancel) → idle.
@@ -85,11 +97,49 @@ export default function useDragToCreate({
     setSelection(null);
   }, [gridRef]);
 
+  // The time under the pointer, plus any overflow into the neighboring day
+  // (only while the pointer is pinned at that edge of the grid).
+  const resolveEnd = (current, clientY) => {
+    const { min, max } = latest.current.bounds;
+    const end = minuteFromPointer(clientY);
+    if (current.extra > 0 && end === max) return end + current.extra;
+    if (current.extra < 0 && end === min) return end + current.extra;
+    return end;
+  };
+
+  // +1 at the bottom edge, -1 at the top edge — but only once the list is
+  // scrolled all the way there, otherwise it's autoscroll's job.
+  const getExtendDirection = (current) => {
+    const scroller = current.scroller;
+    if (!scroller) return 0;
+    const rect = scroller.getBoundingClientRect();
+    const atBottom =
+      scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if (atBottom && current.clientY > rect.bottom - AUTOSCROLL_EDGE_PX) return 1;
+    if (scroller.scrollTop <= 0 && current.clientY < rect.top + AUTOSCROLL_EDGE_PX) return -1;
+    return 0;
+  };
+
+  const updateExtension = (current, elapsed) => {
+    const direction = getExtendDirection(current);
+    if (!direction) {
+      current.holdMs = 0;
+      current.extra = 0;
+      return;
+    }
+    current.holdMs += elapsed;
+    const slowSteps = Math.min(current.holdMs, EXTEND_FAST_AFTER_MS) / EXTEND_SLOW_MS;
+    const fastSteps = Math.max(current.holdMs - EXTEND_FAST_AFTER_MS, 0) / EXTEND_FAST_MS;
+    const steps = Math.floor(slowSteps + fastSteps);
+    current.extra =
+      direction * Math.min(steps * SNAP_MINUTES, MAX_EXTEND_MINUTES);
+  };
+
   const update = (clientY) => {
     const current = drag.current;
     if (!current?.engaged) return;
     current.clientY = clientY;
-    const end = minuteFromPointer(clientY);
+    const end = resolveEnd(current, clientY);
     setSelection({
       phase: "dragging",
       ...toRange(current.startMinute, end, latest.current.bounds),
@@ -110,6 +160,9 @@ export default function useDragToCreate({
         scroller.scrollTop += AUTOSCROLL_STEP_PX;
       }
     }
+    const now = performance.now();
+    updateExtension(current, now - (current.lastTick ?? now));
+    current.lastTick = now;
     update(current.clientY);
     frame.current = requestAnimationFrame(autoscroll);
   };
@@ -155,6 +208,9 @@ export default function useDragToCreate({
       engaged: false,
       captured: false,
       holdTimer: 0,
+      extra: 0,
+      holdMs: 0,
+      lastTick: null,
     };
 
     if (isTouch) {
@@ -220,7 +276,7 @@ export default function useDragToCreate({
       return;
     }
 
-    const end = minuteFromPointer(event.clientY);
+    const end = resolveEnd(current, event.clientY);
     const range = toRange(current.startMinute, end, latest.current.bounds);
     const { onCommit: commit } = latest.current;
 
