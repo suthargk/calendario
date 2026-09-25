@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+const SNAP_MINUTES = 15;
+// A mouse press turns into a drag after this much movement; anything less is
+// still a plain click.
+const MOUSE_THRESHOLD_PX = 4;
+// Touch has to survive scrolling, so a drag only starts after a short hold
+// (and a swipe before that is left alone to scroll the list).
+const TOUCH_HOLD_MS = 300;
+const TOUCH_SLOP_PX = 8;
+const AUTOSCROLL_EDGE_PX = 28;
+const AUTOSCROLL_STEP_PX = 10;
+// How long the finished selection stays on screen while the sheet opens.
+const SELECTED_LINGER_MS = 700;
+
+const snap = (minute) => Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
+
+// Turns "pressed at a, released at b" into an ordered, snapped range inside
+// the bounds — dragging up or down gives the same range, and a drag that ends
+// on the snap it started on still yields one 15-minute slot.
+const toRange = (from, to, { min, max }) => {
+  let start = Math.min(from, to);
+  let end = Math.max(from, to);
+  if (start === end) {
+    if (to >= from) end = Math.min(start + SNAP_MINUTES, max);
+    else start = Math.max(end - SNAP_MINUTES, min);
+  }
+  return { start, end };
+};
+
+// Drag-to-create on the day timeline: press an empty spot, drag vertically,
+// release to get the snapped range. This hook owns only the gesture and its
+// state; the caller maps pixels to time (`minuteAt`) and decides what to do
+// with the finished range (`onCommit`).
+//
+// state: idle (selection === null) → dragging → selected (briefly) → idle,
+// or → cancelled (Escape, pointer leaving the list, browser cancel) → idle.
+export default function useDragToCreate({
+  enabled,
+  gridRef,
+  // px inside the grid, from its left edge, before which presses are ignored
+  // (the hour labels)
+  insetLeft,
+  // pointer offset within the grid (px, from its top) → minute in the day
+  minuteAt,
+  bounds,
+  onCommit,
+}) {
+  const [selection, setSelection] = useState(null);
+  const drag = useRef(null);
+  const frame = useRef(0);
+  const lingerTimer = useRef(0);
+  // Read by the (non-React) touchmove listener below.
+  const isDraggingRef = useRef(false);
+
+  const latest = useRef({});
+  latest.current = { minuteAt, bounds, onCommit };
+
+  const clampSnap = (minute) => {
+    const { min, max } = latest.current.bounds;
+    return Math.min(Math.max(snap(minute), min), max);
+  };
+
+  const minuteFromPointer = useCallback((clientY) => {
+    const rect = gridRef.current.getBoundingClientRect();
+    return clampSnap(latest.current.minuteAt(clientY - rect.top));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gridRef]);
+
+  const stopAutoscroll = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  };
+
+  const cancel = useCallback(() => {
+    const current = drag.current;
+    if (!current) return;
+    clearTimeout(current.holdTimer);
+    stopAutoscroll();
+    if (current.captured && gridRef.current?.hasPointerCapture?.(current.pointerId)) {
+      gridRef.current.releasePointerCapture(current.pointerId);
+    }
+    drag.current = null;
+    isDraggingRef.current = false;
+    setSelection(null);
+  }, [gridRef]);
+
+  const update = (clientY) => {
+    const current = drag.current;
+    if (!current?.engaged) return;
+    current.clientY = clientY;
+    const end = minuteFromPointer(clientY);
+    setSelection({
+      phase: "dragging",
+      ...toRange(current.startMinute, end, latest.current.bounds),
+    });
+  };
+
+  // While the pointer sits near the list's top/bottom edge, keep scrolling it
+  // (and re-reading the time under the pointer as the content moves).
+  const autoscroll = () => {
+    const current = drag.current;
+    if (!current?.engaged) return;
+    const scroller = current.scroller;
+    if (scroller) {
+      const rect = scroller.getBoundingClientRect();
+      if (current.clientY < rect.top + AUTOSCROLL_EDGE_PX) {
+        scroller.scrollTop -= AUTOSCROLL_STEP_PX;
+      } else if (current.clientY > rect.bottom - AUTOSCROLL_EDGE_PX) {
+        scroller.scrollTop += AUTOSCROLL_STEP_PX;
+      }
+    }
+    update(current.clientY);
+    frame.current = requestAnimationFrame(autoscroll);
+  };
+
+  const engage = (event) => {
+    const current = drag.current;
+    if (!current || current.engaged) return;
+    current.engaged = true;
+    isDraggingRef.current = true;
+    if (!current.captured) {
+      gridRef.current.setPointerCapture(current.pointerId);
+      current.captured = true;
+    }
+    update(event?.clientY ?? current.clientY);
+    frame.current = requestAnimationFrame(autoscroll);
+  };
+
+  const isOnEmptySpace = (event) => {
+    if (!enabled || event.isPrimary === false) return false;
+    // Mouse events (pointerType undefined on mousedown) need the left button.
+    if (event.pointerType !== "touch" && event.pointerType !== "pen" && event.button !== 0) {
+      return false;
+    }
+    // Cards, cluster cells and links keep their own click behavior.
+    if (event.target.closest("button, a, [data-timeline-item]")) return false;
+    const rect = gridRef.current.getBoundingClientRect();
+    return event.clientX >= rect.left + insetLeft;
+  };
+
+  const onPointerDown = (event) => {
+    if (!isOnEmptySpace(event)) return;
+    cancel();
+
+    const isTouch = event.pointerType !== "mouse";
+    drag.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      originX: event.clientX,
+      originY: event.clientY,
+      clientY: event.clientY,
+      startMinute: minuteFromPointer(event.clientY),
+      scroller: gridRef.current.closest(".overflow-auto"),
+      engaged: false,
+      captured: false,
+      holdTimer: 0,
+    };
+
+    if (isTouch) {
+      const current = drag.current;
+      current.holdTimer = setTimeout(() => engage(), TOUCH_HOLD_MS);
+    } else {
+      // Capture straight away so the drag keeps reporting when the pointer
+      // leaves the grid.
+      gridRef.current.setPointerCapture(event.pointerId);
+      drag.current.captured = true;
+    }
+  };
+
+  // Stops the browser starting a text selection under the drag.
+  const onMouseDown = (event) => {
+    if (isOnEmptySpace(event)) event.preventDefault();
+  };
+
+  const onPointerMove = (event) => {
+    const current = drag.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+
+    const moved = Math.hypot(
+      event.clientX - current.originX,
+      event.clientY - current.originY,
+    );
+
+    if (!current.engaged) {
+      if (current.pointerType !== "mouse") {
+        // Swiped before the hold finished: it's a scroll, not a drag.
+        if (moved > TOUCH_SLOP_PX) cancel();
+        return;
+      }
+      if (moved < MOUSE_THRESHOLD_PX) return;
+      engage(event);
+    }
+
+    // Leaving the list altogether abandons the drag.
+    const scroller = current.scroller;
+    if (scroller) {
+      const rect = scroller.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      ) {
+        cancel();
+        return;
+      }
+    }
+
+    update(event.clientY);
+  };
+
+  const onPointerUp = (event) => {
+    const current = drag.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+
+    if (!current.engaged) {
+      // Never became a drag: an ordinary click on the timeline.
+      cancel();
+      return;
+    }
+
+    const end = minuteFromPointer(event.clientY);
+    const range = toRange(current.startMinute, end, latest.current.bounds);
+    const { onCommit: commit } = latest.current;
+
+    clearTimeout(current.holdTimer);
+    stopAutoscroll();
+    if (gridRef.current?.hasPointerCapture?.(current.pointerId)) {
+      gridRef.current.releasePointerCapture(current.pointerId);
+    }
+    drag.current = null;
+    isDraggingRef.current = false;
+
+    setSelection({ phase: "selected", ...range });
+    commit(range.start, range.end);
+    lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
+  };
+
+  useEffect(() => {
+    if (!selection) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      clearTimeout(lingerTimer.current);
+      cancel();
+      // After release there's no drag left to cancel, only the lingering box.
+      setSelection(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selection, cancel]);
+
+  // Once a touch drag is running, the page must not scroll under the finger.
+  // React's touchmove is passive, so this needs a native listener.
+  useEffect(() => {
+    const element = gridRef.current;
+    if (!element) return undefined;
+    const onTouchMove = (event) => {
+      if (isDraggingRef.current) event.preventDefault();
+    };
+    element.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => element.removeEventListener("touchmove", onTouchMove);
+  });
+
+  useEffect(
+    () => () => {
+      clearTimeout(lingerTimer.current);
+      clearTimeout(drag.current?.holdTimer);
+      stopAutoscroll();
+    },
+    [],
+  );
+
+  return {
+    selection,
+    isDragging: selection?.phase === "dragging",
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel: cancel,
+      onMouseDown,
+    },
+  };
+}

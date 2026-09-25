@@ -178,7 +178,20 @@ export const computeAxis = (items, rangeStart, rangeMinutes) => {
     return y0 + ((minute - t0) / (t1 - t0)) * (y1 - y0);
   };
 
-  return { tops, yOf, total };
+  // The inverse of yOf: which minute a y offset falls on (used to turn a
+  // pointer position into a time). Inside a tail — height that takes no time —
+  // it resolves to the moment the tail hangs off.
+  const minuteAt = (offset) => {
+    const last = points[points.length - 1];
+    if (offset >= last[1]) return last[0] + (offset - last[1]) / PER_MINUTE;
+    const index = points.findIndex(([, py]) => py >= offset);
+    if (index <= 0) return offset / PER_MINUTE;
+    const [t0, y0] = points[index - 1];
+    const [t1, y1] = points[index];
+    return y1 === y0 ? t1 : t0 + ((offset - y0) / (y1 - y0)) * (t1 - t0);
+  };
+
+  return { tops, yOf, minuteAt, total };
 };
 
 export const getHourRange = (spans, nowHour) => {

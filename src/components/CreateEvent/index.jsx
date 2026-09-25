@@ -138,6 +138,7 @@ const OverlaySheet = ({ view, level, isTop, label, onDismiss, children }) => {
 
 const SheetContent = ({
   selectedDate,
+  initialRange,
   provider,
   preferredCalendar,
   googleCalendars,
@@ -159,6 +160,7 @@ const SheetContent = ({
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
     createInitialForm({
       selectedDate,
+      initialRange,
       ...getDefaultCalendarState(googleCalendars, outlookCalendars, provider, preferredCalendar),
     }),
   );

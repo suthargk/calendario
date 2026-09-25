@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import dayjs from "dayjs";
+import { useSelector } from "react-redux";
 
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import { useTranslation } from "../../../../i18n";
+import { openCreateEventWithRange } from "../../../CreateEvent/createEventEvents";
+import useAccentClasses from "../../../common/useAccentClasses";
 import { formatEventDateTime } from "../../../../utils/timeFormat";
 import { ClusterOverlay, TimelineCluster } from "./TimelineCluster";
 import {
@@ -16,6 +19,7 @@ import {
   HOUR_PX,
   layoutCluster,
 } from "./timelineLayout";
+import useDragToCreate from "./useDragToCreate";
 
 const RAIL_LEFT = 64;
 
@@ -49,6 +53,7 @@ const MeasuredEvent = ({ id, top, onHeight, children }) => {
   return (
     <div
       ref={ref}
+      data-timeline-item
       style={{ top, left: RAIL_LEFT }}
       className="absolute right-0 z-[1]"
     >
@@ -70,6 +75,24 @@ const NowMarker = ({ now, top }) => {
       <span className="h-px flex-1 bg-rose-500" />
       <span className="shrink-0 rounded-full bg-rose-500 px-3 py-1 text-[11px] font-medium leading-none text-white">
         {t("now")} • {formatEventDateTime(now, timeFormat).time}
+      </span>
+    </div>
+  );
+};
+
+// The highlighted range while dragging out a new event (and for a moment
+// after release, as the create sheet opens).
+const SelectionBlock = ({ top, height, label }) => {
+  const accent = useAccentClasses();
+
+  return (
+    <div
+      role="status"
+      style={{ top, height: Math.max(height, 18), left: RAIL_LEFT }}
+      className={`pointer-events-none absolute right-0 z-[5] flex items-center justify-center overflow-hidden rounded-xl border-2 ${accent.border} ${accent.fill} bg-opacity-25 dark:bg-opacity-30`}
+    >
+      <span className={`truncate px-2 text-xs font-medium ${accent.text} dark:text-slate-100`}>
+        {label}
       </span>
     </div>
   );
@@ -131,7 +154,8 @@ export const TimelineDay = ({
     <AllDayRow>{allDayEvents.map(renderEvent)}</AllDayRow>
   );
 
-  let grid = null;
+  let renderGrid = null;
+  let dragAxis = null;
   let overlayEvents = [];
   if (range) {
     const rangeStart = range.first * 60;
@@ -141,7 +165,7 @@ export const TimelineDay = ({
       layout: cluster.spans.length > 1 ? layoutCluster(cluster) : null,
     }));
 
-    const { tops, yOf, total } = computeAxis(
+    const { tops, yOf, minuteAt, total } = computeAxis(
       clusters.map((cluster) => {
         const { layout } = cluster;
         const single = cluster.spans[0];
@@ -172,8 +196,27 @@ export const TimelineDay = ({
     const openCluster = clusters.find((cluster) => cluster.id === overlay?.clusterId);
     overlayEvents = openCluster ? openCluster.spans.map((span) => span.event) : [];
 
-    grid = (
-      <div className="relative" style={{ height: total }}>
+    const rangeMinutes = (range.last - range.first + 1) * 60;
+    // Minutes into the day → the Date the create form is seeded with.
+    const toDate = (minute) =>
+      minute >= 1440
+        ? viewedDay.add(1, "day").toDate()
+        : viewedDay.hour(Math.floor(minute / 60)).minute(minute % 60).toDate();
+
+    dragAxis = {
+      // Pointer offset from the grid's top (in the axis's drawing direction) → minute.
+      minuteAt: (offset) => rangeStart + minuteAt(flip(offset)),
+      bounds: { min: rangeStart, max: rangeStart + rangeMinutes },
+      commit: (start, end) => openCreateEventWithRange(toDate(start), toDate(end)),
+    };
+
+    renderGrid = ({ gridRef, selection, isDragging, handlers }) => (
+      <div
+        ref={gridRef}
+        {...handlers}
+        className={`relative ${isDragging ? "select-none" : ""}`}
+        style={{ height: total, cursor: isDragging ? "ns-resize" : undefined }}
+      >
         <div
           style={{ left: RAIL_LEFT }}
           className="absolute inset-y-0 border-l border-gray-300 dark:border-slate-700"
@@ -235,12 +278,41 @@ export const TimelineDay = ({
             </MeasuredEvent>
           );
         })}
+        {selection && (
+          <SelectionBlock
+            top={Math.min(
+              flip(yOf(selection.start - rangeStart)),
+              flip(yOf(selection.end - rangeStart)),
+            )}
+            height={Math.abs(
+              yOf(selection.end - rangeStart) - yOf(selection.start - rangeStart),
+            )}
+            label={`${formatEventDateTime(toDate(selection.start), timeFormat).time} – ${
+              formatEventDateTime(toDate(selection.end), timeFormat).time
+            }`}
+          />
+        )}
         {nowHour !== null && (
           <NowMarker now={now} top={flip(yOf(nowMinute - rangeStart))} />
         )}
       </div>
     );
   }
+
+  // Creating needs a connected account; without one the sheet wouldn't open.
+  const canCreate = useSelector(
+    (state) => state.user.isSignedIn || state.outlookUser.isSignedIn,
+  );
+  const gridRef = useRef(null);
+  const drag = useDragToCreate({
+    enabled: canCreate && Boolean(dragAxis),
+    gridRef,
+    insetLeft: RAIL_LEFT,
+    minuteAt: dragAxis?.minuteAt ?? (() => 0),
+    bounds: dragAxis?.bounds ?? { min: 0, max: 0 },
+    onCommit: dragAxis?.commit ?? (() => {}),
+  });
+  const grid = renderGrid?.({ gridRef, ...drag });
 
   return (
     <div className="pt-2">

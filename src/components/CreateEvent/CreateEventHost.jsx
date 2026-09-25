@@ -107,6 +107,9 @@ const CreateEventHost = ({
   // The day selected when the sheet opened; kept while it's open so the
   // form's defaults don't shift if the calendar changes underneath it.
   const [openedOnDate, setOpenedOnDate] = useState(currentFullDate);
+  // A time range picked by dragging on the day timeline, or null for the
+  // default (see openCreateEventWithRange).
+  const [openedRange, setOpenedRange] = useState(null);
   // The last calendar the user picked, read fresh from storage each time the
   // sheet opens (see CalendarView, which writes it back on Done) so the
   // sheet reopens on it — even after the whole popup was closed and reopened.
@@ -142,11 +145,13 @@ const CreateEventHost = ({
   const contacts = useMemo(() => getContacts(confirmedEventList), [confirmedEventList]);
 
   useEffect(() => {
-    const handleOpen = async () => {
+    const handleOpen = async (event) => {
       if (!isGoogleSignedIn && !isOutlookSignedIn) return;
+      const range = event.detail?.range ?? null;
       const stored = await getStorageValue(LAST_SELECTED_CALENDAR_KEY, null);
       setPreferredCalendar(stored);
       setOpenedOnDate(currentFullDate);
+      setOpenedRange(range);
       setIsOpen(true);
     };
     window.addEventListener(OPEN_CREATE_EVENT, handleOpen);
@@ -185,6 +190,7 @@ const CreateEventHost = ({
         onClose={() => setIsOpen(false)}
         onCreated={handleCreated}
         selectedDate={openedOnDate}
+        initialRange={openedRange}
         provider={defaultProvider}
         preferredCalendar={preferredCalendar}
         googleCalendars={googleCalendars}
