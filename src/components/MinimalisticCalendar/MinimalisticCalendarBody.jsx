@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { motion } from 'framer-motion';
 import { connect } from 'react-redux';
@@ -10,7 +10,15 @@ import { bgColor } from '../../color';
 import { useTranslation } from '../../i18n';
 import DayCell from './parts/DayCell';
 import DayStripNavButton from './parts/DayStripNavButton';
-import { CELL_HEIGHT, CELL_WIDTH, STRIP_RADIUS } from './parts/stripConstants';
+import useTimelineView from '../../hooks/useTimelineView';
+import { getEventSortByTime, getSelectedDateEvents } from '../../utils';
+import {
+  CELL_HEIGHT,
+  CELL_HEIGHT_WITH_DOTS,
+  CELL_WIDTH,
+  MAX_DAY_DOTS,
+  STRIP_RADIUS,
+} from './parts/stripConstants';
 import useDateNavigation from './parts/useDateNavigation';
 import useDaySlideAnimation from './parts/useDaySlideAnimation';
 import { getPrevNextFiveDates } from './utils';
@@ -23,10 +31,14 @@ const MinimalisticCalendarBody = ({
   dispatch,
   daysInPreviousMonth,
   daysInMonth,
+  confirmedEventList,
+  cancelledEventList,
   setIsEventSectionLoading,
   setIsHolidaySectionLoading,
 }) => {
   const { language, t } = useTranslation();
+  const isTimelineView = useTimelineView();
+  const cellHeight = isTimelineView ? CELL_HEIGHT_WITH_DOTS : CELL_HEIGHT;
   const { accentColor } = useContext(AccentColorContext);
 
   const slideX = useDaySlideAnimation({ currentDate, currentMonth, currentYear });
@@ -46,6 +58,41 @@ const MinimalisticCalendarBody = ({
     radius: STRIP_RADIUS,
   });
 
+  // Under each date in Timeline view: a dot for a single event, two for
+  // several, none for an empty day. Coloured like the event (the first two by
+  // start time). Only the loaded month has events to show, so days spilling
+  // into a neighboring month stay bare until that month is loaded.
+  const dotsByIndex = useMemo(() => {
+    if (!isTimelineView) return null;
+
+    return prevNextFiveDates.map((dateObj) => {
+      const monthOffset = dateObj.isPrevMonthDate ? -1 : dateObj.isNextMonthDate ? 1 : 0;
+      const day = new Date(currentYear, currentMonth + monthOffset, dateObj.date);
+      const events = getEventSortByTime(
+        getSelectedDateEvents(confirmedEventList, cancelledEventList, {
+          year: day.getFullYear(),
+          month: day.getMonth(),
+          date: day.getDate(),
+        }),
+        true,
+      );
+
+      return events.slice(0, MAX_DAY_DOTS).map((event) => event.color);
+    });
+    // prevNextFiveDates is rebuilt every render from the values below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isTimelineView,
+    confirmedEventList,
+    cancelledEventList,
+    currentDate,
+    currentDay,
+    currentMonth,
+    currentYear,
+    daysInPreviousMonth,
+    daysInMonth,
+  ]);
+
   const renderDayCell = (dateObj, index, isPillCopy) => (
     <DayCell
       key={dateObj.date}
@@ -54,6 +101,8 @@ const MinimalisticCalendarBody = ({
       slideX={slideX}
       isPillCopy={isPillCopy}
       language={language}
+      cellHeight={cellHeight}
+      dots={dotsByIndex?.[index]}
       onSelect={isPillCopy ? undefined : () => handleUserSelectDate(dateObj)}
     />
   );
@@ -83,7 +132,7 @@ const MinimalisticCalendarBody = ({
         <div
           style={{
             width: `${CELL_WIDTH}px`,
-            height: `${CELL_HEIGHT}px`,
+            height: `${cellHeight}px`,
             transform: "translateX(-50%)",
           }}
           className={`absolute top-0 left-1/2 rounded-lg overflow-hidden pointer-events-none ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
@@ -123,6 +172,8 @@ const mapStateToProps = (state) => {
     currentDay: state.calendar.day,
     daysInPreviousMonth: state.calendar.daysInPreviousMonth,
     daysInMonth: state.calendar.daysInMonth,
+    confirmedEventList: state.events.confirmedEventList,
+    cancelledEventList: state.events.cancelledEventList,
   };
 };
 

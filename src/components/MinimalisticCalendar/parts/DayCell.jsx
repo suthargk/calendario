@@ -1,5 +1,6 @@
 import { motion, useTransform } from "framer-motion";
 
+import { bgColor } from "../../../color";
 import { CELL_HEIGHT, CELL_WIDTH, STRIP_RADIUS } from "./stripConstants";
 
 // Rendered twice per date — once in the sliding base row, once in the
@@ -7,7 +8,18 @@ import { CELL_HEIGHT, CELL_WIDTH, STRIP_RADIUS } from "./stripConstants";
 // derive identical scale/opacity from slideX or the pill mask misaligns.
 // Cells shrink and dim with their live distance from the strip's center,
 // giving the row its chained, receding look while it slides.
-const DayCell = ({ dateObj, index, slideX, isPillCopy, language, onSelect }) => {
+// `dots` is undefined when the row isn't shown (plain list view), an empty
+// array for a day with no events, otherwise one event color per dot.
+const DayCell = ({
+  dateObj,
+  index,
+  slideX,
+  isPillCopy,
+  language,
+  onSelect,
+  cellHeight = CELL_HEIGHT,
+  dots,
+}) => {
   const cellDistance = (x) =>
     Math.abs((index - STRIP_RADIUS) * CELL_WIDTH + x) / CELL_WIDTH;
   const scale = useTransform(slideX, (x) =>
@@ -21,7 +33,7 @@ const DayCell = ({ dateObj, index, slideX, isPillCopy, language, onSelect }) => 
     <motion.div
       style={{
         minWidth: `${CELL_WIDTH}px`,
-        height: `${CELL_HEIGHT}px`,
+        height: `${cellHeight}px`,
         scale,
         opacity,
       }}
@@ -42,6 +54,22 @@ const DayCell = ({ dateObj, index, slideX, isPillCopy, language, onSelect }) => 
       <div className="text-lg leading-none">
         {String(dateObj.date).padStart(2, "0")}
       </div>
+      {dots && (
+        <div className="flex h-1.5 items-center gap-1" aria-hidden="true">
+          {dots.map((color, i) => (
+            <span
+              key={i}
+              // On the selection pill (accent-colored) the dots go white, or an
+              // event in the accent color would vanish into it.
+              className={`h-1.5 w-1.5 rounded-full ${
+                isPillCopy
+                  ? "bg-white"
+                  : `${bgColor[color]?.light ?? "bg-gray-400"} ${bgColor[color]?.darkMode ?? ""}`
+              }`}
+            />
+          ))}
+        </div>
+      )}
     </motion.div>
   );
 };
