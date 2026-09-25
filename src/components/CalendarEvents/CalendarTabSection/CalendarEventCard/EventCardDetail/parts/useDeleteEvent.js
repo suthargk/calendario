@@ -7,18 +7,38 @@ import {
   deleteFollowingEvents,
   fetchGoogleEventById,
 } from "../../../../../../store/services";
+import { ADD_EVENTS } from "../../../../../../store/actions";
+import store from "../../../../../../store/reducers";
 import { fetchEventsAPI } from "../../../../../../store/services/utils";
 import { getISOReplaceMilliSeconds, getNormalizeRecurrenceStatusListInString } from "../../../../../../utils";
+
+// Takes a one-off event out of the store straight away, so it disappears the
+// moment the delete goes through instead of lingering until the background
+// refresh lands. Recurring events are left to that refresh — which
+// occurrences survive depends on the rule, and the server is the one to say.
+const removeOneOffEventFromStore = (event) => {
+  if (event.recurringEventId || event.recurrence) return;
+
+  const { confirmedEventList, cancelledEventList } = store.getState().events;
+  store.dispatch({
+    type: ADD_EVENTS,
+    payload: {
+      items: [...confirmedEventList, ...cancelledEventList].filter(
+        (item) => item.id !== event.id,
+      ),
+    },
+  });
+};
 
 // Owns the delete-event flow: the scope radio (this occurrence / this and
 // following / the whole series), the confirm alert's open state, and the
 // actual delete/deleteFollowing API calls with their differing Google vs.
-// Outlook shapes.
+// Outlook shapes. The list is refreshed in the background afterwards (no
+// loading skeleton — fetchEventsAPI's default setter is a no-op).
 export default function useDeleteEvent({
   userSelectedFullDate,
   currentYear,
   currentMonth,
-  setIsEventSectionLoading,
 }) {
   const [isAlertOverlayOpen, setIsAlertOverlayOpen] = useState(false);
   const [isButtonLoading, setIsButtonLoading] = useState(false);
@@ -53,7 +73,7 @@ export default function useDeleteEvent({
           untilDate: dayBeforeSelected.format("YYYY-MM-DD"),
         }).then(() => {
           setIsAlertOverlayOpen(false);
-          fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+          fetchEventsAPI(currentYear, currentMonth);
         });
       } else {
         const userSelectedDateFormat =
@@ -81,7 +101,7 @@ export default function useDeleteEvent({
           })
           .then(() => {
             setIsAlertOverlayOpen(false);
-            fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+            fetchEventsAPI(currentYear, currentMonth);
           })
           .catch((err) => {
             console.log(err);
@@ -97,7 +117,8 @@ export default function useDeleteEvent({
         provider: event.provider || "google",
       }).then(() => {
         setIsAlertOverlayOpen(false);
-        fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
+        if (radioButtonValue === "this_event") removeOneOffEventFromStore(event);
+        fetchEventsAPI(currentYear, currentMonth);
       });
     }
   };

@@ -176,8 +176,18 @@ const CreateEventHost = ({
         : setCalendarEnabled(form.calendarId, true));
     }
 
-    fetchEventsAPI(target.year(), target.month(), setIsEventSectionLoading);
-    if (target.month() !== currentFullDate.month || target.year() !== currentFullDate.year) {
+    // Refresh quietly in the background — the list shouldn't flash to its
+    // loading skeleton just because an event was added. The exception is an
+    // event on another month: that month isn't loaded yet, so there's nothing
+    // to keep showing and the skeleton is the honest state.
+    const isOtherMonth =
+      target.month() !== currentFullDate.month || target.year() !== currentFullDate.year;
+    fetchEventsAPI(
+      target.year(),
+      target.month(),
+      isOtherMonth ? setIsEventSectionLoading : undefined,
+    );
+    if (isOtherMonth) {
       fetchHolidayAPI(target.year(), target.month(), setIsHolidaySectionLoading);
     }
     setToast({ date: form.startDate, attachmentsFailed });

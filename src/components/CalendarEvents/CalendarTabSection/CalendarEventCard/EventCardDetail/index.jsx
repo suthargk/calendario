@@ -30,7 +30,6 @@ const EventCardDetail = ({
   attachments,
   meetingStatus,
   userSelectedFullDate,
-  setIsEventSectionLoading,
   currentYear,
   currentMonth,
   rsvpSection,
@@ -74,7 +73,6 @@ const EventCardDetail = ({
     userSelectedFullDate,
     currentYear,
     currentMonth,
-    setIsEventSectionLoading,
   });
 
   return (
