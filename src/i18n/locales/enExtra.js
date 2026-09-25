@@ -216,4 +216,6 @@ export default {
     overlappingEventsTitle: "{n} overlapping events",
     viewAllEventsAtThisTime: "View all events at this time",
     overlappingEventsSubtitle: "These events overlap in time",
+    dragHoldToContinue: "Hold to continue to {date}",
+    jumpToNow: "Jump to now",
 };

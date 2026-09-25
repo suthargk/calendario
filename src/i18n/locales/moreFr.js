@@ -230,4 +230,6 @@ export default {
   overlappingEventsTitle: "{n} événements qui se chevauchent",
   viewAllEventsAtThisTime: "Voir tous les événements à cette heure",
   overlappingEventsSubtitle: "Ces événements se chevauchent dans le temps",
+  dragHoldToContinue: "Maintenez pour continuer au {date}",
+  jumpToNow: "Aller à maintenant",
 };

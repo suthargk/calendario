@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "{n} çakışan etkinlik",
   viewAllEventsAtThisTime: "Bu saatteki tüm etkinlikleri göster",
   overlappingEventsSubtitle: "Bu etkinlikler zaman olarak çakışıyor",
+  dragHoldToContinue: "{date} tarihine devam etmek için basılı tutun",
+  jumpToNow: "Şimdiye git",
 };

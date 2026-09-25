@@ -258,4 +258,6 @@ export default {
   overlappingEventsTitle: "{n} 个重叠事件",
   viewAllEventsAtThisTime: "查看此时间段的所有事件",
   overlappingEventsSubtitle: "这些事件的时间相互重叠",
+  dragHoldToContinue: "按住可延续到 {date}",
+  jumpToNow: "跳转到现在",
 };

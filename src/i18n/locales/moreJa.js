@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "重複する予定 {n}件",
   viewAllEventsAtThisTime: "この時間帯のすべての予定を表示",
   overlappingEventsSubtitle: "これらの予定は時間が重なっています",
+  dragHoldToContinue: "長押しで{date}まで延長",
+  jumpToNow: "現在へ移動",
 };

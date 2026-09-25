@@ -33,6 +33,7 @@ const RAIL_LEFT = 64;
 // free to press and drag in — otherwise there'd be no way to start a new event
 // during an existing one.
 const DRAG_GUTTER = 22;
+const HINT_HEIGHT = 24;
 
 export const useNow = (intervalMs = 30000) => {
   const [now, setNow] = useState(() => new Date());
@@ -95,6 +96,109 @@ const NowMarker = ({ now, top }) => {
   );
 };
 
+// Whether the Now line has scrolled out of the list's viewport, and which way.
+const useNowPin = (gridRef, nowTop) => {
+  const [pin, setPin] = useState(null);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    const scroller = grid?.closest(".overflow-auto");
+    if (nowTop === null || !scroller) {
+      setPin(null);
+      return undefined;
+    }
+
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const y =
+        grid.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        nowTop;
+      setPin(y < 0 ? "above" : y > scroller.clientHeight ? "below" : null);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+
+    measure();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [gridRef, nowTop]);
+
+  return pin;
+};
+
+// Arrow for the pinned Now bar, pointing towards where the line is.
+const NowArrow = ({ direction }) => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.25"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    {direction === "up" ? (
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    ) : (
+      <path d="M12 5v14M5 12l7 7 7-7" />
+    )}
+  </svg>
+);
+
+// The Now line, pinned to the list's top or bottom edge while it's scrolled
+// out of sight, as a full-width bar with a "Jump to now" action. Two
+// zero-height sticky anchors (one first in the list, one last) hold it at
+// each edge; only the one for the line's side shows.
+const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
+  const { t } = useTranslation();
+  const timeFormat = useTimeFormat();
+  const isTop = side === "top";
+
+  const scrollToNow = () => {
+    const grid = gridRef.current;
+    const scroller = grid.closest(".overflow-auto");
+    const y =
+      grid.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      nowTop;
+    scroller.scrollBy({ top: y - scroller.clientHeight / 2, behavior: "smooth" });
+  };
+
+  return (
+    <div
+      className={`sticky z-20 h-0 ${isTop ? "top-0" : "bottom-0"}`}
+    >
+      {visible && (
+        <button
+          type="button"
+          onClick={scrollToNow}
+          className={`absolute inset-x-0 flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-rose-500 shadow-md transition-colors hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 ${
+            isTop ? "top-1" : "bottom-1"
+          }`}
+        >
+          <NowArrow direction={isTop ? "up" : "down"} />
+          <span className="ml-1.5 flex-1 text-[11px] font-medium">
+            {t("now")} • {formatEventDateTime(now, timeFormat).time}
+          </span>
+          <span className="mr-2.5 h-3.5 w-px bg-gray-200 dark:bg-slate-700" />
+          <span className="text-[10px] font-medium">{t("jumpToNow")}</span>
+        </button>
+      )}
+    </div>
+  );
+};
+
 // The highlighted range while dragging out a new event (and for a moment
 // after release, as the create sheet opens).
 // top/height ease over 100 ms, so the 15-minute snapping glides after the
@@ -115,6 +219,18 @@ const SelectionBlock = ({ top, height, label }) => {
   );
 };
 
+// "Hold to continue to Sep 26": shown beside the pointer while it's parked at
+// the top or bottom of the day, so it's clear that waiting there is what pushes
+// the event into the neighboring day.
+const SelectionHint = ({ top, text }) => (
+  <div
+    style={{ top, left: RAIL_LEFT + 8 }}
+    className="pointer-events-none absolute z-[6] rounded-full bg-gray-900/90 px-3 py-1 text-[11px] font-medium leading-none text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900"
+  >
+    {text}
+  </div>
+);
+
 // Subscribes to the drag's selection on its own, so a pointer move re-renders
 // this block and nothing else. `project` turns a selection into where and how
 // to draw it.
@@ -122,8 +238,13 @@ const SelectionLayer = ({ store, project }) => {
   const selection = useSyncExternalStore(store.subscribe, store.get);
   if (!selection) return null;
 
-  const { top, height, label } = project(selection);
-  return <SelectionBlock top={top} height={height} label={label} />;
+  const { top, height, label, hint } = project(selection);
+  return (
+    <>
+      <SelectionBlock top={top} height={height} label={label} />
+      {hint && <SelectionHint top={hint.top} text={hint.text} />}
+    </>
+  );
 };
 
 const AllDayRow = ({ children }) => {
@@ -156,6 +277,7 @@ export const TimelineDay = ({
   renderDetail,
   eventRefs,
 }) => {
+  const { t } = useTranslation();
   const timeFormat = useTimeFormat();
   const now = useNow();
   const [heights, setHeights] = useState({});
@@ -184,6 +306,7 @@ export const TimelineDay = ({
 
   let renderGrid = null;
   let dragAxis = null;
+  let nowTop = null;
   let overlayEvents = [];
   if (range) {
     const rangeStart = range.first * 60;
@@ -220,6 +343,7 @@ export const TimelineDay = ({
       (_, i) => range.first + i,
     );
     const nowMinute = now.getHours() * 60 + now.getMinutes();
+    nowTop = nowHour !== null ? flip(yOf(nowMinute - rangeStart)) : null;
 
     const openCluster = clusters.find((cluster) => cluster.id === overlay?.clusterId);
     overlayEvents = openCluster ? openCluster.spans.map((span) => span.event) : [];
@@ -255,10 +379,29 @@ export const TimelineDay = ({
       const from = Math.max(selection.start, rangeStart) - rangeStart;
       const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
 
+      // The day the range is heading into: the one the end (or start) is on,
+      // or the very next / previous one while it's still exactly at midnight.
+      const edgeDate = selection.edge
+        ? formatEventDateTime(
+            toDate(selection.edge > 0 ? selection.end : selection.start - 1),
+            timeFormat,
+          ).shortDate
+        : null;
+
       return {
         top: Math.min(flip(yOf(from)), flip(yOf(to))),
         height: Math.abs(yOf(to) - yOf(from)),
         label: `${formatSelectionTime(selection.start)} – ${formatSelectionTime(selection.end)}`,
+        hint: edgeDate && {
+          text: t("dragHoldToContinue").replace("{date}", edgeDate),
+          // Above the pointer at the bottom edge, below it at the top edge — but
+          // always inside the grid: a hint poking out past it makes the list
+          // scrollable further, which autoscroll then chases (a runaway loop).
+          top: Math.min(
+            Math.max(selection.pointerY + (selection.edge > 0 ? -38 : 18), 0),
+            total - HINT_HEIGHT,
+          ),
+        },
       };
     };
 
@@ -334,7 +477,7 @@ export const TimelineDay = ({
         })}
         <SelectionLayer store={selectionStore} project={projectSelection} />
         {nowHour !== null && (
-          <NowMarker now={now} top={flip(yOf(nowMinute - rangeStart))} />
+          <NowMarker now={now} top={nowTop} />
         )}
       </div>
     );
@@ -354,12 +497,19 @@ export const TimelineDay = ({
     onCommit: dragAxis?.commit ?? (() => {}),
   });
   const grid = renderGrid?.({ gridRef, ...drag });
+  const nowPin = useNowPin(gridRef, nowTop);
 
   return (
     <div className="pt-2">
+      {nowTop !== null && (
+        <NowPin side="top" visible={nowPin === "above"} now={now} gridRef={gridRef} nowTop={nowTop} />
+      )}
       {isSortByAsc && allDayRow}
       {grid}
       {!isSortByAsc && allDayRow}
+      {nowTop !== null && (
+        <NowPin side="bottom" visible={nowPin === "below"} now={now} gridRef={gridRef} nowTop={nowTop} />
+      )}
       <ClusterOverlay
         events={overlayEvents}
         openEventId={overlay?.eventId}

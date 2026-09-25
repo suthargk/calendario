@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "{n} అతివ్యాప్తి చెందే ఈవెంట్‌లు",
   viewAllEventsAtThisTime: "ఈ సమయంలోని అన్ని ఈవెంట్‌లను చూడండి",
   overlappingEventsSubtitle: "ఈ ఈవెంట్‌లు సమయంలో అతివ్యాప్తి చెందుతాయి",
+  dragHoldToContinue: "{date} వరకు కొనసాగించడానికి పట్టుకోండి",
+  jumpToNow: "ఇప్పటికి వెళ్ళండి",
 };

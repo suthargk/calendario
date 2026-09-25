@@ -99,6 +99,7 @@ export const layoutCluster = (cluster) => {
     cells.push({
       key: `more-${cluster.id}`,
       moreCount: hidden.length,
+      moreEvents: hidden.map((p) => p.span.event),
       start: Math.min(...hidden.map((p) => p.span.start)),
       end: Math.max(...hidden.map((p) => p.span.end)),
       column: MAX_COLUMNS - 1,

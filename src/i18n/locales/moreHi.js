@@ -230,4 +230,6 @@ export default {
   overlappingEventsTitle: "{n} ओवरलैपिंग इवेंट",
   viewAllEventsAtThisTime: "इस समय के सभी इवेंट देखें",
   overlappingEventsSubtitle: "ये इवेंट समय में एक-दूसरे से ओवरलैप होते हैं",
+  dragHoldToContinue: "{date} तक बढ़ाने के लिए दबाए रखें",
+  jumpToNow: "अभी पर जाएँ",
 };

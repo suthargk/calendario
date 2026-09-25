@@ -46,10 +46,16 @@ const toRange = (from, to, { min, max }) => {
 // the day's 0..1440 — so the caller must handle values outside `bounds`.
 //
 // state: idle (selection === null) → dragging → selected (briefly) → idle,
-// or → cancelled (Escape, pointer leaving the list, browser cancel) → idle.
+// or → cancelled (Escape, pointer leaving the list sideways, browser cancel) → idle.
 const isSameSelection = (a, b) =>
   a === b ||
-  (a && b && a.phase === b.phase && a.start === b.start && a.end === b.end);
+  (a &&
+    b &&
+    a.phase === b.phase &&
+    a.start === b.start &&
+    a.end === b.end &&
+    a.edge === b.edge &&
+    a.pointerY === b.pointerY);
 
 // The selection lives outside React state: it changes on every pointer move,
 // and re-rendering the whole timeline (every card) for that makes the drag
@@ -151,15 +157,23 @@ export default function useDragToCreate({
     const scroller = current.scroller;
     if (!scroller) return 0;
     const rect = scroller.getBoundingClientRect();
+    const grid = gridRef.current.getBoundingClientRect();
     const atBottom =
       scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
-    if (atBottom && current.clientY > rect.bottom - AUTOSCROLL_EDGE_PX) return 1;
-    if (scroller.scrollTop <= 0 && current.clientY < rect.top + AUTOSCROLL_EDGE_PX) return -1;
+    // Past the end of the day counts too, not only the list's own edge zone —
+    // the list has padding below the grid, and that gap shouldn't be a dead spot.
+    if (atBottom && (current.clientY > rect.bottom - AUTOSCROLL_EDGE_PX || current.clientY > grid.bottom)) {
+      return 1;
+    }
+    if (scroller.scrollTop <= 0 && (current.clientY < rect.top + AUTOSCROLL_EDGE_PX || current.clientY < grid.top)) {
+      return -1;
+    }
     return 0;
   };
 
   const updateExtension = (current, elapsed) => {
     const direction = getExtendDirection(current);
+    current.edge = direction;
     if (!direction) {
       current.holdMs = 0;
       current.extra = 0;
@@ -181,6 +195,10 @@ export default function useDragToCreate({
     setSelection({
       phase: "dragging",
       ...toRange(current.startMinute, end, latest.current.bounds),
+      // For the "hold to continue" hint: which edge the pointer is parked at,
+      // and where it is in the grid.
+      edge: current.edge,
+      pointerY: Math.round(clientY - gridRef.current.getBoundingClientRect().top),
     });
   };
 
@@ -248,6 +266,7 @@ export default function useDragToCreate({
       captured: false,
       holdTimer: 0,
       extra: 0,
+      edge: 0,
       holdMs: 0,
       lastTick: null,
     };
@@ -287,16 +306,14 @@ export default function useDragToCreate({
       engage(event);
     }
 
-    // Leaving the list altogether abandons the drag.
+    // Drifting off to the side abandons the drag. Going further up or down
+    // past the list does not: that's just holding at the edge (the footer
+    // strip below the list is right where the pointer ends up), and it keeps
+    // extending.
     const scroller = current.scroller;
     if (scroller) {
       const rect = scroller.getBoundingClientRect();
-      if (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      ) {
+      if (event.clientX < rect.left || event.clientX > rect.right) {
         cancel();
         return;
       }

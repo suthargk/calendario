@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "{n} மேற்பொருந்தும் நிகழ்வுகள்",
   viewAllEventsAtThisTime: "இந்த நேரத்தில் உள்ள அனைத்து நிகழ்வுகளையும் காண்க",
   overlappingEventsSubtitle: "இந்த நிகழ்வுகள் நேரத்தில் ஒன்றோடொன்று மேற்பொருந்துகின்றன",
+  dragHoldToContinue: "{date} வரை தொடர பிடித்திருக்கவும்",
+  jumpToNow: "இப்போதுக்குச் செல்",
 };

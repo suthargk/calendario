@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "{n}টি ওভারল্যাপিং ইভেন্ট",
   viewAllEventsAtThisTime: "এই সময়ের সব ইভেন্ট দেখুন",
   overlappingEventsSubtitle: "এই ইভেন্টগুলোর সময় একে অপরের সাথে মিলে যায়",
+  dragHoldToContinue: "{date}-এ যেতে ধরে রাখুন",
+  jumpToNow: "এখনকার সময়ে যান",
 };

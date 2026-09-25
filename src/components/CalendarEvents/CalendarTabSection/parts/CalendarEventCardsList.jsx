@@ -62,7 +62,11 @@ const CalendarEventCardsList = ({
 
   switch (tabActive) {
     case "Meetings":
-      if (!selectedDateEventList.length) return <EmptyCalendarListSection />;
+      // An empty day still shows the timeline: it's where you drag out a new
+      // event. The empty-state prompt is for the plain list.
+      if (!selectedDateEventList.length && !isTimelineView) {
+        return <EmptyCalendarListSection />;
+      }
 
       if (isTimelineView) {
         return (

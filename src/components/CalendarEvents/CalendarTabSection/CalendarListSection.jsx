@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import useExpandMultipleEvents from "../../../hooks/useExpandMultipleEvents";
+import useTimelineView from "../../../hooks/useTimelineView";
 import CreateEventButton from "./CreateEventButton";
 import CalendarEventCardsList from "./parts/CalendarEventCardsList";
 import useNextUpcomingEventId from "./parts/useNextUpcomingEventId";
@@ -27,6 +28,7 @@ const CalendarListSection = ({
   onPendingEventOpened,
 }) => {
   const shouldExpandMultipleEvents = useExpandMultipleEvents();
+  const isTimelineView = useTimelineView();
   const listRef = useRef(null);
   const eventRefs = useRef({});
 
@@ -99,8 +101,9 @@ const CalendarListSection = ({
       </motion.div>
       {shouldShowCreateButton && (
         <CreateEventButton
-          className="absolute bottom-1 right-1"
-          isListEmpty={!selectedDateEventList.length}
+          className="absolute bottom-1 right-1 z-20"
+          // The timeline has no empty-state prompt of its own, so it keeps the button.
+          isListEmpty={!selectedDateEventList.length && !isTimelineView}
         />
       )}
     </div>

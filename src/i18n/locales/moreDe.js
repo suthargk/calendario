@@ -230,4 +230,6 @@ export default {
   overlappingEventsTitle: "{n} überschneidende Termine",
   viewAllEventsAtThisTime: "Alle Termine zu dieser Zeit anzeigen",
   overlappingEventsSubtitle: "Diese Termine überschneiden sich zeitlich",
+  dragHoldToContinue: "Halten, um am {date} fortzufahren",
+  jumpToNow: "Zu Jetzt springen",
 };

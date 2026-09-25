@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "겹치는 이벤트 {n}개",
   viewAllEventsAtThisTime: "이 시간대의 모든 이벤트 보기",
   overlappingEventsSubtitle: "이 이벤트들은 시간이 겹칩니다",
+  dragHoldToContinue: "길게 눌러 {date}까지 이어가기",
+  jumpToNow: "지금으로 이동",
 };

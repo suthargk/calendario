@@ -257,4 +257,6 @@ export default {
   overlappingEventsTitle: "{n} أحداث متداخلة",
   viewAllEventsAtThisTime: "عرض كل الأحداث في هذا الوقت",
   overlappingEventsSubtitle: "هذه الأحداث متداخلة زمنياً",
+  dragHoldToContinue: "استمر بالضغط للمتابعة إلى {date}",
+  jumpToNow: "انتقل إلى الآن",
 };

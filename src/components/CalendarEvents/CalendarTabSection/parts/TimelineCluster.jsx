@@ -30,6 +30,10 @@ const formatRange = (event, timeFormat) =>
 const isOngoing = (event, now) =>
   now > new Date(event.start.dateTime) && now < new Date(event.end?.dateTime);
 
+// Same rule as the full-size card: an event that's over fades out.
+const isFinished = (event, now) => now >= new Date(event.end?.dateTime);
+const FADED = "opacity-50";
+
 // Column geometry: equal widths across the block, COLUMN_GAP between them.
 const getColumnStyle = (cell, columns, height, top) => {
   const gaps = (columns - 1) * COLUMN_GAP;
@@ -57,7 +61,7 @@ const ClusterEventCell = ({ event, now, style, cellRef, onClick }) => {
       ref={cellRef}
       style={style}
       onClick={onClick}
-      className={`${cellClassName} bg-gradient-to-b ${bgLinearGradientColor[color]} ${borderColor[color].light} ${getEventLeftBorderColorClass(color, isOngoing(event, now))} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700`}
+      className={`${cellClassName} bg-gradient-to-b ${bgLinearGradientColor[color]} ${borderColor[color].light} ${getEventLeftBorderColorClass(color, isOngoing(event, now))} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${isFinished(event, now) ? FADED : ""}`}
     >
       <ProviderIcon provider={provider} />
       <h3
@@ -75,7 +79,7 @@ const ClusterEventCell = ({ event, now, style, cellRef, onClick }) => {
   );
 };
 
-const MoreEventsCell = ({ cell, style, onClick }) => {
+const MoreEventsCell = ({ cell, now, style, onClick }) => {
   const { t } = useTranslation();
 
   return (
@@ -83,7 +87,9 @@ const MoreEventsCell = ({ cell, style, onClick }) => {
       type="button"
       style={style}
       onClick={onClick}
-      className={`${cellClassName} flex flex-col items-center justify-center gap-1 border-dashed border-gray-300 bg-gray-50 text-center dark:border-slate-600 dark:bg-slate-900/60`}
+      className={`${cellClassName} flex flex-col items-center justify-center gap-1 border-dashed border-gray-300 bg-gray-50 text-center transition-opacity duration-300 dark:border-slate-600 dark:bg-slate-900/60 ${
+        cell.moreEvents.every((event) => isFinished(event, now)) ? FADED : ""
+      }`}
     >
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-100">
         +{cell.moreCount}
@@ -128,6 +134,7 @@ export const TimelineCluster = ({
             <MoreEventsCell
               key={cell.key}
               cell={cell}
+              now={now}
               style={style}
               onClick={() => onOpenList(cluster.id)}
             />
