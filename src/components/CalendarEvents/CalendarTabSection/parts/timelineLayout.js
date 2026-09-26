@@ -19,6 +19,9 @@ export const COLUMN_MIN_PX = 96;
 export const COLUMN_GAP = 6;
 
 const PER_MINUTE = HOUR_PX / 60;
+// How many times the normal HOUR_PX a cluster's axis may be stretched so its
+// short cards fit their true time slot (see layoutCluster).
+const MAX_FIT_STRETCH = 3;
 
 // Start/end as minutes into the viewed day. Overnight events are clipped to
 // the day's edges (0 / 1440), and very short ones padded to a minimum so
@@ -122,6 +125,18 @@ export const layoutCluster = (cluster) => {
       );
     });
   }
+
+  // A card needs COLUMN_MIN_PX to show its text. Rather than draw a short
+  // event taller than its real duration (so it runs past its end time, over
+  // the hour lines and the "Now" marker), stretch the block until each card
+  // fits its own time slot — capped, so one short event can't blow up a long
+  // cluster. Anything still too short past the cap falls back to the `tail`.
+  const fitScale = cells.reduce(
+    (widest, cell) =>
+      Math.max(widest, (COLUMN_MIN_PX + CARD_GAP) / (cell.end - cell.start)),
+    PER_MINUTE,
+  );
+  scale = Math.max(scale, Math.min(fitScale, PER_MINUTE * MAX_FIT_STRETCH));
 
   const height = (cluster.end - cluster.start) * scale;
   const laidOut = cells.map((cell) => ({

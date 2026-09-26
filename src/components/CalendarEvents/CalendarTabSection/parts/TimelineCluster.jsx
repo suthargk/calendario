@@ -22,10 +22,15 @@ import { COLUMN_GAP } from "./timelineLayout";
 
 const PRESS = { scale: 0.97 };
 
+// Non-breaking spaces inside each time, so in a narrow column the range can
+// only wrap at the dash ("09:15 PM –" / "09:45 PM") rather than splitting a
+// time across lines.
+const noBreak = (time) => time.replace(/ /g, "\u00a0");
+
 const formatRange = (event, timeFormat) =>
-  `${formatEventDateTime(event.start.dateTime, timeFormat).time} – ${
-    formatEventDateTime(event.end?.dateTime, timeFormat).time
-  }`;
+  `${noBreak(formatEventDateTime(event.start.dateTime, timeFormat).time)} – ${noBreak(
+    formatEventDateTime(event.end?.dateTime, timeFormat).time,
+  )}`;
 
 const isOngoing = (event, now) =>
   now > new Date(event.start.dateTime) && now < new Date(event.end?.dateTime);
@@ -48,7 +53,7 @@ const getColumnStyle = (cell, columns, height, top) => {
 };
 
 const cellClassName =
-  "absolute overflow-hidden rounded-xl border border-l-4 p-2 text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500";
+  "absolute overflow-hidden rounded-xl border border-l-4 p-1.5 text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500";
 
 const ClusterEventCell = ({ event, now, style, cellRef, onClick }) => {
   const { t } = useTranslation();
@@ -61,7 +66,7 @@ const ClusterEventCell = ({ event, now, style, cellRef, onClick }) => {
       ref={cellRef}
       style={style}
       onClick={onClick}
-      className={`${cellClassName} bg-gradient-to-b ${bgLinearGradientColor[color]} ${borderColor[color].light} ${getEventLeftBorderColorClass(color, isOngoing(event, now))} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${isFinished(event, now) ? FADED : ""}`}
+      className={`${cellClassName} flex flex-col justify-start bg-gradient-to-b ${bgLinearGradientColor[color]} ${borderColor[color].light} ${getEventLeftBorderColorClass(color, isOngoing(event, now))} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${isFinished(event, now) ? FADED : ""}`}
     >
       <ProviderIcon provider={provider} />
       <h3

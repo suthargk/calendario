@@ -132,6 +132,15 @@ const Setting = ({ setIsSettingPageOpen }) => {
   // Settings itself) from animating here as well.
   return (
     <MotionConfig reducedMotion="user">
+      {/* The page itself slides in from the right (where the gear that opens
+          it is) and fades up; the inner pages below skip their own first-render
+          animation, so this is the only motion on open. */}
+      <motion.div
+        initial={{ x: 28, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        transition={{ duration: 0.22, ease: "easeOut" }}
+        className="h-full w-full overflow-x-clip"
+      >
       <AnimatePresence mode="wait" initial={false}>
         {openAccountProvider ? (
           <motion.div
@@ -161,6 +170,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
           </motion.div>
         )}
       </AnimatePresence>
+      </motion.div>
     </MotionConfig>
   );
 };
