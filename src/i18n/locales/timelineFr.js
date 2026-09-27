@@ -1,0 +1,36 @@
+// French strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Minuit",
+  hourHeight: "Hauteur des heures",
+  hourHeightDescription: "Ou Ctrl/⌘ + défilement sur la chronologie",
+  zoomCompact: "Compacte",
+  zoomDefault: "Par défaut",
+  zoomComfortable: "Confortable",
+  daysShown: "Jours affichés",
+  daysShownDescription: "Les jours suivants s'affichent côte à côte s'il y a la place",
+  oneDay: "1 jour",
+  twoDays: "2 jours",
+  threeDays: "3 jours",
+  workingHours: "Heures de travail",
+  workingHoursDescription: "Les heures en dehors de votre journée de travail sont grisées",
+  workingHoursFrom: "Début de la journée",
+  workingHoursTo: "Fin de la journée",
+  bufferBeforeMeetings: "Marge avant les événements",
+  bufferBeforeMeetingsDescription: "Affiche un temps de préparation avant chaque événement",
+  bufferOff: "Désactivée",
+  colorEventsBy: "Couleur des événements",
+  colorEventsByDescription: "Les couleurs d'agenda s'accompagnent d'une légende au-dessus de la chronologie",
+  colorByEvent: "Événement",
+  colorByCalendar: "Agenda",
+  timelineTips: "↑ ↓ passer d'un événement à l'autre · ← → changer de jour · Suppr supprime l'événement sélectionné · Alt/⌥ + glisser copie un événement",
+  copyBadge: "Copie",
+  eventDuplicated: "Copie créée · {date}",
+  duplicateEventFailed: "Impossible de copier l'événement. Veuillez réessayer.",
+  freeTime: "{duration} de libre",
+  freeTimeCreate: "Créer un événement sur ce créneau libre",
+  noBreakBefore: "Aucune pause avant cet événement",
+  calendarsLegend: "Agendas",
+};

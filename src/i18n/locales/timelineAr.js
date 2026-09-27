@@ -1,0 +1,36 @@
+// Arabic strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "منتصف الليل",
+  hourHeight: "ارتفاع الساعة",
+  hourHeightDescription: "أو Ctrl/⌘ + التمرير فوق المخطط الزمني",
+  zoomCompact: "مضغوط",
+  zoomDefault: "افتراضي",
+  zoomComfortable: "مريح",
+  daysShown: "الأيام المعروضة",
+  daysShownDescription: "تظهر الأيام التالية جنبًا إلى جنب عند توفر المساحة",
+  oneDay: "يوم واحد",
+  twoDays: "يومان",
+  threeDays: "3 أيام",
+  workingHours: "ساعات العمل",
+  workingHoursDescription: "تُظلَّل الساعات خارج يوم عملك",
+  workingHoursFrom: "بداية يوم العمل",
+  workingHoursTo: "نهاية يوم العمل",
+  bufferBeforeMeetings: "فاصل قبل الأحداث",
+  bufferBeforeMeetingsDescription: "يعرض وقت التحضير قبل كل حدث",
+  bufferOff: "إيقاف",
+  colorEventsBy: "تلوين الأحداث حسب",
+  colorEventsByDescription: "تظهر ألوان التقويم مع مفتاح فوق المخطط الزمني",
+  colorByEvent: "الحدث",
+  colorByCalendar: "التقويم",
+  timelineTips: "↑ ↓ التنقل بين الأحداث · ← → تغيير اليوم · Delete يحذف الحدث المحدد · Alt/⌥ + السحب ينسخ الحدث",
+  copyBadge: "نسخة",
+  eventDuplicated: "تم إنشاء نسخة · {date}",
+  duplicateEventFailed: "تعذر نسخ الحدث. يُرجى المحاولة مرة أخرى.",
+  freeTime: "{duration} متاحة",
+  freeTimeCreate: "إنشاء حدث في هذا الوقت المتاح",
+  noBreakBefore: "لا توجد استراحة قبل هذا الحدث",
+  calendarsLegend: "التقويمات",
+};

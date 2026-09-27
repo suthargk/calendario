@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "ইভেন্টগুলো তাদের প্রকৃত শুরু ও শেষের সময় অনুযায়ী সাজানো হয়, সাথে বর্তমান সময় দেখানো একটি রেখা থাকে।",
   timelineViewInfoOff: "ইভেন্টগুলো সময় অনুযায়ী সাজানো একটি সাধারণ তালিকায় দেখানো হয়।",
   listView: "তালিকা ভিউ",
+  // Selecting several timeline events to delete together.
+  delete: "মুছুন",
+  selectedEventsCount: "{n}টি নির্বাচিত",
+  clearSelection: "নির্বাচন মুছুন",
+  deleteSelectedEventsHint: "নির্বাচিত ইভেন্টগুলি মুছুন (Delete কী)",
+  deleteSelectedEventsTitle: "{n}টি ইভেন্ট মুছুন",
+  deleteSelectedEventsDescription: "নির্বাচিত ইভেন্টগুলি আপনার ক্যালেন্ডার থেকে সরিয়ে দেওয়া হবে।",
+  recurringScopeHeading: "পুনরাবৃত্ত ইভেন্টের জন্য, মুছুন",
+  fromDateOnward: "{date} থেকে",
+  wholeSeries: "পুরো সিরিজ",
+  thisOccurrenceOnly: "শুধু এই তারিখ",
+  zoomMeetingCantBeDeleted: "Zoom মিটিং এখান থেকে মোছা যায় না। সেগুলি Zoom-এ মুছুন।",
 };

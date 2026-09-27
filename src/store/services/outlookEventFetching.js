@@ -1,104 +1,39 @@
 import axios from "axios";
 
 import store from "../reducers";
-import { getOutlookRequestHeaders } from "./axios";
+import { DEFAULT_ACCOUNT_ID, getAccountEnabledCalendarIds, selectAccount } from "../selectors/accounts";
+import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFailed } from "./accountAuth";
 import { normalizeOutlookEvent } from "./outlookEventNormalize";
-import {
-  calendarViewUrl,
-  getEnabledOutlookCalendarIds,
-  isUnauthorizedError,
-  makeRefreshOnce,
-  signOutAfterAuthFailure,
-} from "./outlookHelpers";
+import { calendarViewUrl } from "./outlookHelpers";
 
-export const fetchOutlookEventsForRange = async ({ timeMin, timeMax, calendarIds, onCalendarProgress, signal }) => {
-  const ids = calendarIds || getEnabledOutlookCalendarIds();
-  const selfEmail = store.getState().outlookUser.profile?.email;
-  const refreshOnce = makeRefreshOnce();
-
-  const fetchForCalendar = async (calendarId) => {
-    const matchingCalendar = store
-      .getState()
-      .outlookCalendars.list.find((cal) => cal.id === calendarId);
-    const calendarColor = matchingCalendar?.backgroundColor;
-    const calendarName = matchingCalendar?.summary;
-    const request = () =>
-      axios.get(calendarViewUrl(calendarId), {
-        headers: {
-          ...getOutlookRequestHeaders(),
-          Prefer: 'outlook.timezone="UTC"',
-        },
-        params: {
-          startDateTime: timeMin,
-          endDateTime: timeMax,
-          $orderby: "start/dateTime",
-          $top: 100,
-        },
-        signal,
-      });
-
-    try {
-      let res;
-      try {
-        res = await request();
-      } catch (error) {
-        if (!isUnauthorizedError(error)) throw error;
-        await refreshOnce();
-        res = await request();
-      }
-      const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName),
-      );
-      // Left unfiltered — same reasoning as the Google half in
-      // services/index.js: the search page's own query-aware filtering
-      // decides whether a cancelled event belongs in a given search's
-      // matches or count, not this fetch layer.
-      onCalendarProgress?.({
-        provider: "outlook",
-        calendarId,
-        items,
-      });
-      return items;
-    } catch (error) {
-      // A caller-initiated abort (query superseded) isn't a real failure —
-      // see the matching guard in services/index.js's fetchGoogleEventItems.
-      if (!axios.isCancel(error)) {
-        onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
-      }
-      throw error;
-    }
-  };
-
-  try {
-    const results = await Promise.all(ids.map(fetchForCalendar));
-    return results.flat();
-  } catch (error) {
-    if (isUnauthorizedError(error)) {
-      console.log("Unable to refresh Outlook token, clearing authentication");
-      await signOutAfterAuthFailure("events-range-401-after-refresh");
-    }
-    throw error;
-  }
-};
-
-// Runs one filtered request per enabled calendar (against whatever endpoint
-// `urlFor` picks) and returns the normalized, flattened results. Shared by
-// searchOutlookEventOccurrences/searchOutlookEventMasters in outlookSearch.js.
-export const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCalendarProgress, signal }) => {
-  const ids = calendarIds || getEnabledOutlookCalendarIds();
-  const selfEmail = store.getState().outlookUser.profile?.email;
-  const refreshOnce = makeRefreshOnce();
+// Runs one request per calendar of an Outlook account (against whatever
+// endpoint `urlFor` picks) and returns the normalized, flattened results,
+// reporting each calendar to `onCalendarProgress` as it lands. Shared by the
+// range fetch below and the searches in outlookSearch.js.
+export const fetchOutlookCalendars = async ({
+  urlFor,
+  params,
+  calendarIds,
+  onCalendarProgress,
+  signal,
+  accountId = DEFAULT_ACCOUNT_ID,
+  failureReason,
+}) => {
+  const account = selectAccount(store.getState(), "outlook", accountId);
+  const ids = calendarIds || getAccountEnabledCalendarIds(account);
+  // Graph (unlike Google) doesn't flag the user's own attendee entry, so
+  // it's matched against this account's email while normalizing.
+  const selfEmail = account?.profile?.email;
+  const refreshOnce = makeRefreshOnce("outlook", accountId);
 
   const fetchForCalendar = async (calendarId) => {
-    const matchingCalendar = store
-      .getState()
-      .outlookCalendars.list.find((cal) => cal.id === calendarId);
+    const matchingCalendar = (account?.calendars || []).find((cal) => cal.id === calendarId);
     const calendarColor = matchingCalendar?.backgroundColor;
     const calendarName = matchingCalendar?.summary;
     const request = () =>
       axios.get(urlFor(calendarId), {
         headers: {
-          ...getOutlookRequestHeaders(),
+          ...getAuthHeaders("outlook", accountId),
           Prefer: 'outlook.timezone="UTC"',
         },
         params,
@@ -115,23 +50,19 @@ export const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCa
         res = await request();
       }
       const items = (res.data.value || []).map((item) =>
-        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName),
+        normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName, accountId),
       );
       // Left unfiltered — same reasoning as the Google half in
-      // services/index.js: the search page's own query-aware filtering
+      // googleEventFetch.js: the search page's own query-aware filtering
       // decides whether a cancelled event belongs in a given search's
       // matches or count, not this fetch layer.
-      onCalendarProgress?.({
-        provider: "outlook",
-        calendarId,
-        items,
-      });
+      onCalendarProgress?.({ provider: "outlook", accountId, calendarId, items });
       return items;
     } catch (error) {
       // A caller-initiated abort (query superseded) isn't a real failure —
-      // see the matching guard in services/index.js's fetchGoogleEventItems.
+      // see the matching guard in googleEventFetch.js.
       if (!axios.isCancel(error)) {
-        onCalendarProgress?.({ provider: "outlook", calendarId, items: [], error: true });
+        onCalendarProgress?.({ provider: "outlook", accountId, calendarId, items: [], error: true });
       }
       throw error;
     }
@@ -141,10 +72,28 @@ export const searchOutlookCalendars = async ({ urlFor, params, calendarIds, onCa
     const results = await Promise.all(ids.map(fetchForCalendar));
     return results.flat();
   } catch (error) {
-    if (isUnauthorizedError(error)) {
+    // Still 401 after a refresh, or Microsoft definitively refused the
+    // refresh itself. A transient refresh failure keeps the session.
+    if (isUnauthorizedError(error) || error?.signedOut) {
       console.log("Unable to refresh Outlook token, clearing authentication");
-      await signOutAfterAuthFailure("event-search-401-after-refresh");
+      await markAccountAuthFailed("outlook", accountId, failureReason);
     }
     throw error;
   }
 };
+
+export const fetchOutlookEventsForRange = ({ timeMin, timeMax, calendarIds, onCalendarProgress, signal, accountId }) =>
+  fetchOutlookCalendars({
+    urlFor: calendarViewUrl,
+    params: {
+      startDateTime: timeMin,
+      endDateTime: timeMax,
+      $orderby: "start/dateTime",
+      $top: 100,
+    },
+    calendarIds,
+    onCalendarProgress,
+    signal,
+    accountId,
+    failureReason: "events-range-401-after-refresh",
+  });

@@ -4,7 +4,7 @@ import { buildOutlookRecurrence } from "../../utils/outlookEventRecurrence";
 import { sanitizeEventDescription } from "../../utils/sanitizeEventDescription";
 import { DATE_FORMAT } from "./createEventForm";
 
-const getOutlookEventTimes = (form) => {
+export const getOutlookEventTimes = (form) => {
   if (form.allDay) {
     return {
       isAllDay: true,
@@ -27,7 +27,7 @@ const getOutlookEventTimes = (form) => {
 // Graph supports only one reminder per event (isReminderOn +
 // reminderMinutesBeforeStart), unlike Google's list of overrides — the
 // earliest-firing one (largest minutes value) is kept when there are several.
-const getReminderFields = (reminders) => {
+export const getReminderFields = (reminders) => {
   if (reminders === null) return {};
   if (!reminders.length) return { isReminderOn: false };
   return {
@@ -44,7 +44,7 @@ const getReminderFields = (reminders) => {
 // behavior Microsoft could change without notice, but it's the only way a
 // personal account gets a Teams link at all (confirmed working in the wild,
 // e.g. Notion's Outlook integration).
-const getOnlineMeetingFields = (form, supportsTeamsForBusiness) => {
+export const getOnlineMeetingFields = (form, supportsTeamsForBusiness) => {
   if (!form.addTeamsMeeting) return {};
   return {
     isOnlineMeeting: true,

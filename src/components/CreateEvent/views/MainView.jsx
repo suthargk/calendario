@@ -10,7 +10,9 @@ import SpinnerIcon from "../../../assets/icons/SpinnerIcon";
 import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import AlertOverlay from "../../common/AlertOverlay";
+import RadioButton from "../../common/RadioButton";
 import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
+import { isWritableCalendar } from "../calendarAccounts";
 import { useCreateEvent } from "../CreateEventContext";
 import {
   formatDate,
@@ -46,7 +48,6 @@ import TimeField from "../parts/TimeField";
 import useAccentClasses from "../../common/useAccentClasses";
 
 const ICON = { width: 15, height: 15 };
-const WRITER_ROLES = ["owner", "writer"];
 const SectionTitle = ({ children }) => (
   <p className="pb-1 text-[13px] font-semibold text-gray-900 dark:text-slate-50">
     {children}
@@ -111,10 +112,8 @@ const MainView = () => {
     t,
     language,
     timeFormat,
-    googleAllCalendars,
-    outlookAllCalendars,
-    googleEmail,
-    outlookEmail,
+    calendarAccounts,
+    currentAccount,
     agenda,
     formError,
     requestClose,
@@ -123,6 +122,14 @@ const MainView = () => {
     submitError,
     isConfirmCreateOpen,
     setIsConfirmCreateOpen,
+    isEditing,
+    isRecurringEdit,
+    isDirty,
+    requestSave,
+    isScopeOpen,
+    setIsScopeOpen,
+    saveScope,
+    setSaveScope,
   } = useCreateEvent();
 
   const titleRef = useRef(null);
@@ -156,64 +163,65 @@ const MainView = () => {
   // Calendar picker (which offers every writable calendar, enabled in
   // Settings or not) must still resolve here, or it reads back as "No
   // calendar available" the moment it's chosen.
-  const allCalendars = form.provider === "outlook" ? outlookAllCalendars : googleAllCalendars;
+  const allCalendars = currentAccount?.allCalendars || [];
   const calendar = allCalendars.find(({ id }) => id === form.calendarId);
   const calendarLabel =
     calendar?.primary && form.provider === "google"
       ? t("googleCalendar")
       : calendar?.summary || t("createEventNoCalendar");
-  const accountEmail = form.provider === "outlook" ? outlookEmail : googleEmail;
-  const googleWritableCount = googleAllCalendars.filter((c) =>
-    WRITER_ROLES.includes(c.accessRole),
-  ).length;
-  const outlookWritableCount = outlookAllCalendars.filter((c) =>
-    WRITER_ROLES.includes(c.accessRole),
-  ).length;
-  const totalCalendars = googleWritableCount + outlookWritableCount;
-  // Straight to Choose Calendar when only one account is connected — nothing
-  // to pick between yet, so the account-selection step would just be an
-  // extra tap.
-  const bothProvidersConnected = googleWritableCount > 0 && outlookWritableCount > 0;
+  const accountEmail = currentAccount?.email || "";
+  const totalCalendars = calendarAccounts.reduce(
+    (sum, account) => sum + account.allCalendars.filter(isWritableCalendar).length,
+    0,
+  );
+  // Straight to Choose Calendar when only one account is connected —
+  // nothing to pick between yet, so the account-selection step would just
+  // be an extra tap.
+  const hasSeveralAccounts =
+    calendarAccounts.filter((account) => account.allCalendars.some(isWritableCalendar)).length > 1;
   const conflicts =
     form.allDay || formError ? [] : findConflicts(agenda, getFormInterval(form));
 
   return (
     <>
       <SheetHeader
-        title={t("createEvent")}
+        title={t(isEditing ? "editEvent" : "createEvent")}
         onClose={requestClose}
         closeLabel={t("close")}
       />
 
       <SheetBody className="space-y-2">
         {/* The same tab strip Settings uses. Task is shown but disabled:
-            tasks are a separate Google API this extension has no access to. */}
-        <div
-          role="tablist"
-          aria-label={t("eventOrTask")}
-          className="mx-auto flex h-8 w-full rounded-lg bg-gray-50 p-[3px] shadow-inner dark:bg-slate-700"
-        >
-          <Tab
-            id={1}
-            label={t("eventTab")}
-            value="Event"
-            className="px-5"
-            handleTab={() => {}}
-            tabActive="Event"
-            layoutId="create_event_type"
-          />
-          <Tab
-            id={2}
-            label={t("taskTab")}
-            value="Task"
-            className="px-5"
-            handleTab={() => {}}
-            tabActive="Event"
-            layoutId="create_event_type"
-            disabled
-            title={t("taskSoon")}
-          />
-        </div>
+            tasks are a separate Google API this extension has no access to.
+            Not while editing: an event stays an event. */}
+        {!isEditing && (
+          <div
+            role="tablist"
+            aria-label={t("eventOrTask")}
+            className="mx-auto flex h-8 w-full rounded-lg bg-gray-50 p-[3px] shadow-inner dark:bg-slate-700"
+          >
+            <Tab
+              id={1}
+              label={t("eventTab")}
+              value="Event"
+              className="px-5"
+              handleTab={() => {}}
+              tabActive="Event"
+              layoutId="create_event_type"
+            />
+            <Tab
+              id={2}
+              label={t("taskTab")}
+              value="Task"
+              className="px-5"
+              handleTab={() => {}}
+              tabActive="Event"
+              layoutId="create_event_type"
+              disabled
+              title={t("taskSoon")}
+            />
+          </div>
+        )}
 
         {/* The title is the first thing to fill in, so it takes focus when the
             sheet opens and the whole box lights up in the accent color while
@@ -290,10 +298,18 @@ const MainView = () => {
             </span>
           }
           label={calendarLabel}
-          subtitle={calendar?.primary ? accountEmail : null}
-          onClick={() => go(bothProvidersConnected ? "calendarAccount" : "calendar")}
-          chevron={totalCalendars > 1 ? "right" : false}
-          disabled={totalCalendars < 2}
+          // With several accounts of one provider the calendar name alone is
+          // ambiguous, so the account's email is always shown then.
+          subtitle={calendar?.primary || hasSeveralAccounts ? accountEmail : null}
+          onClick={() =>
+            go(hasSeveralAccounts ? "calendarAccount" : "calendar", {
+              accountKey: currentAccount?.key,
+            })
+          }
+          // An edited event stays on its calendar (moving it is a different
+          // operation, which Outlook doesn't offer at all).
+          chevron={!isEditing && totalCalendars > 1 ? "right" : false}
+          disabled={isEditing || totalCalendars < 2}
         />
 
         <LocationField />
@@ -333,12 +349,17 @@ const MainView = () => {
           <div className="space-y-2.5 border-t border-gray-200 pt-2.5 dark:border-slate-700">
             <div>
               <SectionTitle>{t("repeat")}</SectionTitle>
+              {/* A series' own rule isn't edited here; saving asks whether
+                  the other changes apply to this occurrence or all of them. */}
               <FieldButton
                 icon={<RepeatIcon {...ICON} />}
-                chevron="right"
+                chevron={isRecurringEdit ? false : "right"}
+                disabled={isRecurringEdit}
                 onClick={() => go(form.provider === "outlook" ? "outlookRepeat" : "repeat")}
               >
-                {getRepeatLabel(form.repeat, form.startDate, t, language)}
+                {isRecurringEdit
+                  ? t("repeatPartOfSeries")
+                  : getRepeatLabel(form.repeat, form.startDate, t, language)}
               </FieldButton>
             </div>
 
@@ -392,14 +413,64 @@ const MainView = () => {
       )}
 
       <SheetFooter>
-        <PrimaryButton
-          onClick={() => setIsConfirmCreateOpen(true)}
-          disabled={Boolean(formError) || isSubmitting}
-        >
-          {isSubmitting && <SpinnerIcon width={13} height={13} className="text-white" />}
-          {t("createEvent")}
-        </PrimaryButton>
+        {isEditing ? (
+          <PrimaryButton
+            onClick={requestSave}
+            disabled={Boolean(formError) || isSubmitting || !isDirty}
+          >
+            {isSubmitting && <SpinnerIcon width={13} height={13} className="text-white" />}
+            {t("saveChanges")}
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton
+            onClick={() => setIsConfirmCreateOpen(true)}
+            disabled={Boolean(formError) || isSubmitting}
+          >
+            {isSubmitting && <SpinnerIcon width={13} height={13} className="text-white" />}
+            {t("createEvent")}
+          </PrimaryButton>
+        )}
       </SheetFooter>
+
+      <AlertOverlay
+        isAlertOverlayOpen={isScopeOpen}
+        setIsAlertOverlayOpen={setIsScopeOpen}
+        icon={<RepeatIcon width={20} height={20} className="text-blue-500" />}
+        title={t("editRecurringTitle")}
+        body={
+          <div className="space-y-2 text-left">
+            <RadioButton
+              value={saveScope === "this"}
+              label={t("thisEvent")}
+              description={t("editThisEventDescription")}
+              id="edit_scope_this"
+              groupName="edit_scope"
+              onChange={() => setSaveScope("this")}
+            />
+            <RadioButton
+              value={saveScope === "all"}
+              label={t("allEvents")}
+              description={t("editAllEventsDescription")}
+              id="edit_scope_all"
+              groupName="edit_scope"
+              onChange={() => setSaveScope("all")}
+            />
+          </div>
+        }
+        footerAction={
+          <div className="flex gap-2 p-3">
+            <SecondaryButton onClick={() => setIsScopeOpen(false)}>{t("cancel")}</SecondaryButton>
+            <PrimaryButton
+              onClick={() => {
+                setIsScopeOpen(false);
+                submit(saveScope);
+              }}
+            >
+              {t("saveChanges")}
+            </PrimaryButton>
+          </div>
+        }
+      />
 
       <AlertOverlay
         isAlertOverlayOpen={isConfirmCreateOpen}

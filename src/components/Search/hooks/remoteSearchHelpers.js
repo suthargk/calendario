@@ -32,9 +32,9 @@ export function makeCalendarProgressHandler({
   setSearchSources,
   setRemoteResults,
 }) {
-  return ({ provider, calendarId, items, error }) => {
+  return ({ provider, accountId, calendarId, items, error }) => {
     if (latestQueryRef.current !== queryToRun) return;
-    const key = searchSourceKey(provider, calendarId);
+    const key = searchSourceKey(provider, calendarId, accountId);
     // A non-recurring event has nothing to expand, so Google's "expanded
     // occurrences" and "series masters" halves both return it identically —
     // mergeCalendarProgress concatenates the two halves' `items` without
@@ -79,19 +79,13 @@ export function makeCalendarProgressHandler({
 }
 
 // Scopes a "retry failed" rerun to only the calendars that errored, grouped
-// by provider the way searchProviderEvents expects.
+// by account the way searchProviderEvents expects:
+// { [accountKey]: [calendarId, ...] }.
 export function buildRetryCalendarIds(failedSources) {
-  return {
-    google: failedSources
-      .filter((source) => source.provider === "google")
-      .map((source) => source.calendarId),
-    outlook: failedSources
-      .filter((source) => source.provider === "outlook")
-      .map((source) => source.calendarId),
-    zoom: failedSources
-      .filter((source) => source.provider === "zoom")
-      .map((source) => source.calendarId),
-  };
+  return failedSources.reduce((byAccount, source) => {
+    byAccount[source.accountKey] = [...(byAccount[source.accountKey] || []), source.calendarId];
+    return byAccount;
+  }, {});
 }
 
 // Fires searchProviderEvents for `queryToRun` and wires the promise result

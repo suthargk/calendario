@@ -1,72 +1,66 @@
 import dayjs from 'dayjs';
 
-import { ADD_EVENTS, SET_LAST_SYNCED, SET_OUTLOOK_LAST_SYNCED, SET_ZOOM_LAST_SYNCED } from '../actions';
+import { ADD_EVENTS, SET_ACCOUNT_LAST_SYNCED } from '../actions';
 import store from '../reducers';
+import { DEFAULT_ACCOUNT_ID } from '../selectors/accounts';
+import { runForActiveAccounts } from './accountFanout';
 import { notifyBackgroundOfEvents } from './badge';
 import { fetchGoogleEventItems } from './googleEventFetch';
 import { fetchOutlookEventsForRange } from './outlook';
 import { fetchZoomEventsForRange } from './zoom';
 
+const FETCHERS = {
+  google: fetchGoogleEventItems,
+  outlook: fetchOutlookEventsForRange,
+  zoom: fetchZoomEventsForRange,
+};
+
+const PROVIDERS = Object.keys(FETCHERS);
+
 export const fetchEvents = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsEventSectionLoading,
-  // Scope the fetch to a single provider ("google" | "outlook" | "zoom").
-  // Used by the per-account "Sync Now" button, which shouldn't also
-  // re-fetch (or touch the last-synced timestamp of) the other connected
-  // providers. Leave undefined for the normal "refresh whatever is signed
-  // in" case.
+  // Scope the fetch to one provider ("google" | "outlook" | "zoom"), or to
+  // one account of it with `accountId` too. Used by the per-account "Sync
+  // Now" button, which shouldn't also re-fetch (or touch the last-synced
+  // timestamp of) every other connected account. Leave both undefined for
+  // the normal "refresh whatever is signed in" case.
   provider,
+  accountId,
 }) => {
   setIsEventSectionLoading(true);
 
-  const isGoogleSignedIn = store.getState().user.isSignedIn;
-  const isOutlookSignedIn = store.getState().outlookUser.isSignedIn;
-  const isZoomSignedIn = store.getState().zoomUser.isSignedIn;
-  const shouldFetchGoogle = isGoogleSignedIn && (!provider || provider === "google");
-  const shouldFetchOutlook = isOutlookSignedIn && (!provider || provider === "outlook");
-  const shouldFetchZoom = isZoomSignedIn && (!provider || provider === "zoom");
+  const isInScope = (event) =>
+    (!provider || event.provider === provider) &&
+    (!accountId || (event.accountId || DEFAULT_ACCOUNT_ID) === accountId);
 
-  // Fetch every provider independently — one failing shouldn't blank out
-  // events from the others.
-  const [googleResult, outlookResult, zoomResult] = await Promise.allSettled([
-    shouldFetchGoogle
-      ? fetchGoogleEventItems({ timeMin, timeMax })
-      : Promise.resolve([]),
-    shouldFetchOutlook
-      ? fetchOutlookEventsForRange({ timeMin, timeMax })
-      : Promise.resolve([]),
-    shouldFetchZoom
-      ? fetchZoomEventsForRange({ timeMin, timeMax })
-      : Promise.resolve([]),
-  ]);
-
-  if (googleResult.status === "rejected") {
-    console.log("Unable to fetch Google events:", googleResult.reason);
-  }
-  if (outlookResult.status === "rejected") {
-    console.log("Unable to fetch Outlook events:", outlookResult.reason);
-  }
-  if (zoomResult.status === "rejected") {
-    console.log("Unable to fetch Zoom meetings:", zoomResult.reason);
+  // Every account is fetched independently — one failing shouldn't blank
+  // out events from the others.
+  let items = [];
+  let outcomes = [];
+  let fetchError = null;
+  try {
+    ({ items, outcomes } = await runForActiveAccounts({
+      providers: provider ? [provider] : PROVIDERS,
+      accountFilter: accountId ? (account) => account.id === accountId : undefined,
+      run: (account) => FETCHERS[account.provider]({ timeMin, timeMax, accountId: account.id }),
+    }));
+  } catch (error) {
+    fetchError = error;
   }
 
-  // ADD_EVENTS replaces the whole list rather than merging, so a
-  // provider-scoped sync has to carry forward the other providers'
-  // currently-stored events itself or they'd be wiped out.
-  const preservedItems = provider
-    ? [
-        ...store.getState().events.confirmedEventList,
-        ...store.getState().events.cancelledEventList,
-      ].filter((item) => item.provider !== provider)
+  // ADD_EVENTS replaces the whole list rather than merging, so a scoped
+  // sync has to carry forward every other account's currently-stored
+  // events itself or they'd be wiped out. A full fetch also drops events of
+  // accounts that are no longer usable (disconnected, or needing reconnect).
+  const isScoped = !!(provider || accountId);
+  const { confirmedEventList, cancelledEventList } = store.getState().events;
+  const preservedItems = isScoped
+    ? [...confirmedEventList, ...cancelledEventList].filter((event) => !isInScope(event))
     : [];
 
-  const mergedItems = [
-    ...preservedItems,
-    ...(googleResult.status === "fulfilled" ? googleResult.value : []),
-    ...(outlookResult.status === "fulfilled" ? outlookResult.value : []),
-    ...(zoomResult.status === "fulfilled" ? zoomResult.value : []),
-  ];
+  const mergedItems = [...preservedItems, ...items];
 
   try {
     store.dispatch({
@@ -74,19 +68,17 @@ export const fetchEvents = async ({
       payload: { items: mergedItems },
     });
 
-    // Each provider's "last synced" only reflects that provider's own fetch
-    // actually running and succeeding — a scoped sync must not touch the
-    // other providers' timestamps either.
+    // Each account's "last synced" only reflects its own fetch actually
+    // running and succeeding.
     const syncedAt = Date.now();
-    if (shouldFetchGoogle && googleResult.status === "fulfilled") {
-      store.dispatch({ type: SET_LAST_SYNCED, payload: syncedAt });
-    }
-    if (shouldFetchOutlook && outlookResult.status === "fulfilled") {
-      store.dispatch({ type: SET_OUTLOOK_LAST_SYNCED, payload: syncedAt });
-    }
-    if (shouldFetchZoom && zoomResult.status === "fulfilled") {
-      store.dispatch({ type: SET_ZOOM_LAST_SYNCED, payload: syncedAt });
-    }
+    outcomes
+      .filter(({ ok }) => ok)
+      .forEach(({ account }) =>
+        store.dispatch({
+          type: SET_ACCOUNT_LAST_SYNCED,
+          payload: { provider: account.provider, id: account.id, lastSyncedAt: syncedAt },
+        }),
+      );
 
     notifyBackgroundOfEvents(mergedItems);
   } finally {
@@ -96,11 +88,8 @@ export const fetchEvents = async ({
     setIsEventSectionLoading(false);
   }
 
-  if (
-    googleResult.status === "rejected" &&
-    outlookResult.status === "rejected" &&
-    zoomResult.status === "rejected"
-  ) {
-    throw googleResult.reason;
-  }
+  if (fetchError) throw fetchError;
+  // One `{ account, ok }` per account that ran, so a caller can tell a
+  // partial failure (some accounts synced, some didn't) from full success.
+  return outcomes;
 };

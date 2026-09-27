@@ -1,9 +1,10 @@
 import axios from "axios";
 
-import { getZoomRequestHeaders } from "./axios";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, refreshAuthAndRetry } from "./accountAuth";
 import { normalizeZoomInvitees, normalizeZoomMeeting, normalizeZoomOccurrence } from "./zoomEventNormalize";
 import { fetchZoomMeetingDetail, mapWithConcurrencyLimit, ZOOM_MEETING_DETAIL_CONCURRENCY } from "./zoomMeetingDetail";
-import { getZoomUserId, isUnauthorizedError, refreshAuthAndRetry, ZOOM_API_BASE } from "./zoomHelpers";
+import { getZoomUserId, isUnauthorizedError, ZOOM_API_BASE } from "./zoomHelpers";
 
 // Deliberately NOT passing `from`/`to` here, even though the endpoint
 // accepts them: they appear to filter based on a recurring meeting's own
@@ -15,17 +16,17 @@ import { getZoomUserId, isUnauthorizedError, refreshAuthAndRetry, ZOOM_API_BASE 
 // Zoom's own 6 months out) is what actually gets every active series back;
 // the real [timeMin, timeMax] narrowing happens after occurrence expansion,
 // in resolveZoomEventsInWindow's final filter.
-const fetchZoomMeetingsInWindow = async ({ signal }) => {
+const fetchZoomMeetingsInWindow = async ({ signal, accountId }) => {
   const meetings = [];
   let nextPageToken = "";
-  const userId = getZoomUserId();
+  const userId = getZoomUserId(accountId);
 
   do {
     const request = () =>
       axios.get(
         `${ZOOM_API_BASE}/users/${encodeURIComponent(userId)}/meetings`,
         {
-          headers: getZoomRequestHeaders(),
+          headers: getAuthHeaders("zoom", accountId),
           params: {
             type: "scheduled",
             page_size: 300,
@@ -40,7 +41,7 @@ const fetchZoomMeetingsInWindow = async ({ signal }) => {
       res = await request();
     } catch (error) {
       if (!isUnauthorizedError(error)) throw error;
-      res = await refreshAuthAndRetry(request);
+      res = await refreshAuthAndRetry("zoom", accountId, request);
     }
 
     meetings.push(...(res.data.meetings || []));
@@ -55,8 +56,8 @@ const fetchZoomMeetingsInWindow = async ({ signal }) => {
 // [timeMin, timeMax] instant. Nothing upstream (List Meetings' own type
 // scoping) is trusted to have already narrowed by date — see the comment on
 // fetchZoomMeetingsInWindow — so this is the one and only real cut.
-export const resolveZoomEventsInWindow = async ({ timeMin, timeMax, signal }) => {
-  const meetings = await fetchZoomMeetingsInWindow({ signal });
+export const resolveZoomEventsInWindow = async ({ timeMin, timeMax, signal, accountId = DEFAULT_ACCOUNT_ID }) => {
+  const meetings = await fetchZoomMeetingsInWindow({ signal, accountId });
 
   const relevantMeetings = meetings.filter(
     (meeting) => meeting.type !== 3 && meeting.start_time,
@@ -65,12 +66,12 @@ export const resolveZoomEventsInWindow = async ({ timeMin, timeMax, signal }) =>
   const details = await mapWithConcurrencyLimit(
     relevantMeetings,
     ZOOM_MEETING_DETAIL_CONCURRENCY,
-    (meeting) => fetchZoomMeetingDetail(meeting, signal),
+    (meeting) => fetchZoomMeetingDetail(meeting, signal, accountId),
   );
 
   const events = relevantMeetings.flatMap((meeting, index) => {
     const detail = details[index];
-    const attendees = normalizeZoomInvitees(detail.settings?.meeting_invitees);
+    const attendees = normalizeZoomInvitees(detail.settings?.meeting_invitees, accountId);
 
     if (meeting.type === 8) {
       // A type-8 master's own `start_time` is not a trustworthy date (it can
@@ -85,11 +86,11 @@ export const resolveZoomEventsInWindow = async ({ timeMin, timeMax, signal }) =>
       if (!detail.occurrences?.length) return [];
 
       return detail.occurrences.map((occurrence) =>
-        normalizeZoomOccurrence(meeting, occurrence, attendees),
+        normalizeZoomOccurrence(meeting, occurrence, attendees, accountId),
       );
     }
 
-    return [normalizeZoomMeeting(meeting, attendees)];
+    return [normalizeZoomMeeting(meeting, attendees, accountId)];
   });
 
   return events.filter((event) => {

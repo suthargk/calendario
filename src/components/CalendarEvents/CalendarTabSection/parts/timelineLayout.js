@@ -1,46 +1,56 @@
 import dayjs from "dayjs";
 
-// Layout constants (px / minutes). Empty stretches of the day run at HOUR_PX
-// per hour; a card taller than its slot stretches the time axis under it
-// instead of overlapping its neighbours.
+// Layout constants (px / minutes). Every hour of the day is the same height
+// (HOUR_PX by default; the zoom setting picks another, see timelinePrefs.js),
+// and each event is drawn from its real start to its real end.
 export const HOUR_PX = 80;
+export const PER_MINUTE = HOUR_PX / 60;
 // Width of the hour-label column left of the rail, and the strip kept free at
 // the right of the cards (always empty, so a drag can start there).
 export const RAIL_LEFT = 64;
 export const DRAG_GUTTER = 22;
-export const CARD_GAP = 8;
+// Space left under each card, so back-to-back events don't touch.
+export const CARD_GAP = 2;
 export const MIN_SPAN_MINUTES = 15;
-export const DEFAULT_CARD_PX = 110;
+// However far out the timeline is zoomed, a cell stays at least this tall, so
+// one line of text still fits (see minSpanMinutes).
+const MIN_CELL_PX = 20;
+
+// The shortest span (minutes) an event is drawn as at `perMinute` px a minute.
+export const minSpanMinutes = (perMinute = PER_MINUTE) =>
+  Math.max(MIN_SPAN_MINUTES, Math.ceil(MIN_CELL_PX / perMinute));
 
 // Events that overlap in time are drawn side by side, at most this many
 // columns — beyond that the rest collapse into one "+N more" card.
 export const MAX_COLUMNS = 3;
-export const COLUMN_MIN_PX = 96;
-export const COLUMN_GAP = 6;
-
-const PER_MINUTE = HOUR_PX / 60;
-// How many times the normal HOUR_PX a cluster's axis may be stretched so its
-// short cards fit their true time slot (see layoutCluster).
-const MAX_FIT_STRETCH = 3;
+export const COLUMN_GAP = 4;
 
 // Start/end as minutes into the viewed day. Overnight events are clipped to
-// the day's edges (0 / 1440), and very short ones padded to a minimum so
-// they stay tappable.
-export const getEventSpan = (event, viewedDay) => {
+// the day's edges (0 / 1440), and very short ones padded to `minMinutes` so
+// they stay tappable and readable (the card still shows the real times).
+export const getEventSpan = (event, viewedDay, minMinutes = MIN_SPAN_MINUTES) => {
   const nextDay = viewedDay.add(1, "day");
   const toMinutes = (date) => {
     if (date.isBefore(viewedDay)) return 0;
     if (!date.isBefore(nextDay)) return 1440;
     return date.hour() * 60 + date.minute();
   };
-  const start = Math.min(toMinutes(dayjs(event.start.dateTime)), 1439);
-  const end = toMinutes(dayjs(event.end?.dateTime || event.start.dateTime));
+  const start = toMinutes(dayjs(event.start.dateTime));
+  const end = Math.min(
+    Math.max(
+      toMinutes(dayjs(event.end?.dateTime || event.start.dateTime)),
+      start + minMinutes,
+    ),
+    1440,
+  );
 
   return {
     id: event.id,
     event,
-    start,
-    end: Math.max(end, start + MIN_SPAN_MINUTES),
+    // A short event right before midnight grows upwards instead of past the
+    // bottom of the day.
+    start: Math.min(start, end - minMinutes),
+    end,
   };
 };
 
@@ -77,13 +87,23 @@ const assignColumns = (spans) => {
   });
 };
 
-// Places a cluster's cards inside a block spanning its whole time range. The
-// block's scale (px per minute) is the normal one unless two cards in the same
-// column start so close together that they'd be shorter than COLUMN_MIN_PX —
-// then it's stretched just enough. A card that still runs past the block's end
-// (a short one right at the bottom) is covered by `tail`: extra height that
-// takes no time on the axis.
-export const layoutCluster = (cluster) => {
+// Whether a cell is free to widen into `column` (no other cell there overlaps
+// it in time).
+const isColumnFree = (cells, cell, column) =>
+  cells.every(
+    (other) =>
+      other === cell ||
+      other.column > column ||
+      other.column + other.span - 1 < column ||
+      other.end <= cell.start ||
+      other.start >= cell.end,
+  );
+
+// Places a cluster's cards inside a block spanning its whole time range, on
+// the same scale as the rest of the day (`perMinute` px a minute). Each card
+// sits at its start time and is exactly as tall as its duration; a card with
+// free columns to its right widens into them.
+export const layoutCluster = (cluster, perMinute = PER_MINUTE) => {
   const placed = assignColumns(cluster.spans);
   const columnCount = Math.max(...placed.map((p) => p.column)) + 1;
   const columns = Math.min(columnCount, MAX_COLUMNS);
@@ -100,6 +120,7 @@ export const layoutCluster = (cluster) => {
       start: span.start,
       end: span.end,
       column,
+      span: 1,
     }));
 
   if (hidden.length) {
@@ -110,109 +131,60 @@ export const layoutCluster = (cluster) => {
       start: Math.min(...hidden.map((p) => p.span.start)),
       end: Math.max(...hidden.map((p) => p.span.end)),
       column: MAX_COLUMNS - 1,
+      span: 1,
     });
   }
 
-  let scale = PER_MINUTE;
-  for (let column = 0; column < columns; column += 1) {
-    const inColumn = cells
-      .filter((cell) => cell.column === column)
-      .sort((a, b) => a.start - b.start);
-    inColumn.slice(1).forEach((cell, i) => {
-      scale = Math.max(
-        scale,
-        (COLUMN_MIN_PX + CARD_GAP) / (cell.start - inColumn[i].start),
-      );
-    });
-  }
-
-  // A card needs COLUMN_MIN_PX to show its text. Rather than draw a short
-  // event taller than its real duration (so it runs past its end time, over
-  // the hour lines and the "Now" marker), stretch the block until each card
-  // fits its own time slot — capped, so one short event can't blow up a long
-  // cluster. Anything still too short past the cap falls back to the `tail`.
-  const fitScale = cells.reduce(
-    (widest, cell) =>
-      Math.max(widest, (COLUMN_MIN_PX + CARD_GAP) / (cell.end - cell.start)),
-    PER_MINUTE,
-  );
-  scale = Math.max(scale, Math.min(fitScale, PER_MINUTE * MAX_FIT_STRETCH));
-
-  const height = (cluster.end - cluster.start) * scale;
-  const laidOut = cells.map((cell) => ({
-    ...cell,
-    top: (cell.start - cluster.start) * scale,
-    height: Math.max((cell.end - cell.start) * scale - CARD_GAP, COLUMN_MIN_PX),
-  }));
-  const overflow = Math.max(...laidOut.map((c) => c.top + c.height)) - height;
+  cells.forEach((cell) => {
+    while (
+      cell.column + cell.span < columns &&
+      isColumnFree(cells, cell, cell.column + cell.span)
+    ) {
+      cell.span += 1;
+    }
+  });
 
   return {
     columns,
-    height,
-    tail: overflow > 0 ? overflow + CARD_GAP : 0,
-    cells: laidOut,
+    height: (cluster.end - cluster.start) * perMinute,
+    cells: cells.map((cell) => ({
+      ...cell,
+      top: (cell.start - cluster.start) * perMinute,
+      height: (cell.end - cell.start) * perMinute - CARD_GAP,
+    })),
   };
 };
 
-// Maps clock time to a y offset. The axis is piecewise linear: HOUR_PX per hour
-// in open time, and across an item it's stretched so the item fits exactly
-// between its start and end — which puts any hour line that falls mid-event
-// at the right proportional spot behind the card. An item's `tail` is extra
-// height that takes no time (see layoutCluster).
-export const computeAxis = (items, rangeStart, rangeMinutes) => {
-  const points = [[0, 0]];
-  const tops = {};
-  let cursor = 0;
-  let y = 0;
+// Free time shorter than this isn't worth pointing out.
+export const MIN_FREE_MINUTES = 30;
 
-  [...items]
+// The stretches of `window` ({ from, to }, minutes into the day) that no busy
+// span ({ start, end }) covers, at least `minMinutes` long.
+export const findFreeGaps = (busy, { from, to }, minMinutes = MIN_FREE_MINUTES) => {
+  const gaps = [];
+  let cursor = from;
+
+  [...busy]
     .sort((a, b) => a.start - b.start)
-    .forEach((item) => {
-      const start = item.start - rangeStart;
-      const end = item.end - rangeStart;
-
-      if (start > cursor) {
-        y += (start - cursor) * PER_MINUTE;
-        points.push([start, y]);
-      }
-      tops[item.id] = y;
-      y += item.spanPx;
-      points.push([end, y]);
-      if (item.tail) {
-        y += item.tail;
-        points.push([end, y]);
-      }
-      cursor = end;
+    .forEach(({ start, end }) => {
+      if (start > cursor && cursor < to) gaps.push({ start: cursor, end: Math.min(start, to) });
+      cursor = Math.max(cursor, end);
     });
+  if (cursor < to) gaps.push({ start: cursor, end: to });
 
-  const total = y + Math.max(rangeMinutes - cursor, 0) * PER_MINUTE;
-
-  const yOf = (minute) => {
-    const last = points[points.length - 1];
-    if (minute >= last[0]) return last[1] + (minute - last[0]) * PER_MINUTE;
-    // `>=` so a time that sits on a tail resolves to the top of it.
-    const index = points.findIndex(([t]) => t >= minute);
-    if (index <= 0) return minute * PER_MINUTE;
-    const [t0, y0] = points[index - 1];
-    const [t1, y1] = points[index];
-    return y0 + ((minute - t0) / (t1 - t0)) * (y1 - y0);
-  };
-
-  // The inverse of yOf: which minute a y offset falls on (used to turn a
-  // pointer position into a time). Inside a tail — height that takes no time —
-  // it resolves to the moment the tail hangs off.
-  const minuteAt = (offset) => {
-    const last = points[points.length - 1];
-    if (offset >= last[1]) return last[0] + (offset - last[1]) / PER_MINUTE;
-    const index = points.findIndex(([, py]) => py >= offset);
-    if (index <= 0) return offset / PER_MINUTE;
-    const [t0, y0] = points[index - 1];
-    const [t1, y1] = points[index];
-    return y1 === y0 ? t1 : t0 + ((offset - y0) / (y1 - y0)) * (t1 - t0);
-  };
-
-  return { tops, yOf, minuteAt, total };
+  return gaps.filter((gap) => gap.end - gap.start >= Math.max(minMinutes, 1));
 };
 
-// The timeline always covers the whole day, 12 AM to 11 PM.
-export const HOUR_RANGE = { first: 0, last: 23 };
+// Spans that start with less than `bufferMinutes` free before them: another
+// span ends inside that buffer, or is still running when they start.
+export const findNoBreakSpans = (spans, bufferMinutes) =>
+  bufferMinutes
+    ? spans.filter((span) =>
+        spans.some(
+          (other) =>
+            other !== span &&
+            other.start < span.start &&
+            other.end > span.start - bufferMinutes,
+        ),
+      )
+    : [];

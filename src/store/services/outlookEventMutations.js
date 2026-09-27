@@ -1,13 +1,14 @@
 import axios from "axios";
 
-import { getOutlookRequestHeaders } from "./axios";
-import { GRAPH_BASE, isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure } from "./outlookHelpers";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from "./accountAuth";
+import { GRAPH_BASE } from "./outlookHelpers";
 
-export const deleteOutlookEvent = ({ setIsLoading, eventId }) => {
+export const deleteOutlookEvent = ({ setIsLoading, eventId, accountId = DEFAULT_ACCOUNT_ID }) => {
   setIsLoading(true);
   return axios
     .delete(`${GRAPH_BASE}/me/events/${eventId}`, {
-      headers: getOutlookRequestHeaders(),
+      headers: getAuthHeaders("outlook", accountId),
     })
     .catch((err) => {
       console.log(err);
@@ -15,10 +16,10 @@ export const deleteOutlookEvent = ({ setIsLoading, eventId }) => {
     .finally(() => setIsLoading(false));
 };
 
-const fetchOutlookEventById = async (eventId) => {
+const fetchOutlookEventById = async (eventId, accountId) => {
   const request = () =>
     axios.get(`${GRAPH_BASE}/me/events/${eventId}`, {
-      headers: getOutlookRequestHeaders(),
+      headers: getAuthHeaders("outlook", accountId),
     });
 
   try {
@@ -27,20 +28,10 @@ const fetchOutlookEventById = async (eventId) => {
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
-        const res = await refreshAuthAndRetry(request);
+        const res = await refreshAuthAndRetry("outlook", accountId, request);
         return res.data;
       } catch (refreshError) {
-        if (refreshError.signedOut) {
-          console.log(
-            "Outlook refresh token rejected, clearing authentication",
-          );
-          await signOutAfterAuthFailure("event-by-id-refresh-rejected");
-        } else {
-          console.log(
-            "Unable to refresh Outlook token (transient), keeping session:",
-            refreshError,
-          );
-        }
+        await handleRefreshFailure("outlook", accountId, refreshError, "event-by-id-refresh-rejected");
         throw refreshError;
       }
     }
@@ -56,10 +47,11 @@ export const deleteFollowingOutlookEvents = ({
   setIsLoading,
   seriesMasterId,
   untilDate, // "YYYY-MM-DD" — last date the series should still occur on
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   setIsLoading(true);
 
-  return fetchOutlookEventById(seriesMasterId)
+  return fetchOutlookEventById(seriesMasterId, accountId)
     .then((seriesMaster) => {
       const { pattern, range } = seriesMaster.recurrence;
 
@@ -77,11 +69,11 @@ export const deleteFollowingOutlookEvents = ({
               },
             },
           },
-          { headers: getOutlookRequestHeaders() },
+          { headers: getAuthHeaders("outlook", accountId) },
         );
 
       return request().catch((error) => {
-        if (isUnauthorizedError(error)) return refreshAuthAndRetry(request);
+        if (isUnauthorizedError(error)) return refreshAuthAndRetry("outlook", accountId, request);
         throw error;
       });
     })

@@ -66,8 +66,12 @@ export default function useOpenEventState({
 
       const listRect = listElement.getBoundingClientRect();
       const eventRect = eventElement.getBoundingClientRect();
+      // Honour the element's scroll-margin-top: timeline cells set one so
+      // the pinned Now bar and the hour label above don't cover the event.
+      const scrollMargin =
+        parseFloat(getComputedStyle(eventElement).scrollMarginTop) || 0;
       const scrollTop =
-        listElement.scrollTop + (eventRect.top - listRect.top);
+        listElement.scrollTop + (eventRect.top - listRect.top) - scrollMargin;
 
       listElement.scrollTo({
         top: Math.max(scrollTop, 0),

@@ -161,7 +161,7 @@ const NotificationSection = ({ spacerRef }) => {
       icon={<BellOutlineIcon width={20} height={20} />}
       title={t("addNotification")}
       subtitle={t("notificationHint")}
-      value={getRemindersValue(form.reminders, t)}
+      foldedSubtitle={getRemindersValue(form.reminders, t)}
       spacerRef={spacerRef}
     >
       {form.reminders === null ? (

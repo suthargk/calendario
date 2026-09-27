@@ -1,39 +1,30 @@
 import axios from 'axios';
 import dayjs from 'dayjs';
 
-import { ADD_HOLIDAYS, SET_USER_PROFILE } from '../actions';
+import { ADD_HOLIDAYS } from '../actions';
 import store from '../reducers';
-import { getRequestHeaders } from './axios';
-import { getUserInfo } from './googleAuth';
-import { isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure } from './serviceHelpers';
+import { selectActiveAccounts } from '../selectors/accounts';
+import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from './accountAuth';
 
-export const fetchUserProfile = async (accessToken) => {
-  try {
-    const info = await getUserInfo(accessToken);
-    store.dispatch({
-      type: SET_USER_PROFILE,
-      payload: {
-        name: info.name,
-        email: info.email,
-        picture: info.picture,
-      },
-    });
-  } catch (error) {
-    console.log("Unable to fetch Google user profile:", error);
-  }
-};
-
+// The holiday calendar is public, so any connected Google account can read
+// it — the first one (the default account, when connected) does.
 export const fetchHolidays = async ({
   timeMin = dayjs().startOf("month").utc().format(),
   timeMax = dayjs().endOf("month").utc().format(),
   setIsHolidaySectionLoading = () => {},
 }) => {
+  const account = selectActiveAccounts(store.getState(), "google")[0];
+  if (!account) {
+    setIsHolidaySectionLoading(false);
+    return;
+  }
+
   setIsHolidaySectionLoading(true);
   const request = () =>
     axios.get(
       "https://www.googleapis.com/calendar/v3/calendars/en.indian%23holiday@group.v.calendar.google.com/events/",
       {
-        headers: getRequestHeaders(),
+        headers: getAuthHeaders("google", account.id),
         params: { timeMin, timeMax },
       }
     );
@@ -47,15 +38,14 @@ export const fetchHolidays = async ({
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
-        const res = await refreshAuthAndRetry(request);
+        const res = await refreshAuthAndRetry("google", account.id, request);
         store.dispatch({
           type: ADD_HOLIDAYS,
           payload: res.data,
         });
         return;
       } catch (refreshError) {
-        console.log("Unable to refresh Google token, clearing authentication");
-        await signOutAfterAuthFailure();
+        await handleRefreshFailure("google", account.id, refreshError, "holidays-refresh-failed");
         return;
       }
     }

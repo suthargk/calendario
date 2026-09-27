@@ -1,21 +1,22 @@
 import axios from 'axios';
 
-import { SET_USER_AUTH } from '../actions';
 import store from '../reducers';
-import { getRequestHeaders } from './axios';
-import { refreshAccessToken } from './googleAuth';
+import { DEFAULT_ACCOUNT_ID, getAccountEnabledCalendarIds, selectAccount } from '../selectors/accounts';
+import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFailed } from './accountAuth';
 import { extractTeamsMeetingLink, extractZoomMeetingLink } from './meetingLinks';
-import { getEnabledCalendarIds, isUnauthorizedError, signOutAfterAuthFailure } from './serviceHelpers';
 
 // Google's Calendar API only ever populates `conferenceData`/`hangoutLink`
 // for its own Meet integration — a Teams invite that lands on a Google
 // event (calendar interop, or a link pasted by hand) has no structured
 // field of its own, so it's recovered from the location/description text
 // instead, the same way a Meet link is recovered from an Outlook event.
-export const normalizeGoogleEvent = (item, calendarId, calendarColor, calendarName) => ({
+export const normalizeGoogleEvent = (item, calendarId, calendarColor, calendarName, accountId = DEFAULT_ACCOUNT_ID) => ({
   ...item,
   calendarId,
   provider: "google",
+  // Which connected Google account this came from — every later request
+  // about the event (RSVP, delete, ...) has to use that account's token.
+  accountId,
   hangoutLink:
     item.hangoutLink ||
     extractTeamsMeetingLink([item.location, item.description]) ||
@@ -76,34 +77,24 @@ export const fetchGoogleEventItems = async ({
   calendarIds,
   onCalendarProgress,
   signal,
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
-  const ids = calendarIds || getEnabledCalendarIds();
+  const account = selectAccount(store.getState(), "google", accountId);
+  const ids = calendarIds || getAccountEnabledCalendarIds(account);
 
   // Multiple calendars may 401 at once (e.g. an expired token); make sure we
   // only refresh the token once instead of racing several refreshes.
-  let refreshPromise = null;
-  const refreshOnce = () => {
-    if (!refreshPromise) {
-      refreshPromise = refreshAccessToken().then((accessToken) => {
-        store.dispatch({
-          type: SET_USER_AUTH,
-          payload: { isSignedIn: true, access_token: accessToken },
-        });
-        return accessToken;
-      });
-    }
-    return refreshPromise;
-  };
+  const refreshOnce = makeRefreshOnce("google", accountId);
 
   const fetchForCalendar = async (calendarId) => {
-    const matchingCalendar = store.getState().calendars.list.find((cal) => cal.id === calendarId);
+    const matchingCalendar = (account?.calendars || []).find((cal) => cal.id === calendarId);
     const calendarColor = matchingCalendar?.backgroundColor || null;
     const calendarName = matchingCalendar?.summary || null;
     const request = () =>
       axios.get(
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
         {
-          headers: getRequestHeaders(),
+          headers: getAuthHeaders("google", accountId),
           params: buildGoogleEventParams({
             timeMin,
             timeMax,
@@ -126,7 +117,7 @@ export const fetchGoogleEventItems = async ({
         res = await request();
       }
       const items = (res.data.items || []).map((item) =>
-        normalizeGoogleEvent(item, calendarId, calendarColor, calendarName)
+        normalizeGoogleEvent(item, calendarId, calendarColor, calendarName, accountId)
       );
       // Google always includes cancelled/deleted tombstones in a
       // singleEvents=false (masters) response regardless of `q` — it can't
@@ -139,6 +130,7 @@ export const fetchGoogleEventItems = async ({
       // into seeing them via `status:cancelled`.
       onCalendarProgress?.({
         provider: "google",
+        accountId,
         calendarId,
         items,
       });
@@ -149,7 +141,7 @@ export const fetchGoogleEventItems = async ({
       // "error" in the progress panel for a search the user already moved on
       // from.
       if (!axios.isCancel(error)) {
-        onCalendarProgress?.({ provider: "google", calendarId, items: [], error: true });
+        onCalendarProgress?.({ provider: "google", accountId, calendarId, items: [], error: true });
       }
       throw error;
     }
@@ -159,9 +151,11 @@ export const fetchGoogleEventItems = async ({
     const results = await Promise.all(ids.map(fetchForCalendar));
     return results.flat();
   } catch (error) {
-    if (isUnauthorizedError(error)) {
+    // Still 401 after a refresh, or the refresh itself was refused (an added
+    // account whose Google session is gone).
+    if (isUnauthorizedError(error) || error?.signedOut) {
       console.log("Unable to refresh Google token, clearing authentication");
-      await signOutAfterAuthFailure();
+      await markAccountAuthFailed("google", accountId, "events-401-after-refresh");
     }
     throw error;
   }

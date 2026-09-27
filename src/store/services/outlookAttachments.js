@@ -1,8 +1,9 @@
 import axios from "axios";
 
-import { getOutlookRequestHeaders } from "./axios";
 import { readFileAsBase64 } from "../../utils/eventAttachments";
-import { GRAPH_BASE, isUnauthorizedError, refreshAuthAndRetry } from "./outlookHelpers";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, isUnauthorizedError, refreshAuthAndRetry } from "./accountAuth";
+import { GRAPH_BASE } from "./outlookHelpers";
 
 // Graph's calendarView response only ever carries the `hasAttachments` flag
 // on the event itself — the attachment list is a separate resource that has
@@ -26,10 +27,10 @@ const normalizeOutlookAttachment = (attachment) => {
   };
 };
 
-export const fetchOutlookEventAttachments = async (eventId) => {
+export const fetchOutlookEventAttachments = async (eventId, accountId = DEFAULT_ACCOUNT_ID) => {
   const request = () =>
     axios.get(`${GRAPH_BASE}/me/events/${eventId}/attachments`, {
-      headers: getOutlookRequestHeaders(),
+      headers: getAuthHeaders("outlook", accountId),
     });
 
   try {
@@ -38,7 +39,7 @@ export const fetchOutlookEventAttachments = async (eventId) => {
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
-        const res = await refreshAuthAndRetry(request);
+        const res = await refreshAuthAndRetry("outlook", accountId, request);
         return (res.data.value || []).map(normalizeOutlookAttachment);
       } catch (refreshError) {
         console.log(
@@ -56,7 +57,7 @@ export const fetchOutlookEventAttachments = async (eventId) => {
 
 // Adds uploaded files to an event that was just created — Graph has no way to
 // attach them in the create call itself. Stops at the first failure.
-export const addOutlookEventAttachments = async (eventId, files) => {
+export const addOutlookEventAttachments = async (eventId, files, accountId = DEFAULT_ACCOUNT_ID) => {
   for (const file of files) {
     const body = {
       "@odata.type": "#microsoft.graph.fileAttachment",
@@ -66,14 +67,14 @@ export const addOutlookEventAttachments = async (eventId, files) => {
     };
     const request = () =>
       axios.post(`${GRAPH_BASE}/me/events/${eventId}/attachments`, body, {
-        headers: getOutlookRequestHeaders(),
+        headers: getAuthHeaders("outlook", accountId),
       });
 
     try {
       await request();
     } catch (error) {
       if (!isUnauthorizedError(error)) throw error;
-      await refreshAuthAndRetry(request);
+      await refreshAuthAndRetry("outlook", accountId, request);
     }
   }
 };

@@ -1,4 +1,5 @@
 import store from "../reducers";
+import { DEFAULT_ACCOUNT_ID, selectAccount } from "../selectors/accounts";
 import { getZoomOrganizer, ZOOM_BRAND_COLOR } from "./zoomHelpers";
 
 // Zoom has no general attendee/RSVP list on a meeting (unlike Google/Outlook
@@ -11,8 +12,8 @@ import { getZoomOrganizer, ZOOM_BRAND_COLOR } from "./zoomHelpers";
 // (see the provider === "zoom" no-op guard on respondToEvent in
 // eventMutations.js, which exists specifically because this has no backing
 // endpoint to call).
-export const normalizeZoomInvitees = (invitees) => {
-  const selfEmail = store.getState().zoomUser.profile?.email;
+export const normalizeZoomInvitees = (invitees, accountId = DEFAULT_ACCOUNT_ID) => {
+  const selfEmail = selectAccount(store.getState(), "zoom", accountId)?.profile?.email;
 
   return (invitees || []).map((invitee) => {
     const email = invitee.email;
@@ -25,7 +26,7 @@ export const normalizeZoomInvitees = (invitees) => {
 // Meetings without a usable single start time — "recurring, no fixed time"
 // (type 3) — have nothing to place on a calendar, so they're dropped before
 // reaching this (see the filter in zoomEventsResolve.js).
-export const normalizeZoomMeeting = (meeting, attendees) => {
+export const normalizeZoomMeeting = (meeting, attendees, accountId = DEFAULT_ACCOUNT_ID) => {
   const start = new Date(meeting.start_time);
   const end = new Date(start.getTime() + (meeting.duration || 0) * 60000);
 
@@ -33,6 +34,7 @@ export const normalizeZoomMeeting = (meeting, attendees) => {
     id: `zoom-${meeting.id}`,
     calendarId: "zoom",
     provider: "zoom",
+    accountId,
     summary: meeting.topic || "",
     description: meeting.agenda || "",
     location: "",
@@ -43,7 +45,7 @@ export const normalizeZoomMeeting = (meeting, attendees) => {
     status: "",
     start: { dateTime: start.toISOString() },
     end: { dateTime: end.toISOString() },
-    organizer: getZoomOrganizer(),
+    organizer: getZoomOrganizer(accountId),
     attendees,
     hangoutLink: meeting.join_url,
     htmlLink: meeting.join_url,
@@ -61,7 +63,7 @@ export const normalizeZoomMeeting = (meeting, attendees) => {
 // carries `recurringEventId` so the rest of the app (search's
 // isRecurringEvent, etc.) can tell it apart from a one-off meeting the same
 // way it already does for Google/Outlook series occurrences.
-export const normalizeZoomOccurrence = (meeting, occurrence, attendees) => {
+export const normalizeZoomOccurrence = (meeting, occurrence, attendees, accountId = DEFAULT_ACCOUNT_ID) => {
   const start = new Date(occurrence.start_time);
   const durationMinutes = occurrence.duration ?? meeting.duration ?? 0;
   const end = new Date(start.getTime() + durationMinutes * 60000);
@@ -70,6 +72,7 @@ export const normalizeZoomOccurrence = (meeting, occurrence, attendees) => {
     id: `zoom-${meeting.id}-${occurrence.occurrence_id}`,
     calendarId: "zoom",
     provider: "zoom",
+    accountId,
     recurringEventId: `zoom-series-${meeting.id}`,
     summary: meeting.topic || "",
     description: meeting.agenda || "",
@@ -84,7 +87,7 @@ export const normalizeZoomOccurrence = (meeting, occurrence, attendees) => {
     status: occurrence.status === "deleted" ? "cancelled" : "",
     start: { dateTime: start.toISOString() },
     end: { dateTime: end.toISOString() },
-    organizer: getZoomOrganizer(),
+    organizer: getZoomOrganizer(accountId),
     attendees,
     hangoutLink: meeting.join_url,
     htmlLink: meeting.join_url,

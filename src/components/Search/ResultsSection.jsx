@@ -22,9 +22,6 @@ const ResultsSection = (props) => {
     inputRef,
     searchSources,
     handleRetryFailedSources,
-    googleEmail,
-    outlookEmail,
-    zoomEmail,
     isRemoteLoading,
     searchResults,
     t,
@@ -66,9 +63,6 @@ const ResultsSection = (props) => {
         <SearchProgressPanel
           sources={searchSources}
           onRetry={handleRetryFailedSources}
-          googleEmail={googleEmail}
-          outlookEmail={outlookEmail}
-          zoomEmail={zoomEmail}
         />
       )}
       {!openSeries && isRemoteLoading && searchResults.length > 0 && (

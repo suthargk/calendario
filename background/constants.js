@@ -14,10 +14,19 @@
    BADGE_BG_COLOR, BADGE_TEXT_COLOR, LANGUAGE_KEY, PENDING_REMINDERS_KEY,
    FIRED_REMINDERS_KEY, REMINDER_SYNC_ALARM_NAME, REMINDER_FIRE_ALARM_NAME,
    REMINDER_CARDS_KEY, REMINDER_NOTIFICATIONS_ENABLED_KEY,
-   REMINDER_AUTO_CLOSE_KEY, NOTIFICATION_CLOSES_KEY, REMINDER_CLOSE_ALARM_NAME */
+   REMINDER_AUTO_CLOSE_KEY, NOTIFICATION_CLOSES_KEY, REMINDER_CLOSE_ALARM_NAME,
+   GOOGLE_TOKEN_EXPIRES_AT_KEY, GOOGLE_AUTHORIZE_ENDPOINT, GOOGLE_WEB_SCOPES */
 
 const ACCESS_TOKEN_KEY = "google_access_token";
 const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
+// Added Google accounts only (see background/googleAuth.js) — the default
+// account's token is renewed by Chrome's identity API, which tracks expiry
+// itself.
+const GOOGLE_TOKEN_EXPIRES_AT_KEY = "google_token_expires_at";
+const GOOGLE_AUTHORIZE_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
+// Mirrors manifest.oauth2.scopes, for the web sign-in used by added accounts.
+const GOOGLE_WEB_SCOPES =
+  "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile";
 const OUTLOOK_ACCESS_TOKEN_KEY = "outlook_access_token";
 const OUTLOOK_REFRESH_TOKEN_KEY = "outlook_refresh_token";
 const OUTLOOK_TOKEN_EXPIRES_AT_KEY = "outlook_token_expires_at";

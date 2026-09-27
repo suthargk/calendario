@@ -316,4 +316,16 @@ export default {
   timelineViewInfoOn: "Os eventos são posicionados pelo horário real de início e fim, com uma linha indicando a hora atual.",
   timelineViewInfoOff: "Os eventos são exibidos como uma lista simples, ordenada por horário.",
   listView: "Visualização em lista",
+  // Selecting several timeline events to delete together.
+  delete: "Excluir",
+  selectedEventsCount: "{n} selecionados",
+  clearSelection: "Limpar seleção",
+  deleteSelectedEventsHint: "Excluir os eventos selecionados (tecla Delete)",
+  deleteSelectedEventsTitle: "Excluir {n} eventos",
+  deleteSelectedEventsDescription: "Os eventos selecionados serão removidos da sua agenda.",
+  recurringScopeHeading: "Em eventos recorrentes, excluir",
+  fromDateOnward: "A partir de {date}",
+  wholeSeries: "Série inteira",
+  thisOccurrenceOnly: "Somente esta data",
+  zoomMeetingCantBeDeleted: "Reuniões do Zoom não podem ser excluídas aqui. Exclua-as no Zoom.",
 };

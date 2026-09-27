@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "이벤트는 실제 시작·종료 시간에 맞춰 배치되며, 현재 시간을 나타내는 선이 표시됩니다.",
   timelineViewInfoOff: "이벤트가 시간순으로 정렬된 간단한 목록으로 표시됩니다.",
   listView: "목록 보기",
+  // Selecting several timeline events to delete together.
+  delete: "삭제",
+  selectedEventsCount: "{n}개 선택됨",
+  clearSelection: "선택 해제",
+  deleteSelectedEventsHint: "선택한 일정 삭제 (Delete 키)",
+  deleteSelectedEventsTitle: "일정 {n}개 삭제",
+  deleteSelectedEventsDescription: "선택한 일정이 캘린더에서 삭제됩니다.",
+  recurringScopeHeading: "반복 일정 삭제 범위",
+  fromDateOnward: "{date}부터",
+  wholeSeries: "전체 반복 일정",
+  thisOccurrenceOnly: "이 날짜만",
+  zoomMeetingCantBeDeleted: "Zoom 회의는 여기서 삭제할 수 없습니다. Zoom에서 삭제하세요.",
 };

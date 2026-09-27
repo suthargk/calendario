@@ -25,16 +25,13 @@ import useSearchProgressGroups from "./searchProgress/useSearchProgressGroups";
 const SearchProgressPanel = ({
   sources,
   onRetry,
-  googleEmail,
-  outlookEmail,
-  zoomEmail,
 }) => {
   const { accentColor } = useContext(AccentColorContext);
   const [isExpanded, setIsExpanded] = useState(false);
   const focusRingClass = `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`;
 
   const { doneCount, failedCount, isLoading, groups, totalEventsFound } =
-    useSearchProgressGroups(sources, googleEmail, outlookEmail, zoomEmail);
+    useSearchProgressGroups(sources);
 
   const hasFailures = !isLoading && failedCount > 0;
   const succeededCount = sources.length - failedCount;

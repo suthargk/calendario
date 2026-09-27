@@ -1,6 +1,6 @@
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { connect } from 'react-redux';
 
 import { AccentColorContext } from '../../App';
@@ -11,13 +11,16 @@ import { useTranslation } from '../../i18n';
 import DayCell from './parts/DayCell';
 import DayStripNavButton from './parts/DayStripNavButton';
 import useTimelineView from '../../hooks/useTimelineView';
+import { STEP_DAY_EVENT } from '../CalendarEvents/CalendarTabSection/parts/useTimelineKeyboard';
 import { getEventSortByTime, getSelectedDateEvents } from '../../utils';
 import {
   CELL_HEIGHT,
   CELL_HEIGHT_WITH_DOTS,
   CELL_WIDTH,
+  HEIGHT_TRANSITION,
   MAX_DAY_DOTS,
   STRIP_RADIUS,
+  VISIBLE_RADIUS,
 } from './parts/stripConstants';
 import useDateNavigation from './parts/useDateNavigation';
 import useDaySlideAnimation from './parts/useDaySlideAnimation';
@@ -37,8 +40,8 @@ const MinimalisticCalendarBody = ({
   setIsHolidaySectionLoading,
 }) => {
   const { language, t } = useTranslation();
+  const shouldReduceMotion = useReducedMotion();
   const isTimelineView = useTimelineView();
-  const cellHeight = isTimelineView ? CELL_HEIGHT_WITH_DOTS : CELL_HEIGHT;
   const { accentColor } = useContext(AccentColorContext);
 
   const slideX = useDaySlideAnimation({ currentDate, currentMonth, currentYear });
@@ -57,6 +60,20 @@ const MinimalisticCalendarBody = ({
     daysInMonth,
     radius: STRIP_RADIUS,
   });
+
+  // Stepping the day from elsewhere (the timeline's ←/→ keys, its day
+  // headers) goes through the strip, so crossing into another month loads it
+  // just like clicking that date here would.
+  const stepDay = useRef(null);
+  stepDay.current = (days) => {
+    const dateObj = prevNextFiveDates[STRIP_RADIUS + days];
+    if (dateObj) handleUserSelectDate(dateObj);
+  };
+  useEffect(() => {
+    const onStep = (event) => stepDay.current(event.detail);
+    window.addEventListener(STEP_DAY_EVENT, onStep);
+    return () => window.removeEventListener(STEP_DAY_EVENT, onStep);
+  }, []);
 
   // Under each date in Timeline view: a dot for a single event, two for
   // several, none for an empty day. Coloured like the event (the first two by
@@ -93,6 +110,16 @@ const MinimalisticCalendarBody = ({
     daysInMonth,
   ]);
 
+  // The dot row only takes room while some day in view has a dot: while events
+  // load (or in a week with none) the strip stays compact, and it grows —
+  // animated — once dots arrive.
+  const showDots = Boolean(
+    dotsByIndex
+      ?.slice(STRIP_RADIUS - VISIBLE_RADIUS, STRIP_RADIUS + VISIBLE_RADIUS + 1)
+      .some((dots) => dots.length),
+  );
+  const cellHeight = showDots ? CELL_HEIGHT_WITH_DOTS : CELL_HEIGHT;
+
   const renderDayCell = (dateObj, index, isPillCopy) => (
     <DayCell
       key={dateObj.date}
@@ -102,6 +129,7 @@ const MinimalisticCalendarBody = ({
       isPillCopy={isPillCopy}
       language={language}
       cellHeight={cellHeight}
+      showDots={showDots}
       dots={dotsByIndex?.[index]}
       onSelect={isPillCopy ? undefined : () => handleUserSelectDate(dateObj)}
     />
@@ -129,11 +157,13 @@ const MinimalisticCalendarBody = ({
             beneath it; this clipped white-text copy of the row slides in
             lockstep, so whatever passes over the pill renders white exactly
             within the pill's bounds. */}
-        <div
+        <motion.div
+          initial={false}
+          animate={{ height: cellHeight }}
+          transition={shouldReduceMotion ? { duration: 0 } : HEIGHT_TRANSITION}
           style={{
             width: `${CELL_WIDTH}px`,
-            height: `${cellHeight}px`,
-            transform: "translateX(-50%)",
+            x: "-50%",
           }}
           className={`absolute top-0 left-1/2 rounded-lg overflow-hidden pointer-events-none ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
         >
@@ -145,7 +175,7 @@ const MinimalisticCalendarBody = ({
               renderDayCell(dateObj, index, true)
             )}
           </motion.div>
-        </div>
+        </motion.div>
 
         {/* Edge fades: days entering or leaving the strip dissolve under
             these instead of getting hard-clipped at the container edge. */}

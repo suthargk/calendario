@@ -19,6 +19,7 @@ import ScrollWithTime from "./ScrollWithTime";
 import SettingsSection from "./SettingsSection";
 import ShowCurrentTime from "./ShowCurrentTime";
 import Themes from "./Themes";
+import TimelineOptions from "./TimelineOptions";
 import TimelineView from "./TimelineView";
 
 const Appearance = ({ tabActive }) => {
@@ -58,6 +59,7 @@ const Appearance = ({ tabActive }) => {
         <TimelineView />
         <ScrollWithTime />
         <ShowCurrentTime />
+        <TimelineOptions />
         <ExpandMultipleEvents />
       </SettingsSection>
 

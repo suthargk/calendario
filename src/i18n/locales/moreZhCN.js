@@ -264,4 +264,16 @@ export default {
   timelineViewInfoOn: "事件按实际开始和结束时间定位，并用一条线标示当前时间。",
   timelineViewInfoOff: "事件以按时间排序的简单列表显示。",
   listView: "列表视图",
+  // Selecting several timeline events to delete together.
+  delete: "删除",
+  selectedEventsCount: "已选择 {n} 项",
+  clearSelection: "清除选择",
+  deleteSelectedEventsHint: "删除所选活动（Delete 键）",
+  deleteSelectedEventsTitle: "删除 {n} 个活动",
+  deleteSelectedEventsDescription: "所选活动将从你的日历中移除。",
+  recurringScopeHeading: "重复活动的删除范围",
+  fromDateOnward: "{date} 及以后",
+  wholeSeries: "整个系列",
+  thisOccurrenceOnly: "仅此日期",
+  zoomMeetingCantBeDeleted: "无法在此删除 Zoom 会议，请在 Zoom 中删除。",
 };

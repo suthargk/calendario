@@ -11,6 +11,7 @@ export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEven
 export { fetchEvents } from './eventFetch';
 export { createGoogleEvent } from './googleEventCreate';
 export { createOutlookEvent } from './outlookEventCreate';
+export { fetchEventForEdit, updateGoogleEvent, updateOutlookEvent } from './eventUpdate';
 export { uploadFilesToDrive } from './googleDriveUpload';
 export { addOutlookEventAttachments } from './outlookAttachments';
 export { isPlacesConfigured, reportPlacesNotConfigured, searchPlaces } from './googlePlaces';
@@ -19,5 +20,7 @@ export { fetchEventsInRange } from './eventRangeFetch';
 export { searchEventItems, searchEventOccurrenceItems } from './eventSearch';
 export { normalizeGoogleEvent, fetchGoogleEventItems } from './googleEventFetch';
 export { dedupeSearchResults, GOOGLE_SEARCH_EVENT_TYPES, searchGoogleEvents, SEARCH_OCCURRENCE_WINDOW_MONTHS } from './googleEventSearch';
-export { getEnabledCalendarIds, isRateLimitError, isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure, sleep, withRateLimitRetry } from './serviceHelpers';
-export { fetchHolidays, fetchUserProfile } from './userProfileAndHolidays';
+export { isRateLimitError, isUnauthorizedError, sleep, withRateLimitRetry } from './serviceHelpers';
+export { fetchHolidays } from './userProfileAndHolidays';
+export { fetchAccountProfile } from './accountProfiles';
+export { connectAccount, disconnectAccount, ensureAccountToken, loadAccountData, reconnectAccount, restoreProviderAccounts } from './accountConnect';

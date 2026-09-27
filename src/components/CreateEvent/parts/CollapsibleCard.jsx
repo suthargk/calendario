@@ -15,7 +15,8 @@ const getScrollParent = (node) => {
 };
 
 // A titled card that folds its content away: icon, title and a line beneath
-// on the left, an optional value and a chevron on the right.
+// on the left, a chevron on the right. Folded, the line beneath can sum up
+// what's inside (`foldedSubtitle` — the reminder set, the guests, ...).
 //
 // `spacerRef` points at an element at the end of the scrolling body. Folding
 // shrinks that body, and the browser answers by snapping the scroll position
@@ -29,7 +30,6 @@ const CollapsibleCard = ({
   title,
   subtitle,
   foldedSubtitle,
-  value,
   defaultOpen = false,
   spacerRef,
   children,
@@ -92,15 +92,12 @@ const CollapsibleCard = ({
           <span className="block truncate text-[13px] font-semibold text-gray-900 dark:text-slate-50">
             {title}
           </span>
-          <span className="block text-[11px] text-gray-500 dark:text-slate-400">
+          {/* At most two lines: a folded preview (the event's description,
+              say) can be long, with links too wide to wrap anywhere else. */}
+          <span className="line-clamp-2 text-[11px] text-gray-500 [overflow-wrap:anywhere] dark:text-slate-400">
             {isOpen ? subtitle : foldedSubtitle ?? subtitle}
           </span>
         </span>
-        {value && !isOpen && (
-          <span className="max-w-[40%] shrink-0 truncate text-[12px] text-gray-600 dark:text-slate-300">
-            {value}
-          </span>
-        )}
         <DownChevronIcon
           width={16}
           height={16}

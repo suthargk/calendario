@@ -34,8 +34,8 @@ const InfoIcon = () => (
 // but says plainly that a link isn't guaranteed there.
 const TeamsSection = () => {
   const accent = useAccentClasses();
-  const { form, setField, t, outlookAllCalendars } = useCreateEvent();
-  const calendar = outlookAllCalendars.find((c) => c.id === form.calendarId);
+  const { form, setField, t, currentAccount } = useCreateEvent();
+  const calendar = (currentAccount?.allCalendars || []).find((c) => c.id === form.calendarId);
   const supportsTeams = calendar
     ? (calendar.allowedOnlineMeetingProviders || []).includes("teamsForBusiness")
     : true;

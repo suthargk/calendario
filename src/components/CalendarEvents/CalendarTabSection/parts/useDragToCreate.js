@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef } from "react";
 
-const SNAP_MINUTES = 15;
+export const SNAP_MINUTES = 15;
 // A mouse press turns into a drag after this much movement; anything less is
 // still a plain click.
-const MOUSE_THRESHOLD_PX = 4;
+export const MOUSE_THRESHOLD_PX = 4;
 // Touch has to survive scrolling, so a drag only starts after a short hold
 // (and a swipe before that is left alone to scroll the list).
-const TOUCH_HOLD_MS = 300;
-const TOUCH_SLOP_PX = 8;
-const AUTOSCROLL_EDGE_PX = 28;
-const AUTOSCROLL_STEP_PX = 10;
+export const TOUCH_HOLD_MS = 300;
+export const TOUCH_SLOP_PX = 8;
+export const AUTOSCROLL_EDGE_PX = 28;
+export const AUTOSCROLL_STEP_PX = 10;
 // Holding the pointer at the very bottom (top) of the day, once the list can't
 // scroll any further, keeps pushing the end (start) into the next (previous)
 // day: a step every EXTEND_SLOW_MS at first, then faster after EXTEND_FAST_AFTER_MS.
@@ -22,7 +22,7 @@ const DOUBLE_CLICK_MINUTES = 30;
 // How long the finished selection stays on screen while the sheet opens.
 const SELECTED_LINGER_MS = 700;
 
-const snap = (minute) => Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
+export const snap = (minute) => Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
 
 // Turns "pressed at a, released at b" into an ordered, snapped range inside
 // the bounds — dragging up or down gives the same range, and a drag that ends

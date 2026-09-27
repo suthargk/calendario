@@ -18,13 +18,3 @@ export const formatRelativeTime = (timestamp, t) => {
   const diffDays = Math.floor(diffHours / 24);
   return `${diffDays} ${diffDays === 1 ? t("dayAgo") : t("daysAgo")}`;
 };
-
-export const getInitials = (name) => {
-  if (!name) return "";
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
-};

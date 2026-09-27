@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "Etkinlikler gerçek başlangıç ve bitiş saatlerine göre konumlandırılır; geçerli saati gösteren bir çizgi bulunur.",
   timelineViewInfoOff: "Etkinlikler saate göre sıralanmış basit bir liste olarak gösterilir.",
   listView: "Liste görünümü",
+  // Selecting several timeline events to delete together.
+  delete: "Sil",
+  selectedEventsCount: "{n} seçildi",
+  clearSelection: "Seçimi temizle",
+  deleteSelectedEventsHint: "Seçili etkinlikleri sil (Delete tuşu)",
+  deleteSelectedEventsTitle: "{n} etkinliği sil",
+  deleteSelectedEventsDescription: "Seçili etkinlikler takviminizden kaldırılacak.",
+  recurringScopeHeading: "Yinelenen etkinliklerde sil",
+  fromDateOnward: "{date} ve sonrası",
+  wholeSeries: "Tüm seri",
+  thisOccurrenceOnly: "Yalnızca bu tarih",
+  zoomMeetingCantBeDeleted: "Zoom toplantıları buradan silinemez. Onları Zoom'da silin.",
 };

@@ -76,6 +76,8 @@ const MoreTabContent = ({
           </p>
           <div className="space-y-0.5 max-h-32 overflow-y-auto">
             {sources.map((source) => {
+              const hasSeveralAccounts =
+                new Set(sources.map((candidate) => candidate.accountKey)).size > 1;
               const isChecked =
                 selectedCalendarKeys === null || selectedCalendarKeys.has(source.key);
               const ProviderIcon =
@@ -122,6 +124,11 @@ const MoreTabContent = ({
                   <ProviderIcon width={11} height={11} className="shrink-0 text-gray-400 dark:text-slate-400" />
                   <span className="flex-1 min-w-0 text-left text-xs text-gray-600 dark:text-slate-300 whitespace-nowrap overflow-hidden text-ellipsis">
                     {name}
+                    {/* Two accounts can both have a "Primary calendar" —
+                        the account's email tells them apart. */}
+                    {hasSeveralAccounts && source.email && (
+                      <span className="ml-1 text-gray-400 dark:text-slate-500">· {source.email}</span>
+                    )}
                   </span>
                 </button>
               );

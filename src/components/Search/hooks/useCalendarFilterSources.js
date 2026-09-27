@@ -9,37 +9,12 @@ import { buildSearchSources } from "../searchUtils";
 // only once the user unchecks at least one calendar in FilterPanel.
 // Collapsed back to null once every calendar is checked again, so "all
 // boxes checked" and "no filter applied" stay the same state.
-export default function useCalendarFilterSources({
-  isGoogleSignedIn,
-  googleCalendarList,
-  googleCalendarEnabledIds,
-  isOutlookSignedIn,
-  outlookCalendarList,
-  outlookCalendarEnabledIds,
-  isZoomSignedIn,
-}) {
+export default function useCalendarFilterSources({ searchAccounts }) {
   const [selectedCalendarKeys, setSelectedCalendarKeys] = useState(null);
 
   const filterableSources = useMemo(
-    () =>
-      buildSearchSources({
-        isGoogleSignedIn,
-        googleCalendarList,
-        googleEnabledIds: googleCalendarEnabledIds,
-        isOutlookSignedIn,
-        outlookCalendarList,
-        outlookEnabledIds: outlookCalendarEnabledIds,
-        isZoomSignedIn,
-      }),
-    [
-      isGoogleSignedIn,
-      googleCalendarList,
-      googleCalendarEnabledIds,
-      isOutlookSignedIn,
-      outlookCalendarList,
-      outlookCalendarEnabledIds,
-      isZoomSignedIn,
-    ],
+    () => buildSearchSources(searchAccounts),
+    [searchAccounts],
   );
 
   // Unchecking a calendar for the first time narrows selectedCalendarKeys

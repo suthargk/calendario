@@ -1,19 +1,15 @@
 import axios from "axios";
 
-import { getOutlookRequestHeaders } from "./axios";
-import {
-  eventsCollectionUrl,
-  isUnauthorizedError,
-  refreshAuthAndRetry,
-  signOutAfterAuthFailure,
-} from "./outlookHelpers";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from "./accountAuth";
+import { eventsCollectionUrl } from "./outlookHelpers";
 
 // Takes the POST /events body built from the create-event form (see
 // CreateEvent/outlookEventPayload.js); resolves with the created event.
-export const createOutlookEvent = async ({ calendarId, body }) => {
+export const createOutlookEvent = async ({ calendarId, body, accountId = DEFAULT_ACCOUNT_ID }) => {
   const send = () =>
     axios.post(eventsCollectionUrl(calendarId), body, {
-      headers: getOutlookRequestHeaders(),
+      headers: getAuthHeaders("outlook", accountId),
     });
 
   try {
@@ -22,17 +18,9 @@ export const createOutlookEvent = async ({ calendarId, body }) => {
     if (!isUnauthorizedError(error)) throw error;
 
     try {
-      return (await refreshAuthAndRetry(send)).data;
+      return (await refreshAuthAndRetry("outlook", accountId, send)).data;
     } catch (refreshError) {
-      if (refreshError.signedOut) {
-        console.log("Outlook refresh token rejected, clearing authentication");
-        await signOutAfterAuthFailure("event-create-refresh-rejected");
-      } else {
-        console.log(
-          "Unable to refresh Outlook token (transient), keeping session:",
-          refreshError,
-        );
-      }
+      await handleRefreshFailure("outlook", accountId, refreshError, "event-create-refresh-rejected");
       throw refreshError;
     }
   }

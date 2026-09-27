@@ -10,38 +10,18 @@
  *
  * SETUP INSTRUCTIONS: see ZOOM_AUTH_SETUP.md
  */
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { requestAccountToken } from "./accountBridge";
+import { removeStorageKeys } from "./accountStorage";
 
 const ACCESS_TOKEN_KEY = "zoom_access_token";
 const REFRESH_TOKEN_KEY = "zoom_refresh_token";
 const EXPIRES_AT_KEY = "zoom_token_expires_at";
 
-const hasChromeIdentity = () => typeof chrome !== "undefined" && chrome.identity;
-
-const removeStoredValue = async (key) => {
-  localStorage.removeItem(key);
-
-  if (chrome.storage && chrome.storage.local) {
-    try {
-      await new Promise((resolve, reject) => {
-        chrome.storage.local.remove([key], () => {
-          if (chrome.runtime.lastError) {
-            reject(chrome.runtime.lastError);
-          } else {
-            resolve();
-          }
-        });
-      });
-    } catch (error) {
-      console.warn("Failed to remove from chrome.storage:", error);
-    }
-  }
-};
-
-export const clearStoredAuth = async () => {
-  await removeStoredValue(ACCESS_TOKEN_KEY);
-  await removeStoredValue(REFRESH_TOKEN_KEY);
-  await removeStoredValue(EXPIRES_AT_KEY);
-};
+// The default account's tokens (added accounts are cleared by the
+// background worker, see requestAccountSignOut).
+export const clearStoredAuth = () =>
+  removeStorageKeys([ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, EXPIRES_AT_KEY]);
 
 export const getUserInfo = async (accessToken) => {
   const response = await fetch("https://api.zoom.us/v2/users/me", {
@@ -63,79 +43,15 @@ export const getUserInfo = async (accessToken) => {
 };
 
 /**
- * Authenticate user via Authorization Code + PKCE flow. Runs in the
- * background worker — see the comment above authenticateUser in
- * outlookAuth.js for why this can't run in the popup's own context.
+ * Check if a Zoom account is authenticated. Defers to the background
+ * worker, which silently refreshes the stored token there if it's expired.
  */
-export const authenticateUser = () => {
-  if (!hasChromeIdentity()) {
-    return Promise.reject(new Error("Chrome Identity API is not available"));
-  }
-
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: "CALENDARIO_ZOOM_SIGN_IN" }, (response) => {
-      if (chrome.runtime.lastError) {
-        reject(new Error(chrome.runtime.lastError.message));
-        return;
-      }
-      if (response?.error) {
-        reject(new Error(response.error));
-        return;
-      }
-      resolve(response?.accessToken);
-    });
-  });
-};
-
-const requestTokenFromBackground = (forceRefresh) => {
-  if (!hasChromeIdentity()) {
-    return Promise.reject(new Error("Chrome Identity API is not available"));
-  }
-
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      { type: "CALENDARIO_ZOOM_GET_TOKEN", forceRefresh },
-      (response) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
-        }
-        if (response?.error) {
-          reject(new Error(response.error));
-          return;
-        }
-        resolve(response || {});
-      },
-    );
-  });
-};
-
-/**
- * Force a token refresh via the background worker. Used after a 401 from
- * the Zoom API that the background worker's own expiry check didn't catch.
- */
-export const refreshAccessToken = async () => {
-  const { accessToken, signedOut } = await requestTokenFromBackground(true);
-
-  if (!accessToken) {
-    const error = new Error("Unable to refresh Zoom token");
-    error.signedOut = !!signedOut;
-    throw error;
-  }
-
-  return accessToken;
-};
-
-/**
- * Check if user is authenticated. Defers to the background worker, which
- * silently refreshes the stored token there if it's expired.
- */
-export const checkAuthStatus = async () => {
+export const checkAuthStatus = async (accountId = DEFAULT_ACCOUNT_ID) => {
   try {
-    const { accessToken } = await requestTokenFromBackground(false);
+    const { accessToken, signedOut } = await requestAccountToken("zoom", accountId);
 
     if (!accessToken) {
-      return { isSignedIn: false, accessToken: null };
+      return { isSignedIn: false, accessToken: null, signedOut: !!signedOut };
     }
 
     return { isSignedIn: true, accessToken };
@@ -146,8 +62,8 @@ export const checkAuthStatus = async () => {
 };
 
 /**
- * Sign out the user (clears local tokens; Zoom has no reliable programmatic
- * revoke endpoint for public/PKCE clients).
+ * Sign out the default account (clears local tokens; Zoom has no reliable
+ * programmatic revoke endpoint for public/PKCE clients).
  */
 export const signOut = async () => {
   await clearStoredAuth();

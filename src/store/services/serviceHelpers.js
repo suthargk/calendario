@@ -1,8 +1,4 @@
-import { SET_USER_AUTH } from '../actions';
-import store from '../reducers';
-import { clearStoredAuth, refreshAccessToken } from './googleAuth';
-
-export const isUnauthorizedError = (error) => error.response && error.response.status === 401;
+export { isUnauthorizedError } from './accountAuth';
 
 export const isRateLimitError = (error) => {
   const status = error.response?.status;
@@ -28,34 +24,4 @@ export const withRateLimitRetry = async (request, retries = 5, attempt = 0) => {
     }
     throw error;
   }
-};
-
-export const signOutAfterAuthFailure = async () => {
-  await clearStoredAuth();
-  store.dispatch({
-    type: SET_USER_AUTH,
-    payload: {
-      isSignedIn: false,
-      access_token: null,
-    },
-  });
-};
-
-export const refreshAuthAndRetry = async (request) => {
-  const accessToken = await refreshAccessToken();
-
-  store.dispatch({
-    type: SET_USER_AUTH,
-    payload: {
-      isSignedIn: true,
-      access_token: accessToken,
-    },
-  });
-
-  return request();
-};
-
-export const getEnabledCalendarIds = () => {
-  const { enabledIds } = store.getState().calendars;
-  return enabledIds.length ? enabledIds : ["primary"];
 };

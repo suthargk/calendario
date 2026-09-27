@@ -1,0 +1,36 @@
+// Hindi strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "मध्यरात्रि",
+  hourHeight: "घंटे की ऊँचाई",
+  hourHeightDescription: "या टाइमलाइन पर Ctrl/⌘ + स्क्रॉल करें",
+  zoomCompact: "छोटा",
+  zoomDefault: "डिफ़ॉल्ट",
+  zoomComfortable: "बड़ा",
+  daysShown: "दिखाए गए दिन",
+  daysShownDescription: "जगह होने पर अगले दिन साथ-साथ दिखते हैं",
+  oneDay: "1 दिन",
+  twoDays: "2 दिन",
+  threeDays: "3 दिन",
+  workingHours: "कार्य समय",
+  workingHoursDescription: "आपके कार्य दिवस के बाहर के घंटे छायांकित होते हैं",
+  workingHoursFrom: "कार्य दिवस शुरू",
+  workingHoursTo: "कार्य दिवस समाप्त",
+  bufferBeforeMeetings: "इवेंट से पहले बफ़र",
+  bufferBeforeMeetingsDescription: "हर इवेंट से पहले तैयारी का समय दिखाता है",
+  bufferOff: "बंद",
+  colorEventsBy: "इवेंट का रंग",
+  colorEventsByDescription: "कैलेंडर रंगों के साथ टाइमलाइन के ऊपर एक लेजेंड दिखता है",
+  colorByEvent: "इवेंट",
+  colorByCalendar: "कैलेंडर",
+  timelineTips: "↑ ↓ इवेंट के बीच जाएँ · ← → दिन बदलें · Delete चुना हुआ इवेंट हटाता है · Alt/⌥ + खींचें इवेंट की कॉपी बनाता है",
+  copyBadge: "कॉपी",
+  eventDuplicated: "कॉपी बनाई गई · {date}",
+  duplicateEventFailed: "इवेंट की कॉपी नहीं बन सकी। कृपया फिर से कोशिश करें।",
+  freeTime: "{duration} खाली",
+  freeTimeCreate: "इस खाली समय में इवेंट बनाएँ",
+  noBreakBefore: "इस इवेंट से पहले कोई ब्रेक नहीं",
+  calendarsLegend: "कैलेंडर",
+};

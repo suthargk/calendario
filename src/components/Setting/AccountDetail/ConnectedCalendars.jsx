@@ -8,6 +8,7 @@ import PlusIcon from "../../../assets/icons/PlusIcon";
 import Switch from "../../common/Switch";
 import useAccentClasses from "../../common/useAccentClasses";
 import { useTranslation } from "../../../i18n";
+import { selectAccount } from "../../../store/selectors";
 import {
   fetchCalendarList,
   fetchEvents,
@@ -30,7 +31,7 @@ const PROVIDER_ACTIONS = {
 // (shared, subscribed, holiday) and would otherwise dominate the screen.
 const VISIBLE_COUNT = 3;
 
-const ConnectedCalendars = ({ provider, list, enabledIds }) => {
+const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
   const { t } = useTranslation();
   const accent = useAccentClasses();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -43,7 +44,7 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
     let cancelled = false;
 
     actions
-      .fetchCalendarList()
+      .fetchCalendarList(accountId)
       .catch((error) => console.log("Unable to load calendars:", error))
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -53,13 +54,13 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider]);
+  }, [provider, accountId]);
 
   const handleToggle = async (calendarId, nextEnabled) => {
     setPendingId(calendarId);
     try {
-      await actions.setCalendarEnabled(calendarId, nextEnabled);
-      await fetchEvents({ setIsEventSectionLoading: () => {}, provider });
+      await actions.setCalendarEnabled(calendarId, nextEnabled, accountId);
+      await fetchEvents({ setIsEventSectionLoading: () => {}, provider, accountId });
     } catch (error) {
       console.log("Unable to update calendar sync:", error);
     } finally {
@@ -185,12 +186,13 @@ const ConnectedCalendars = ({ provider, list, enabledIds }) => {
   );
 };
 
+const EMPTY = [];
+
 const mapStateToProps = (state, ownProps) => {
-  const slice =
-    ownProps.provider === "outlook" ? state.outlookCalendars : state.calendars;
+  const account = selectAccount(state, ownProps.provider, ownProps.accountId);
   return {
-    list: slice.list,
-    enabledIds: slice.enabledIds,
+    list: account?.calendars || EMPTY,
+    enabledIds: account?.enabledIds || EMPTY,
   };
 };
 

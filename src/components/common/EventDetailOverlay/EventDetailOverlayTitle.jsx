@@ -29,6 +29,7 @@ const EventDetailOverlayTitle = ({
   meetingStatus,
   calendarId,
   provider,
+  accountId,
 }) => {
   const { t } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
@@ -38,7 +39,7 @@ const EventDetailOverlayTitle = ({
   const organizerName = organizer?.displayName || organizer?.email || "";
   const initials = organizerName ? generateUserProfile(organizerName) : "";
   const status = STATUS_STYLES[meetingStatus];
-  const calendar = useCalendarInfo(calendarId, provider);
+  const calendar = useCalendarInfo(calendarId, provider, accountId);
   // getCalendarDisplayName already returns the full "Primary Calendar"
   // phrase for a default/unnamed calendar — only append the generic word
   // "Calendar" when showing an actual custom name, otherwise this doubles

@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "يتم وضع الأحداث حسب وقت البدء والانتهاء الفعلي، مع خط يوضح الوقت الحالي.",
   timelineViewInfoOff: "تُعرض الأحداث في قائمة بسيطة مرتبة حسب الوقت.",
   listView: "عرض القائمة",
+  // Selecting several timeline events to delete together.
+  delete: "حذف",
+  selectedEventsCount: "تم تحديد {n}",
+  clearSelection: "مسح التحديد",
+  deleteSelectedEventsHint: "حذف الأحداث المحددة (مفتاح Delete)",
+  deleteSelectedEventsTitle: "حذف {n} من الأحداث",
+  deleteSelectedEventsDescription: "ستتم إزالة الأحداث المحددة من التقويم.",
+  recurringScopeHeading: "بالنسبة للأحداث المتكررة، احذف",
+  fromDateOnward: "من {date} فصاعدًا",
+  wholeSeries: "السلسلة بالكامل",
+  thisOccurrenceOnly: "هذا التاريخ فقط",
+  zoomMeetingCantBeDeleted: "لا يمكن حذف اجتماعات Zoom من هنا. احذفها من Zoom.",
 };

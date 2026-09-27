@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 
-// Buckets the flat `sources` list (one entry per calendar) by provider into
-// account-level summary groups, plus the aggregate counts the header/summary
-// card render off of.
-export default function useSearchProgressGroups(sources, googleEmail, outlookEmail, zoomEmail) {
+// Buckets the flat `sources` list (one entry per calendar) into one summary
+// group per connected account — several Google/Outlook/Zoom accounts each
+// get their own — plus the aggregate counts the header/summary card render
+// off of.
+export default function useSearchProgressGroups(sources) {
   return useMemo(() => {
     const done = sources.filter(
       (source) => source.status !== "pending",
@@ -11,39 +12,30 @@ export default function useSearchProgressGroups(sources, googleEmail, outlookEma
     const failed = sources.filter(
       (source) => source.status === "error",
     ).length;
-    const googleSources = sources.filter(
-      (source) => source.provider === "google",
-    );
-    const outlookSources = sources.filter(
-      (source) => source.provider === "outlook",
-    );
-    const zoomSources = sources.filter(
-      (source) => source.provider === "zoom",
-    );
     const totalEvents = sources.reduce(
       (sum, source) => sum + (source.status === "done" ? source.count : 0),
       0,
     );
+
+    const groupsByAccount = new Map();
+    sources.forEach((source) => {
+      if (!groupsByAccount.has(source.accountKey)) {
+        groupsByAccount.set(source.accountKey, {
+          key: source.accountKey,
+          provider: source.provider,
+          email: source.email,
+          sources: [],
+        });
+      }
+      groupsByAccount.get(source.accountKey).sources.push(source);
+    });
+
     return {
       doneCount: done,
       failedCount: failed,
       isLoading: done < sources.length,
-      groups: [
-        googleSources.length
-          ? { provider: "google", email: googleEmail, sources: googleSources }
-          : null,
-        outlookSources.length
-          ? {
-              provider: "outlook",
-              email: outlookEmail,
-              sources: outlookSources,
-            }
-          : null,
-        zoomSources.length
-          ? { provider: "zoom", email: zoomEmail, sources: zoomSources }
-          : null,
-      ].filter(Boolean),
+      groups: [...groupsByAccount.values()],
       totalEventsFound: totalEvents,
     };
-  }, [sources, googleEmail, outlookEmail, zoomEmail]);
+  }, [sources]);
 }

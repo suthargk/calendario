@@ -1,63 +1,62 @@
 import dayjs from "dayjs";
+import { motion } from "framer-motion";
 
 import useTimeFormat from "../../../../hooks/useTimeFormat";
+import useTimelinePrefs from "../../../../hooks/useTimelinePrefs";
 import { formatEventDateTime } from "../../../../utils/timeFormat";
-import { CARD_GAP, DRAG_GUTTER, HOUR_PX, RAIL_LEFT } from "./timelineLayout";
+import { HOUR_PX_BY_ZOOM } from "../../../Setting/Appearance/timelinePrefs";
+import { CARD_GAP, COLUMN_GAP, DRAG_GUTTER, RAIL_LEFT } from "./timelineLayout";
 
 // The loading state of the day timeline: the real hour grid straight away (its
-// labels don't depend on any data) with pulsing blocks where events will be.
+// labels don't depend on any data) with placeholder cells where events will be.
 // Shown scrolled to the working day, since a list of empty night hours would
 // look like there's nothing there.
 const FIRST_VISIBLE_HOUR = 8;
 
 // Placeholder events: [start minute, end minute, column, columns]. A couple
-// stacked, then two side by side, then a lone one — the shapes a real day has.
-// Each is at least MIN_BLOCK_PX tall so its icon and three bars always fit.
+// back to back, then two side by side, then a lone one — the shapes a real
+// day has. Each is drawn exactly over its time, like a real cell.
 const PLACEHOLDERS = [
-  [8 * 60 + 15, 9 * 60 + 30, 0, 1],
-  [9 * 60 + 40, 10 * 60 + 45, 0, 1],
-  [11 * 60, 12 * 60 + 15, 0, 2],
-  [11 * 60 + 20, 12 * 60 + 30, 1, 2],
-  [13 * 60, 14 * 60 + 15, 0, 1],
+  [8 * 60 + 30, 9 * 60 + 30, 0, 1],
+  [9 * 60 + 30, 10 * 60, 0, 1],
+  [10 * 60 + 30, 11 * 60 + 30, 0, 2],
+  [10 * 60 + 45, 12 * 60, 1, 2],
+  [13 * 60, 14 * 60, 0, 1],
+  [15 * 60, 15 * 60 + 45, 0, 1],
 ];
-const MIN_BLOCK_PX = 84;
-const COLUMN_GAP = 6;
+// Below this height a placeholder shows only its title bar.
+const TWO_BAR_PX = 40;
 
-const Bar = ({ className }) => (
-  <div className={`h-2.5 rounded-full bg-gray-200 dark:bg-slate-600/70 ${className}`} />
-);
-
-// One placeholder event: a round icon and three bars of different lengths,
-// with a light sweep across it.
-const PlaceholderBlock = ({ style }) => (
+// One placeholder event: a soft, borderless block the size of the event, with
+// a title bar and (when there's room) a shorter time bar. The blocks pulse
+// gently, each a beat after the one before, so the day seems to breathe
+// rather than flash.
+const PlaceholderBlock = ({ style, index }) => (
   <div
-    style={style}
-    className="absolute overflow-hidden rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-slate-700 dark:bg-slate-800/60"
+    style={{ ...style, animationDelay: `${index * 150}ms` }}
+    className="absolute animate-pulse overflow-hidden rounded-lg bg-gray-100 px-2.5 py-2 dark:bg-slate-800"
   >
-    <div className="flex items-start gap-3">
-      <div className="h-8 w-8 shrink-0 rounded-full bg-gray-200 dark:bg-slate-700" />
-      <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-        <Bar className="w-4/5" />
-        <Bar className="w-3/5" />
-        <Bar className="w-2/5" />
-      </div>
-    </div>
-    <div className="pointer-events-none absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent dark:via-white/5" />
+    <div className="h-2 w-3/5 max-w-[160px] rounded-full bg-gray-200 dark:bg-slate-700" />
+    {style.height >= TWO_BAR_PX && (
+      <div className="mt-2 h-2 w-1/3 max-w-[88px] rounded-full bg-gray-200/70 dark:bg-slate-700/70" />
+    )}
   </div>
 );
 
 const TimelineSkeleton = () => {
   const timeFormat = useTimeFormat();
+  // Drawn at the timeline's own zoom, so nothing jumps when it loads.
+  const hourPx = HOUR_PX_BY_ZOOM[useTimelinePrefs().zoom];
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
-  const minuteY = (minute) => (minute / 60) * HOUR_PX;
+  const minuteY = (minute) => (minute / 60) * hourPx;
 
   return (
     <div className="min-h-0 flex-1 overflow-hidden" aria-hidden="true">
       <div
         className="relative"
         style={{
-          height: 24 * HOUR_PX,
-          marginTop: 8 - FIRST_VISIBLE_HOUR * HOUR_PX,
+          height: 24 * hourPx,
+          marginTop: 8 - FIRST_VISIBLE_HOUR * hourPx,
         }}
       >
         <div
@@ -67,7 +66,7 @@ const TimelineSkeleton = () => {
         {hours.map((hour) => (
           <div
             key={hour}
-            style={{ top: hour * HOUR_PX }}
+            style={{ top: hour * hourPx }}
             className="absolute inset-x-0 flex -translate-y-1/2 items-center"
           >
             <span
@@ -80,23 +79,33 @@ const TimelineSkeleton = () => {
           </div>
         ))}
 
-        {PLACEHOLDERS.map(([start, end, column, columns], index) => {
-          const gaps = (columns - 1) * COLUMN_GAP;
-          const area = `100% - ${RAIL_LEFT + DRAG_GUTTER}px`;
+        {/* Faded in after a moment, so a quick load never flashes them. */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.12, duration: 0.3 }}
+          className="absolute inset-0"
+        >
+          {PLACEHOLDERS.map(([start, end, column, columns], index) => {
+            // Same geometry as the real cells: the lane runs from the rail to
+            // the drag gutter, split into equal columns COLUMN_GAP apart.
+            const lane = `100% - ${RAIL_LEFT + DRAG_GUTTER}px`;
+            const columnWidth = `((${lane} - ${(columns - 1) * COLUMN_GAP}px) / ${columns})`;
 
-          return (
-            <PlaceholderBlock
-              key={index}
-              style={{
-                top: minuteY(start),
-                height: Math.max(minuteY(end - start) - CARD_GAP, MIN_BLOCK_PX),
-                // The block area runs from the rail to the drag gutter.
-                left: `calc(${RAIL_LEFT}px + (${area}) / ${columns} * ${column} + ${column * COLUMN_GAP}px)`,
-                width: `calc((${area} - ${gaps}px) / ${columns})`,
-              }}
-            />
-          );
-        })}
+            return (
+              <PlaceholderBlock
+                key={index}
+                index={index}
+                style={{
+                  top: minuteY(start),
+                  height: minuteY(end - start) - CARD_GAP,
+                  left: `calc(${RAIL_LEFT}px + ${columnWidth} * ${column} + ${column * COLUMN_GAP}px)`,
+                  width: `calc(${columnWidth})`,
+                }}
+              />
+            );
+          })}
+        </motion.div>
       </div>
     </div>
   );

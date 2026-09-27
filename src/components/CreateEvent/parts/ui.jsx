@@ -205,11 +205,13 @@ export const FieldButton = ({
       <RowIcon>{icon}</RowIcon>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {/* The same glyph either way, turned, so both read at one size. */}
-      <DownChevronIcon
-        width={14}
-        height={14}
-        className={`shrink-0 text-gray-400 dark:text-slate-500 ${chevron === "right" ? "-rotate-90" : ""}`}
-      />
+      {chevron && (
+        <DownChevronIcon
+          width={14}
+          height={14}
+          className={`shrink-0 text-gray-400 dark:text-slate-500 ${chevron === "right" ? "-rotate-90" : ""}`}
+        />
+      )}
     </button>
   );
 };
@@ -362,7 +364,7 @@ export const PrimaryButton = ({ children, onClick, disabled, type = "button" }) 
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:brightness-110 enabled:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.solid} ${accent.focus}`}
+      className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:brightness-110 enabled:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accent.solid} ${accent.focus}`}
     >
       {children}
     </button>

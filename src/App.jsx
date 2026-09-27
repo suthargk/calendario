@@ -11,6 +11,7 @@ import Login from "./components/Auth/Login";
 import AppLoader from "./components/common/AppLoader";
 import CalendarNetworkPopup from "./components/common/CalendarNetworkPopup";
 import { useTranslation } from "./i18n";
+import { selectIsAnyAccountConnected, selectIsProviderConnected } from "./store/selectors";
 
 export const AccentColorContext = createContext({});
 
@@ -28,7 +29,7 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
     isHolidaySectionLoading,
     setIsEventSectionLoading,
     setIsHolidaySectionLoading,
-  } = useAuthBootstrap(dispatch);
+  } = useAuthBootstrap();
 
   usePollTickRefresh({ isUserSignedIn, isGoogleSignedIn, currentFullDate });
 
@@ -73,9 +74,8 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
 
 const mapStateToProps = (state) => {
   return {
-    isUserSignedIn:
-      state.user.isSignedIn || state.outlookUser.isSignedIn || state.zoomUser.isSignedIn,
-    isGoogleSignedIn: state.user.isSignedIn,
+    isUserSignedIn: selectIsAnyAccountConnected(state),
+    isGoogleSignedIn: selectIsProviderConnected(state, "google"),
     currentFullDate: state.calendar,
   };
 };

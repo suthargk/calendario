@@ -1,7 +1,15 @@
 export const CELL_WIDTH = 52;
 export const CELL_HEIGHT = 60;
-// Taller when a row of event dots sits under the date (Timeline view).
+// Taller when a row of event dots sits under the date (Timeline view, once
+// some day in view has events).
 export const CELL_HEIGHT_WITH_DOTS = 70;
+// The dot row: its height, and the space above it.
+export const DOT_ROW_PX = 6;
+export const DOT_ROW_GAP_PX = 4;
+// Cells in view on each side of the selected date (at the widest layout).
+export const VISIBLE_RADIUS = 3;
+// How the strip grows and shrinks as the dot row comes and goes.
+export const HEIGHT_TRANSITION = { duration: 0.25, ease: [0.16, 1, 0.3, 1] };
 // At most this many dots per day: one event gets one, several get two.
 export const MAX_DAY_DOTS = 2;
 // Cells rendered on each side of the selected date. Must exceed the widest

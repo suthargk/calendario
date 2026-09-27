@@ -1,17 +1,20 @@
 import axios from 'axios';
 
-import { getRequestHeaders } from './axios';
+import { DEFAULT_ACCOUNT_ID } from '../selectors/accounts';
+import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from './accountAuth';
 import { deleteFollowingOutlookEvents, deleteOutlookEvent, respondToOutlookEvent } from './outlook';
-import { isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure, withRateLimitRetry } from './serviceHelpers';
+import { withRateLimitRetry } from './serviceHelpers';
 
 export const deleteEvent = ({
   setIsLoading,
   eventId,
   calendarId = "primary",
   provider = "google",
+  // The connected account the event belongs to (event.accountId).
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   if (provider === "outlook") {
-    return deleteOutlookEvent({ setIsLoading, eventId });
+    return deleteOutlookEvent({ setIsLoading, eventId, accountId });
   }
 
   // Zoom is read-only here (no meeting:write scope requested — see
@@ -28,7 +31,7 @@ export const deleteEvent = ({
     .delete(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
-        headers: getRequestHeaders(),
+        headers: getAuthHeaders("google", accountId),
       }
     )
     .catch((err) => {
@@ -40,12 +43,12 @@ export const deleteEvent = ({
 // Recurring instances fetched via events.list (singleEvents=true) don't carry
 // the series' `recurrence` RRULE — only the series master does. Fetch it
 // directly by id so callers can read/patch the actual RRULE.
-export const fetchGoogleEventById = ({ eventId, calendarId = "primary" }) => {
+export const fetchGoogleEventById = ({ eventId, calendarId = "primary", accountId = DEFAULT_ACCOUNT_ID }) => {
   return axios
     .get(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
-        headers: getRequestHeaders(),
+        headers: getAuthHeaders("google", accountId),
       }
     )
     .then((res) => res.data);
@@ -58,12 +61,14 @@ export const deleteFollowingEvents = ({
   calendarId = "primary",
   provider = "google",
   untilDate,
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   if (provider === "outlook") {
     return deleteFollowingOutlookEvents({
       setIsLoading,
       seriesMasterId: eventId,
       untilDate,
+      accountId,
     });
   }
 
@@ -75,7 +80,7 @@ export const deleteFollowingEvents = ({
         recurrence: recurrenceCondition,
       },
       {
-        headers: getRequestHeaders(),
+        headers: getAuthHeaders("google", accountId),
       }
     )
     .catch((err) => {
@@ -91,9 +96,10 @@ export const respondToEvent = async ({
   responseStatus, // "accepted" | "declined" | "tentative" | "needsAction"
   sendUpdates = "all", // Google Calendar API: "all" | "externalOnly" | "none"
   provider = "google",
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   if (provider === "outlook") {
-    return respondToOutlookEvent({ eventId, attendees, responseStatus });
+    return respondToOutlookEvent({ eventId, attendees, responseStatus, accountId });
   }
 
   // Zoom's "attendees" are really settings.meeting_invitees, an access list
@@ -120,7 +126,7 @@ export const respondToEvent = async ({
         }),
       },
       {
-        headers: getRequestHeaders(),
+        headers: getAuthHeaders("google", accountId),
         params: { sendUpdates },
       }
     );
@@ -130,10 +136,9 @@ export const respondToEvent = async ({
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
-        return await refreshAuthAndRetry(request);
+        return await refreshAuthAndRetry("google", accountId, request);
       } catch (refreshError) {
-        console.log("Unable to refresh Google token, clearing authentication");
-        await signOutAfterAuthFailure();
+        await handleRefreshFailure("google", accountId, refreshError, "respond-event-refresh-failed");
         throw refreshError;
       }
     }

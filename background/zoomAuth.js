@@ -1,4 +1,4 @@
-/* exported getValidZoomAccessToken, performZoomSignIn */
+/* exported getValidZoomAccessToken, runZoomAuthCodeFlow, setZoomTokens, refreshZoomTokenDeduped */
 
 // --- Zoom OAuth. Zoom (like Microsoft) has no chrome.identity.getAuthToken
 // equivalent, so this follows the same Authorization Code + PKCE pattern as
@@ -10,24 +10,19 @@
 
 const getZoomClientId = () => chrome.runtime.getManifest().zoom?.client_id;
 
-const setZoomTokens = (accessToken, refreshToken, expiresInSeconds) =>
-  new Promise((resolve) => {
-    chrome.storage.local.set(
-      {
-        [ZOOM_ACCESS_TOKEN_KEY]: accessToken,
-        [ZOOM_REFRESH_TOKEN_KEY]: refreshToken,
-        [ZOOM_TOKEN_EXPIRES_AT_KEY]: accessToken
-          ? Date.now() + expiresInSeconds * 1000
-          : null,
-      },
-      () => resolve(),
-    );
+const setZoomTokens = (accountId, accessToken, refreshToken, expiresInSeconds) =>
+  setStorageValues({
+    [scopedKey(ZOOM_ACCESS_TOKEN_KEY, accountId)]: accessToken,
+    [scopedKey(ZOOM_REFRESH_TOKEN_KEY, accountId)]: refreshToken,
+    [scopedKey(ZOOM_TOKEN_EXPIRES_AT_KEY, accountId)]: accessToken
+      ? Date.now() + expiresInSeconds * 1000
+      : null,
   });
 
 class ZoomRefreshTokenInvalidError extends Error {}
 
-const refreshZoomToken = async () => {
-  const refreshToken = await getStorageValue(ZOOM_REFRESH_TOKEN_KEY, null);
+const refreshZoomToken = async (accountId) => {
+  const refreshToken = await getStorageValue(scopedKey(ZOOM_REFRESH_TOKEN_KEY, accountId), null);
   const clientId = getZoomClientId();
 
   if (!refreshToken || !clientId) return null;
@@ -61,6 +56,7 @@ const refreshZoomToken = async () => {
 
   const body = await response.json();
   await setZoomTokens(
+    accountId,
     body.access_token,
     body.refresh_token || refreshToken,
     body.expires_in,
@@ -68,37 +64,40 @@ const refreshZoomToken = async () => {
   return body.access_token;
 };
 
-// Same single-flight reasoning as outlookRefreshPromise: the badge alarm
+// Same single-flight reasoning as outlookRefreshPromises: the badge alarm
 // and a popup request can both hit an expired token at once.
-let zoomRefreshPromise = null;
+const zoomRefreshPromises = new Map();
 
-const refreshZoomTokenDeduped = () => {
-  if (!zoomRefreshPromise) {
-    zoomRefreshPromise = refreshZoomToken().finally(() => {
-      zoomRefreshPromise = null;
-    });
+const refreshZoomTokenDeduped = (accountId = DEFAULT_ACCOUNT_ID) => {
+  if (!zoomRefreshPromises.has(accountId)) {
+    zoomRefreshPromises.set(
+      accountId,
+      refreshZoomToken(accountId).finally(() => {
+        zoomRefreshPromises.delete(accountId);
+      }),
+    );
   }
-  return zoomRefreshPromise;
+  return zoomRefreshPromises.get(accountId);
 };
 
 // Returns { accessToken, signedOut }, same contract as
 // getValidOutlookAccessToken — signedOut is only true when Zoom explicitly
 // rejected the refresh token (or there was none to begin with).
-const getValidZoomAccessToken = async ({ forceRefresh = false } = {}) => {
-  const accessToken = await getStorageValue(ZOOM_ACCESS_TOKEN_KEY, null);
+const getValidZoomAccessToken = async ({ accountId = DEFAULT_ACCOUNT_ID, forceRefresh = false } = {}) => {
+  const accessToken = await getStorageValue(scopedKey(ZOOM_ACCESS_TOKEN_KEY, accountId), null);
   if (!accessToken) return { accessToken: null, signedOut: true };
 
-  const expiresAt = await getStorageValue(ZOOM_TOKEN_EXPIRES_AT_KEY, null);
+  const expiresAt = await getStorageValue(scopedKey(ZOOM_TOKEN_EXPIRES_AT_KEY, accountId), null);
   const isExpired = !expiresAt || Date.now() > Number(expiresAt) - 60000;
 
   if (!forceRefresh && !isExpired) return { accessToken, signedOut: false };
 
   try {
-    const freshToken = await refreshZoomTokenDeduped();
+    const freshToken = await refreshZoomTokenDeduped(accountId);
     return { accessToken: freshToken, signedOut: false };
   } catch (error) {
     if (error instanceof ZoomRefreshTokenInvalidError) {
-      await setZoomTokens(null, null, 0);
+      await setZoomTokens(accountId, null, null, 0);
       return { accessToken: null, signedOut: true };
     }
     // Transient failure: leave the existing tokens in storage untouched.
@@ -107,8 +106,9 @@ const getValidZoomAccessToken = async ({ forceRefresh = false } = {}) => {
 };
 
 // Interactive sign-in has to run here rather than the popup for the same
-// reason as performOutlookSignIn: launchWebAuthFlow's window steals focus
-// and would tear down the popup (and this promise) mid-flight.
+// reason as Outlook's: launchWebAuthFlow's window steals focus and would
+// tear down the popup (and this promise) mid-flight. Resolves the token
+// response without storing it — the caller picks the account slot.
 const runZoomAuthCodeFlow = async () => {
   const clientId = getZoomClientId();
   if (!clientId || clientId === "YOUR_ZOOM_CLIENT_ID") {
@@ -179,12 +179,5 @@ const runZoomAuthCodeFlow = async () => {
     throw new Error(tokenResponse.reason || tokenResponse.error);
   }
 
-  await setZoomTokens(
-    tokenResponse.access_token,
-    tokenResponse.refresh_token,
-    tokenResponse.expires_in,
-  );
-  return tokenResponse.access_token;
+  return tokenResponse;
 };
-
-const performZoomSignIn = () => runZoomAuthCodeFlow();

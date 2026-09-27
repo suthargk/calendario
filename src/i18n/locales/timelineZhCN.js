@@ -1,0 +1,36 @@
+// Simplified Chinese strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "午夜",
+  hourHeight: "小时高度",
+  hourHeightDescription: "也可在时间轴上按 Ctrl/⌘ + 滚动",
+  zoomCompact: "紧凑",
+  zoomDefault: "默认",
+  zoomComfortable: "宽松",
+  daysShown: "显示天数",
+  daysShownDescription: "空间足够时,后面几天会并排显示",
+  oneDay: "1 天",
+  twoDays: "2 天",
+  threeDays: "3 天",
+  workingHours: "工作时间",
+  workingHoursDescription: "工作时间以外的时段会以阴影显示",
+  workingHoursFrom: "工作开始",
+  workingHoursTo: "工作结束",
+  bufferBeforeMeetings: "活动前缓冲时间",
+  bufferBeforeMeetingsDescription: "在每个活动前显示准备时间",
+  bufferOff: "关闭",
+  colorEventsBy: "活动颜色依据",
+  colorEventsByDescription: "按日历颜色显示,并在时间轴上方显示图例",
+  colorByEvent: "活动",
+  colorByCalendar: "日历",
+  timelineTips: "↑ ↓ 在活动间移动 · ← → 切换日期 · Delete 删除选中的活动 · Alt/⌥ + 拖动可复制活动",
+  copyBadge: "副本",
+  eventDuplicated: "已创建副本 · {date}",
+  duplicateEventFailed: "无法复制该活动,请重试。",
+  freeTime: "空闲 {duration}",
+  freeTimeCreate: "在此空闲时间创建活动",
+  noBreakBefore: "此活动前没有休息时间",
+  calendarsLegend: "日历",
+};

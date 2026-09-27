@@ -64,6 +64,7 @@ export default function useEventCardRsvp({
         attendees,
         responseStatus,
         provider: event.provider || "google",
+        accountId: event.accountId,
       });
 
       if (isSeriesScope) {
@@ -76,7 +77,7 @@ export default function useEventCardRsvp({
       } else {
         dispatch({
           type: UPDATE_EVENT,
-          payload: { ...res.data, calendarId: event.calendarId },
+          payload: { ...res.data, calendarId: event.calendarId, accountId: event.accountId },
         });
       }
 

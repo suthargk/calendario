@@ -1,0 +1,36 @@
+// German strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Mitternacht",
+  hourHeight: "Stundenhöhe",
+  hourHeightDescription: "Oder Strg/⌘ + Scrollen über der Zeitleiste",
+  zoomCompact: "Kompakt",
+  zoomDefault: "Standard",
+  zoomComfortable: "Großzügig",
+  daysShown: "Angezeigte Tage",
+  daysShownDescription: "Folgende Tage erscheinen nebeneinander, wenn Platz ist",
+  oneDay: "1 Tag",
+  twoDays: "2 Tage",
+  threeDays: "3 Tage",
+  workingHours: "Arbeitszeit",
+  workingHoursDescription: "Stunden außerhalb Ihres Arbeitstags werden schattiert",
+  workingHoursFrom: "Arbeitstag beginnt",
+  workingHoursTo: "Arbeitstag endet",
+  bufferBeforeMeetings: "Puffer vor Terminen",
+  bufferBeforeMeetingsDescription: "Zeigt Vorbereitungszeit vor jedem Termin",
+  bufferOff: "Aus",
+  colorEventsBy: "Termine färben nach",
+  colorEventsByDescription: "Kalenderfarben mit Legende über der Zeitleiste",
+  colorByEvent: "Termin",
+  colorByCalendar: "Kalender",
+  timelineTips: "↑ ↓ zwischen Terminen wechseln · ← → Tag wechseln · Entf löscht den ausgewählten Termin · Alt/⌥ + Ziehen kopiert einen Termin",
+  copyBadge: "Kopie",
+  eventDuplicated: "Kopie erstellt · {date}",
+  duplicateEventFailed: "Der Termin konnte nicht kopiert werden. Bitte versuchen Sie es erneut.",
+  freeTime: "{duration} frei",
+  freeTimeCreate: "In dieser freien Zeit einen Termin erstellen",
+  noBreakBefore: "Keine Pause vor diesem Termin",
+  calendarsLegend: "Kalender",
+};

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
+import EditIcon from "../../../assets/icons/EditIcon";
 import MoreIcon from "../../../assets/icons/MoreIcon";
 import TrashIcon from "../../../assets/icons/TrashIcon";
 import { useTranslation } from "../../../i18n";
 import BackButton from "../BackButton";
 
-const PageHeader = ({ setIsEventDetailOverlayOpen, onDeleteEvent }) => {
+const PageHeader = ({ setIsEventDetailOverlayOpen, onEditEvent, onDeleteEvent }) => {
   const { t } = useTranslation();
   const [isMoreOptionOpen, setIsMoreOptionOpen] = useState(false);
 
@@ -30,6 +31,18 @@ const PageHeader = ({ setIsEventDetailOverlayOpen, onDeleteEvent }) => {
                 className="fixed inset-0 z-10"
               />
               <div className="absolute z-20 right-2.5 top-10 overflow-hidden shadow-xl border border-gray-200 rounded-lg bg-white p-1 text-sm dark:bg-slate-800 dark:border-slate-600">
+                {onEditEvent && (
+                  <button
+                    onClick={() => {
+                      setIsMoreOptionOpen(false);
+                      onEditEvent();
+                    }}
+                    className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-md text-start text-gray-700 duration-300 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+                  >
+                    <EditIcon width={14} height={14} />
+                    {t("editEvent")}
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setIsMoreOptionOpen(false);

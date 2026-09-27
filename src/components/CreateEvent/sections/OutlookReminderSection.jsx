@@ -47,7 +47,7 @@ const OutlookReminderSection = ({ spacerRef }) => {
       icon={<BellOutlineIcon width={20} height={20} />}
       title={t("addNotification")}
       subtitle={t("notificationHint")}
-      value={displayValue}
+      foldedSubtitle={displayValue}
       spacerRef={spacerRef}
     >
       <Select value={value} options={options} label={t("addNotification")} onChange={handleSelect}>

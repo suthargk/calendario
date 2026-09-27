@@ -19,13 +19,21 @@ export const toDayjs = (date, time) => dayjs(`${date}T${time}`);
 
 // `initialRange` ({ start, end } in ms) overrides the default hour — used when
 // the event was started by dragging out a time range on the day timeline.
-export const createInitialForm = ({ selectedDate, initialRange, calendarId, provider = "google" }) => {
+export const createInitialForm = ({
+  selectedDate,
+  initialRange,
+  calendarId,
+  provider = "google",
+  accountId = "default",
+}) => {
   const { start, end } = initialRange
     ? { start: dayjs(initialRange.start), end: dayjs(initialRange.end) }
     : getDefaultEventRange(selectedDate);
 
   return {
     provider,
+    // Which connected account of `provider` the event is created in.
+    accountId,
     title: "",
     location: "",
     description: "",

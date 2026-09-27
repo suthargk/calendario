@@ -4,6 +4,7 @@ import OutlookIcon from "../../../assets/icons/OutlookIcon";
 import GoogleIcon from "../../../assets/logo/GoogleIcon";
 import { createDefaultCustomRepeat, REPEAT_TYPES } from "../../../utils/eventRecurrence";
 import { LAST_SELECTED_CALENDAR_KEY, setStorageValue } from "../../../store/services/storage";
+import { isWritableCalendar, supportsAttachments } from "../calendarAccounts";
 import { useCreateEvent } from "../CreateEventContext";
 import SubHeader from "../parts/SubHeader";
 import {
@@ -17,7 +18,6 @@ import {
 } from "../parts/ui";
 
 const PROVIDER_ICON = { google: GoogleIcon, outlook: OutlookIcon };
-const WRITER_ROLES = ["owner", "writer"];
 
 const CalendarRow = ({ calendar, provider, email, selected, onSelect, disabled, t }) => {
   const Icon = PROVIDER_ICON[provider];
@@ -56,27 +56,21 @@ const CalendarRow = ({ calendar, provider, email, selected, onSelect, disabled, 
 // note below — the ones they can only view, like a subscribed holiday
 // calendar or a shared calendar someone else owns.
 const CalendarView = ({ view }) => {
-  const {
-    form,
-    setField,
-    back,
-    googleAllCalendars,
-    outlookAllCalendars,
-    googleEmail,
-    outlookEmail,
-    t,
-  } = useCreateEvent();
-  const provider = view.provider || form.provider;
-  const allCalendars = provider === "outlook" ? outlookAllCalendars : googleAllCalendars;
-  const myCalendars = allCalendars.filter((c) => WRITER_ROLES.includes(c.accessRole));
-  const otherCalendars = allCalendars.filter((c) => !WRITER_ROLES.includes(c.accessRole));
-  const email = provider === "outlook" ? outlookEmail : googleEmail;
+  const { form, setField, back, calendarAccounts, currentAccount, t } = useCreateEvent();
+  const account =
+    calendarAccounts.find((candidate) => candidate.key === view.accountKey) || currentAccount;
+  const provider = account?.provider || form.provider;
+  const allCalendars = account?.allCalendars || [];
+  const myCalendars = allCalendars.filter(isWritableCalendar);
+  const otherCalendars = allCalendars.filter((c) => !isWritableCalendar(c));
+  const email = account?.email || "";
+  const isCurrentAccount = !!account && account.key === currentAccount?.key;
 
   // Only pre-fill the current selection if we're looking at the account the
   // form is already on — landing on a different, not-yet-chosen account
   // should show nothing as selected until the user actually taps a row (a
   // pre-picked radio here would look like a choice the user never made).
-  const [draftId, setDraftId] = useState(form.provider === provider ? form.calendarId : null);
+  const [draftId, setDraftId] = useState(isCurrentAccount ? form.calendarId : null);
 
   return (
     <>
@@ -131,16 +125,20 @@ const CalendarView = ({ view }) => {
       <SheetFooter>
         <SecondaryButton onClick={() => back()}>{t("cancel")}</SecondaryButton>
         <PrimaryButton
-          disabled={!draftId}
+          disabled={!draftId || !account}
           onClick={() => {
             // Switching accounts changes what's even possible (Outlook has no
             // Google Meet, its recurrence has no "after N occurrences", …),
             // so a genuine provider switch starts those pieces fresh rather
             // than carrying over a setting the new provider can't express.
             const switchedProvider = provider !== form.provider;
+            const next = { provider, accountId: account.accountId };
             setField({
               calendarId: draftId,
-              provider,
+              ...next,
+              // Files picked for an account that can upload them don't
+              // carry over to one that can't.
+              ...(!supportsAttachments(next) && { attachments: [] }),
               ...(switchedProvider && {
                 addMeet: false,
                 addTeamsMeeting: false,
@@ -150,7 +148,11 @@ const CalendarView = ({ view }) => {
                 },
               }),
             });
-            setStorageValue(LAST_SELECTED_CALENDAR_KEY, { provider, calendarId: draftId });
+            setStorageValue(LAST_SELECTED_CALENDAR_KEY, {
+              provider,
+              accountId: account.accountId,
+              calendarId: draftId,
+            });
             back(2);
           }}
         >

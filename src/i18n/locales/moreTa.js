@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "நிகழ்வுகள் அவற்றின் உண்மையான தொடக்க, முடிவு நேரத்தின்படி வைக்கப்படும்; தற்போதைய நேரத்தைக் காட்டும் கோடும் இருக்கும்.",
   timelineViewInfoOff: "நிகழ்வுகள் நேர வரிசைப்படி எளிய பட்டியலாகக் காட்டப்படும்.",
   listView: "பட்டியல் காட்சி",
+  // Selecting several timeline events to delete together.
+  delete: "நீக்கு",
+  selectedEventsCount: "{n} தேர்ந்தெடுக்கப்பட்டன",
+  clearSelection: "தேர்வை அழி",
+  deleteSelectedEventsHint: "தேர்ந்தெடுத்த நிகழ்வுகளை நீக்கு (Delete விசை)",
+  deleteSelectedEventsTitle: "{n} நிகழ்வுகளை நீக்கு",
+  deleteSelectedEventsDescription: "தேர்ந்தெடுத்த நிகழ்வுகள் உங்கள் நாட்காட்டியிலிருந்து அகற்றப்படும்.",
+  recurringScopeHeading: "மீண்டும் வரும் நிகழ்வுகளுக்கு, நீக்கு",
+  fromDateOnward: "{date} முதல்",
+  wholeSeries: "முழுத் தொடர்",
+  thisOccurrenceOnly: "இந்த தேதி மட்டும்",
+  zoomMeetingCantBeDeleted: "Zoom கூட்டங்களை இங்கே நீக்க முடியாது. அவற்றை Zoom-இல் நீக்கவும்.",
 };

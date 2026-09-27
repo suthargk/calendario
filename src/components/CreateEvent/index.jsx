@@ -3,17 +3,23 @@ import { createPortal } from "react-dom";
 
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 
+import SpinnerIcon from "../../assets/icons/SpinnerIcon";
 import WarningIcon from "../../assets/icons/WarningIcon";
 import { useTranslation } from "../../i18n";
 import useTimeFormat from "../../hooks/useTimeFormat";
 import AlertOverlay from "../common/AlertOverlay";
 import { CreateEventContext } from "./CreateEventContext";
+import { DEFAULT_ACCOUNT_ID } from "../../store/selectors";
+import { findCalendarAccount } from "./calendarAccounts";
 import { createInitialForm, formReducer, getFormError } from "./createEventForm";
 import useCreateEventSubmit from "./useCreateEventSubmit";
 import useDayAgenda from "./useDayAgenda";
+import useEditEventSubmit from "./useEditEventSubmit";
+import { PrimaryButton, SecondaryButton, SheetBody, SheetFooter, SheetHeader } from "./parts/ui";
 import CalendarAccountView from "./views/CalendarAccountView";
 import CalendarView from "./views/CalendarView";
 import CustomRepeatView from "./views/CustomRepeatView";
+import DescriptionView from "./views/DescriptionView";
 import MainView from "./views/MainView";
 import OutlookRepeatView from "./views/OutlookRepeatView";
 import RepeatView from "./views/RepeatView";
@@ -31,6 +37,7 @@ const VIEWS = {
   customRepeat: CustomRepeatView,
   outlookRepeat: OutlookRepeatView,
   schedule: ScheduleView,
+  description: DescriptionView,
 };
 
 // Pages that open as a second sheet stacked over the form instead of
@@ -41,6 +48,7 @@ const OVERLAY_VIEWS = new Set([
   "outlookRepeat",
   "timezone",
   "timezoneRegion",
+  "description",
 ]);
 // Overlays short enough to hug their content instead of filling the sheet's
 // height, so a compact form isn't left floating over a screenful of white.
@@ -51,31 +59,41 @@ const OVERLAY_LABEL_KEYS = {
   outlookRepeat: "repeat",
   timezone: "timeZone",
   timezoneRegion: "timeZone",
+  description: "description",
 };
 
 const DISMISS_DRAG_PX = 110;
 
 const getDefaultCalendarId = (calendars) =>
-  (calendars.find((calendar) => calendar.primary) || calendars[0])?.id || null;
+  (calendars.find((calendar) => calendar.primary) || calendars[0])?.id ?? null;
 
 // The sheet opens on the last calendar the user picked, when it's still a
-// real, selectable option; otherwise falls back to the default provider's
-// primary calendar, or the other provider's if that one has no calendars yet
-// (e.g. still loading), so the form never opens with an unusable calendarId.
-const getDefaultCalendarState = (googleCalendars, outlookCalendars, provider, preferred) => {
+// real, selectable option (its account still connected, the calendar still
+// writable); otherwise on the first connected account's primary calendar,
+// so the form never opens with an unusable calendarId.
+const getDefaultCalendarState = (calendarAccounts, preferred) => {
   if (preferred) {
-    const list = preferred.provider === "outlook" ? outlookCalendars : googleCalendars;
-    if (list.some((calendar) => calendar.id === preferred.calendarId)) {
-      return { provider: preferred.provider, calendarId: preferred.calendarId };
+    const account = findCalendarAccount(
+      calendarAccounts,
+      preferred.provider,
+      preferred.accountId || DEFAULT_ACCOUNT_ID,
+    );
+    if (account?.writableCalendars.some((calendar) => calendar.id === preferred.calendarId)) {
+      return {
+        provider: account.provider,
+        accountId: account.accountId,
+        calendarId: preferred.calendarId,
+      };
     }
   }
 
-  const primary = provider === "outlook" ? outlookCalendars : googleCalendars;
-  const fallback = provider === "outlook" ? googleCalendars : outlookCalendars;
-  const list = primary.length ? primary : fallback;
-  const resolvedProvider = primary.length ? provider : provider === "outlook" ? "google" : "outlook";
-
-  return { provider: resolvedProvider, calendarId: getDefaultCalendarId(list) };
+  const account = calendarAccounts[0];
+  if (!account) return { provider: "google", accountId: DEFAULT_ACCOUNT_ID, calendarId: null };
+  return {
+    provider: account.provider,
+    accountId: account.accountId,
+    calendarId: getDefaultCalendarId(account.writableCalendars),
+  };
 };
 
 // One sheet of the overlay stack (Repeat, then Custom over it): a dimming
@@ -136,38 +154,108 @@ const OverlaySheet = ({ view, level, isTop, label, onDismiss, children }) => {
   );
 };
 
+const PANEL_CLASS =
+  "absolute inset-x-[13px] bottom-[13px] top-5 z-30 flex flex-col rounded-[22px] bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10";
+const PANEL_ENTER = { y: "100%" };
+const PANEL_TRANSITION = { type: "spring", damping: 34, stiffness: 380 };
+
+// The sheet while an event opened for editing loads, or if it couldn't be.
+// Same panel as the form, which then takes its place without sliding in
+// again.
+const EditLoadingContent = ({ status, onRetry, onClose }) => {
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onClose]);
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+      />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("editEvent")}
+        aria-busy={status === "loading"}
+        initial={PANEL_ENTER}
+        animate={{ y: 0 }}
+        exit={PANEL_ENTER}
+        transition={PANEL_TRANSITION}
+        className={PANEL_CLASS}
+      >
+        <div className="flex h-5 shrink-0 items-center justify-center">
+          <span className="h-1 w-9 rounded-full bg-gray-300 dark:bg-slate-600" />
+        </div>
+        <SheetHeader title={t("editEvent")} onClose={onClose} closeLabel={t("close")} />
+        <SheetBody className="flex flex-col items-center justify-center gap-2 text-center">
+          {status === "loading" ? (
+            <>
+              <SpinnerIcon width={20} height={20} className="text-gray-400 dark:text-slate-500" />
+              <p className="text-[12px] text-gray-500 dark:text-slate-400">{t("loadingEvent")}</p>
+            </>
+          ) : (
+            <>
+              <WarningIcon width={20} height={20} className="text-amber-500" />
+              <p className="text-[12px] text-gray-700 dark:text-slate-300">{t("loadEventFailed")}</p>
+            </>
+          )}
+        </SheetBody>
+        {status === "error" && (
+          <SheetFooter>
+            <SecondaryButton onClick={onClose}>{t("close")}</SecondaryButton>
+            <PrimaryButton onClick={onRetry}>{t("tryAgain")}</PrimaryButton>
+          </SheetFooter>
+        )}
+      </motion.div>
+    </>
+  );
+};
+
 const SheetContent = ({
   selectedDate,
   initialRange,
-  provider,
   preferredCalendar,
-  googleCalendars,
-  outlookCalendars,
-  googleAllCalendars,
-  outlookAllCalendars,
-  googleEmail,
-  outlookEmail,
+  calendarAccounts,
   confirmedEventList,
   cancelledEventList,
   contacts,
   onClose,
   onCreated,
+  editing,
+  onSaved,
 }) => {
   const { t, language } = useTranslation();
   const timeFormat = useTimeFormat();
   const dragControls = useDragControls();
+  const isEditing = Boolean(editing);
+  const isRecurringEdit = Boolean(editing?.event.recurringEventId);
 
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
-    createInitialForm({
-      selectedDate,
-      initialRange,
-      ...getDefaultCalendarState(googleCalendars, outlookCalendars, provider, preferredCalendar),
-    }),
+    editing
+      ? editing.initialForm
+      : createInitialForm({
+          selectedDate,
+          initialRange,
+          ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
+        }),
   );
   const initialSnapshot = useRef(JSON.stringify(form));
   const [stack, setStack] = useState([{ name: "main" }]);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [isConfirmCreateOpen, setIsConfirmCreateOpen] = useState(false);
+  // Editing a recurring event: the "this event / all events" prompt on save.
+  const [isScopeOpen, setIsScopeOpen] = useState(false);
+  const [saveScope, setSaveScope] = useState("this");
 
   // The sheet underneath is the last page that isn't an overlay; every
   // overlay page above it gets a sheet of its own, stacked in order.
@@ -177,14 +265,42 @@ const SheetContent = ({
   const isOverlayOpen = overlayDepth > 0;
   const isDirty = JSON.stringify(form) !== initialSnapshot.current;
   const formError = getFormError(form);
+  // The account the form is currently set to create the event in.
+  const currentAccount = findCalendarAccount(calendarAccounts, form.provider, form.accountId);
 
-  const { submit, isSubmitting, submitError } = useCreateEventSubmit({
+  const createSubmit = useCreateEventSubmit({
     form,
-    outlookAllCalendars,
+    currentAccount,
     onCreated: (event, result) => onCreated(event, form, result),
   });
+  const editSubmit = useEditEventSubmit({
+    form,
+    editing,
+    currentAccount,
+    onSaved: (result) => onSaved(form, result),
+  });
+  const { submit, isSubmitting, submitError } = isEditing ? editSubmit : createSubmit;
 
-  const agenda = useDayAgenda({ confirmedEventList, cancelledEventList, form });
+  // The event being edited isn't a conflict with itself.
+  const otherEvents = useMemo(
+    () =>
+      editing
+        ? confirmedEventList.filter(
+            (item) => item.id !== editing.event.id || item.accountId !== editing.event.accountId,
+          )
+        : confirmedEventList,
+    [editing, confirmedEventList],
+  );
+  const agenda = useDayAgenda({ confirmedEventList: otherEvents, cancelledEventList, form });
+
+  // Saving an edit: a recurring event first asks which occurrences change.
+  const requestSave = () => {
+    if (isRecurringEdit) {
+      setIsScopeOpen(true);
+    } else {
+      submit("this");
+    }
+  };
 
   const go = (name, params = {}) =>
     setStack((current) => [...current, { name, ...params }]);
@@ -203,7 +319,9 @@ const SheetContent = ({
   // shortcut shouldn't be a way around that confirmation.
   const submitRef = useRef();
   submitRef.current = () => {
-    if (!formError && !isSubmitting && stack.length === 1) setIsConfirmCreateOpen(true);
+    if (formError || isSubmitting || stack.length !== 1) return;
+    if (!isEditing) setIsConfirmCreateOpen(true);
+    else if (isDirty && !isScopeOpen) requestSave();
   };
 
   // Capture phase + stopPropagation so Escape backs out of the sheet without
@@ -214,6 +332,7 @@ const SheetContent = ({
     // A date popover handles its own Escape.
     if (document.querySelector("[data-anchored-popover]")) return;
     if (isConfirmCreateOpen) return setIsConfirmCreateOpen(false);
+    if (isScopeOpen) return setIsScopeOpen(false);
     if (isDiscardOpen) return setIsDiscardOpen(false);
     if (stack.length > 1) return back(1);
     requestClose();
@@ -249,10 +368,8 @@ const SheetContent = ({
       t,
       language,
       timeFormat,
-      googleAllCalendars,
-      outlookAllCalendars,
-      googleEmail,
-      outlookEmail,
+      calendarAccounts,
+      currentAccount,
       agenda,
       contacts,
       formError,
@@ -261,6 +378,16 @@ const SheetContent = ({
       submitError,
       isConfirmCreateOpen,
       setIsConfirmCreateOpen,
+      isEditing,
+      isRecurringEdit,
+      // An edited event's own Meet link, shown instead of the placeholder.
+      existingMeetLink: editing?.full.hangoutLink || null,
+      isDirty,
+      requestSave,
+      isScopeOpen,
+      setIsScopeOpen,
+      saveScope,
+      setSaveScope,
     }),
     // go/back/requestClose only close over stable setters and `isDirty`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,10 +396,8 @@ const SheetContent = ({
       t,
       language,
       timeFormat,
-      googleAllCalendars,
-      outlookAllCalendars,
-      googleEmail,
-      outlookEmail,
+      calendarAccounts,
+      currentAccount,
       agenda,
       contacts,
       formError,
@@ -280,6 +405,8 @@ const SheetContent = ({
       submitError,
       isDirty,
       isConfirmCreateOpen,
+      isScopeOpen,
+      saveScope,
     ],
   );
 
@@ -296,11 +423,12 @@ const SheetContent = ({
       <motion.div
         role="dialog"
         aria-modal="true"
-        aria-label={t("createEvent")}
-        initial={{ y: "100%" }}
+        aria-label={t(isEditing ? "editEvent" : "createEvent")}
+        // An edit's panel is already up (see EditLoadingContent).
+        initial={isEditing ? false : PANEL_ENTER}
         animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 34, stiffness: 380 }}
+        exit={PANEL_ENTER}
+        transition={PANEL_TRANSITION}
         drag="y"
         dragControls={dragControls}
         dragListener={false}
@@ -309,7 +437,7 @@ const SheetContent = ({
         onDragEnd={(_, info) => {
           if (info.offset.y > DISMISS_DRAG_PX) requestClose();
         }}
-        className="absolute inset-x-[13px] bottom-[13px] top-5 z-30 flex flex-col rounded-[22px] bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10"
+        className={PANEL_CLASS}
       >
         {/* Grab handle: the only part of the sheet that starts a dismiss
             drag, so scrolling the content never fights with it. */}
@@ -355,7 +483,7 @@ const SheetContent = ({
         isAlertOverlayOpen={isDiscardOpen}
         setIsAlertOverlayOpen={setIsDiscardOpen}
         icon={<WarningIcon width={20} height={20} className="text-amber-500" />}
-        title={t("discardEventTitle")}
+        title={t(isEditing ? "discardChangesTitle" : "discardEventTitle")}
         description={t("discardEventDescription")}
         footerAction={
           <div className="flex gap-2 p-3">
@@ -388,9 +516,12 @@ const SheetContent = ({
 
 // Bottom sheet (Apple-style "modal card") over the whole popup. The form
 // draft lives in SheetContent, which only mounts while open, so every open
-// starts from fresh defaults.
-const CreateEventSheet = ({ isOpen, onClose, ...contentProps }) =>
-  createPortal(
+// starts from fresh defaults — or, editing, from the event (`editState`, see
+// CreateEventHost).
+const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentProps }) => {
+  const isEditLoading = editState && editState.status !== "ready";
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -401,11 +532,21 @@ const CreateEventSheet = ({ isOpen, onClose, ...contentProps }) =>
           transition={{ duration: 0.2 }}
           className="absolute inset-0 z-30"
         >
-          <SheetContent {...contentProps} onClose={onClose} />
+          {isEditLoading ? (
+            <EditLoadingContent status={editState.status} onRetry={onRetryEdit} onClose={onClose} />
+          ) : (
+            <SheetContent
+              key={editState ? `edit-${editState.event.id}` : "create"}
+              {...contentProps}
+              editing={editState}
+              onClose={onClose}
+            />
+          )}
         </motion.div>
       )}
     </AnimatePresence>,
     document.querySelector(".app"),
   );
+};
 
 export default CreateEventSheet;

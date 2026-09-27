@@ -8,35 +8,21 @@ import { connect } from "react-redux";
 import CheckedRoundedIcon from "../../assets/icons/CheckedRoundedIcon";
 import { useTranslation } from "../../i18n";
 import { SET_CALENDAR_DATE } from "../../store/actions";
+import { selectHasCalendarAccount } from "../../store/selectors";
 import { setCalendarEnabled } from "../../store/services/calendarList";
 import { setOutlookCalendarEnabled } from "../../store/services/outlookCalendarList";
 import { getStorageValue, LAST_SELECTED_CALENDAR_KEY } from "../../store/services/storage";
+import { fetchEventForEdit } from "../../store/services";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
+import { buildCalendarAccounts, findCalendarAccount } from "./calendarAccounts";
 import CreateEventSheet from "./index";
-import { OPEN_CREATE_EVENT } from "./createEventEvents";
+import { OPEN_CREATE_EVENT, OPEN_EDIT_EVENT } from "./createEventEvents";
+import { createFormFromEvent } from "./editEventForm";
 import { formatDate } from "./formatters";
 import { fill } from "./repeatLabels";
 
 const TOAST_MS = 3200;
 const MAX_CONTACTS = 20;
-const WRITER_ROLES = ["owner", "writer"];
-
-// Only calendars the user can add to, and only ones this app syncs — an
-// event created on a hidden calendar would vanish from the list the moment
-// the sheet closes. `fallback` covers the list being missing (fetch failed):
-// Google accepts "primary" as an alias for the account's own calendar id,
-// while Graph's equivalent is a null id routed to /me/events.
-const getWritableCalendars = (calendarList, enabledIds, fallback) => {
-  const writable = calendarList.filter(
-    (calendar) =>
-      WRITER_ROLES.includes(calendar.accessRole) &&
-      (!enabledIds.length || enabledIds.includes(calendar.id)),
-  );
-  return writable.length ? writable : [fallback];
-};
-
-const GOOGLE_FALLBACK_CALENDAR = { id: "primary", summary: "Google Calendar", primary: true };
-const OUTLOOK_FALLBACK_CALENDAR = { id: null, summary: "Calendar", primary: true };
 
 // Emails from already-loaded events, most frequent first, as quick picks for
 // the guest list.
@@ -53,6 +39,15 @@ const getContacts = (events) => {
     .sort((a, b) => b[1] - a[1])
     .slice(0, MAX_CONTACTS)
     .map(([email]) => email);
+};
+
+const getToastText = (toast, t, language) => {
+  if (toast.attachmentsFailed) {
+    return t(toast.isUpdate ? "eventUpdatedAttachmentsFailed" : "eventCreatedAttachmentsFailed");
+  }
+  return fill(t(toast.isUpdate ? "eventUpdated" : "eventCreated"), {
+    date: formatDate(toast.date, language, { withYear: false }),
+  });
 };
 
 const CreatedToast = ({ toast, onDone }) => {
@@ -75,28 +70,17 @@ const CreatedToast = ({ toast, onDone }) => {
         className="flex max-w-full items-center gap-2 rounded-full bg-gray-900/90 py-2 pl-3 pr-4 text-[13px] font-medium text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900"
       >
         <CheckedRoundedIcon width={16} height={16} className="shrink-0 text-green-400 dark:text-green-600" />
-        <span className="truncate">
-          {toast.attachmentsFailed
-            ? t("eventCreatedAttachmentsFailed")
-            : fill(t("eventCreated"), {
-                date: formatDate(toast.date, language, { withYear: false }),
-              })}
-        </span>
+        <span className="truncate">{getToastText(toast, t, language)}</span>
       </motion.div>
     </div>
   );
 };
 
 const CreateEventHost = ({
-  isGoogleSignedIn,
-  isOutlookSignedIn,
-  googleEmail,
-  outlookEmail,
+  hasCalendarAccount,
+  googleAccounts,
+  outlookAccounts,
   currentFullDate,
-  calendarList,
-  enabledIds,
-  outlookCalendarList,
-  outlookEnabledIds,
   confirmedEventList,
   cancelledEventList,
   dispatch,
@@ -114,49 +98,70 @@ const CreateEventHost = ({
   // sheet opens (see CalendarView, which writes it back on Done) so the
   // sheet reopens on it — even after the whole popup was closed and reopened.
   const [preferredCalendar, setPreferredCalendar] = useState(null);
+  // The event being edited: { status: "loading" | "error", event } while its
+  // full record loads, then { status: "ready", event, full, initialForm };
+  // null when the sheet creates a new event.
+  const [editState, setEditState] = useState(null);
   const [toast, setToast] = useState(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
-  // Empty (not the fallback placeholder) for a provider the user hasn't
-  // connected, so the merged calendar picker never offers an account that
-  // isn't actually signed in.
-  const googleCalendars = useMemo(
-    () =>
-      isGoogleSignedIn
-        ? getWritableCalendars(calendarList, enabledIds, GOOGLE_FALLBACK_CALENDAR)
-        : [],
-    [isGoogleSignedIn, calendarList, enabledIds],
+  // Every connected Google and Outlook account with its calendars — the
+  // sheet opens on the last-used calendar (or the first account's primary)
+  // and the user can switch between accounts from the Calendar picker.
+  const calendarAccounts = useMemo(
+    () => buildCalendarAccounts(googleAccounts, outlookAccounts),
+    [googleAccounts, outlookAccounts],
   );
-  const outlookCalendars = useMemo(
-    () =>
-      isOutlookSignedIn
-        ? getWritableCalendars(outlookCalendarList, outlookEnabledIds, OUTLOOK_FALLBACK_CALENDAR)
-        : [],
-    [isOutlookSignedIn, outlookCalendarList, outlookEnabledIds],
-  );
-  // The full lists (including read-only calendars), for the "Other
-  // calendars" section of the Choose Calendar step — never used as a source
-  // of selectable calendarIds, only for display.
-  const googleAllCalendars = isGoogleSignedIn ? calendarList : [];
-  const outlookAllCalendars = isOutlookSignedIn ? outlookCalendarList : [];
-  // The sheet opens on whichever provider is connected — Google first if
-  // both are — and the user can switch accounts from the Calendar picker.
-  const defaultProvider = isGoogleSignedIn ? "google" : "outlook";
   const contacts = useMemo(() => getContacts(confirmedEventList), [confirmedEventList]);
 
   useEffect(() => {
     const handleOpen = async (event) => {
-      if (!isGoogleSignedIn && !isOutlookSignedIn) return;
+      if (!hasCalendarAccount) return;
       const range = event.detail?.range ?? null;
       const stored = await getStorageValue(LAST_SELECTED_CALENDAR_KEY, null);
       setPreferredCalendar(stored);
       setOpenedOnDate(currentFullDate);
       setOpenedRange(range);
+      setEditState(null);
       setIsOpen(true);
     };
     window.addEventListener(OPEN_CREATE_EVENT, handleOpen);
     return () => window.removeEventListener(OPEN_CREATE_EVENT, handleOpen);
-  }, [isGoogleSignedIn, isOutlookSignedIn, currentFullDate]);
+  }, [hasCalendarAccount, currentFullDate]);
+
+  // The list's copy of an event is only a summary (an Outlook one has just a
+  // preview of its body), so the sheet opens on a loading state while the
+  // full event is fetched, and the form is filled from that.
+  const loadEditEvent = useCallback(async (event) => {
+    setEditState({ status: "loading", event });
+    try {
+      const full = await fetchEventForEdit({
+        provider: event.provider,
+        eventId: event.id,
+        calendarId: event.calendarId,
+        accountId: event.accountId,
+      });
+      setEditState((current) =>
+        current?.event === event
+          ? { status: "ready", event, full, initialForm: createFormFromEvent(event, full) }
+          : current,
+      );
+    } catch (error) {
+      console.log("Unable to load event for editing:", error);
+      setEditState((current) => (current?.event === event ? { status: "error", event } : current));
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleOpenEdit = (e) => {
+      const event = e.detail?.event;
+      if (!event || !findCalendarAccount(calendarAccounts, event.provider, event.accountId)) return;
+      setIsOpen(true);
+      loadEditEvent(event);
+    };
+    window.addEventListener(OPEN_EDIT_EVENT, handleOpenEdit);
+    return () => window.removeEventListener(OPEN_EDIT_EVENT, handleOpenEdit);
+  }, [calendarAccounts, loadEditEvent]);
 
   // Land on the day the event was created for and reload its month, so the
   // new event is right there instead of on a page the user has to go find.
@@ -168,12 +173,14 @@ const CreateEventHost = ({
     // The event was created on this calendar regardless of whether it was
     // enabled in Settings — enable it too, or the event the user just made
     // would stay invisible in the day view they're about to land on.
-    const isOutlook = form.provider === "outlook";
-    const currentEnabledIds = isOutlook ? outlookEnabledIds : enabledIds;
-    if (!currentEnabledIds.includes(form.calendarId)) {
-      await (isOutlook
-        ? setOutlookCalendarEnabled(form.calendarId, true)
-        : setCalendarEnabled(form.calendarId, true));
+    // (Not for the "primary"/null placeholder used when the calendar list
+    // couldn't be loaded — there's no real calendar id to enable.)
+    const account = findCalendarAccount(calendarAccounts, form.provider, form.accountId);
+    const isPlaceholder = form.calendarId === null || form.calendarId === "primary";
+    if (account && !isPlaceholder && !account.enabledIds.includes(form.calendarId)) {
+      await (form.provider === "outlook"
+        ? setOutlookCalendarEnabled(form.calendarId, true, form.accountId)
+        : setCalendarEnabled(form.calendarId, true, form.accountId));
     }
 
     // Refresh quietly in the background — the list shouldn't flash to its
@@ -193,22 +200,42 @@ const CreateEventHost = ({
     setToast({ date: form.startDate, attachmentsFailed });
   };
 
+  // Same landing as after creating: the day the event now starts on, with
+  // its month reloaded quietly — and the month it was moved away from too,
+  // if that's a different one.
+  const handleSaved = (form, { attachmentsFailed = false } = {}) => {
+    const target = dayjs(form.startDate);
+    const original = dayjs(editState?.initialForm.startDate ?? form.startDate);
+    setIsOpen(false);
+    dispatch({ type: SET_CALENDAR_DATE, payload: target });
+
+    const isOtherMonth =
+      target.month() !== currentFullDate.month || target.year() !== currentFullDate.year;
+    fetchEventsAPI(
+      target.year(),
+      target.month(),
+      isOtherMonth ? setIsEventSectionLoading : undefined,
+    );
+    if (isOtherMonth) {
+      fetchHolidayAPI(target.year(), target.month(), setIsHolidaySectionLoading);
+    }
+    if (!original.isSame(target, "month")) fetchEventsAPI(original.year(), original.month());
+    setToast({ date: form.startDate, attachmentsFailed, isUpdate: true });
+  };
+
   return (
     <>
       <CreateEventSheet
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         onCreated={handleCreated}
+        editState={editState}
+        onRetryEdit={() => editState && loadEditEvent(editState.event)}
+        onSaved={handleSaved}
         selectedDate={openedOnDate}
         initialRange={openedRange}
-        provider={defaultProvider}
         preferredCalendar={preferredCalendar}
-        googleCalendars={googleCalendars}
-        outlookCalendars={outlookCalendars}
-        googleAllCalendars={googleAllCalendars}
-        outlookAllCalendars={outlookAllCalendars}
-        googleEmail={googleEmail}
-        outlookEmail={outlookEmail}
+        calendarAccounts={calendarAccounts}
         confirmedEventList={confirmedEventList}
         cancelledEventList={cancelledEventList}
         contacts={contacts}
@@ -224,15 +251,10 @@ const CreateEventHost = ({
 };
 
 const mapStateToProps = (state) => ({
-  isGoogleSignedIn: state.user.isSignedIn,
-  isOutlookSignedIn: state.outlookUser.isSignedIn,
-  googleEmail: state.user.profile?.email,
-  outlookEmail: state.outlookUser.profile?.email,
+  hasCalendarAccount: selectHasCalendarAccount(state),
+  googleAccounts: state.accounts.google,
+  outlookAccounts: state.accounts.outlook,
   currentFullDate: state.calendar,
-  calendarList: state.calendars.list,
-  enabledIds: state.calendars.enabledIds,
-  outlookCalendarList: state.outlookCalendars.list,
-  outlookEnabledIds: state.outlookCalendars.enabledIds,
   confirmedEventList: state.events.confirmedEventList,
   cancelledEventList: state.events.cancelledEventList,
 });

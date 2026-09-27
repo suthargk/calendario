@@ -1,7 +1,7 @@
 import axios from "axios";
 
 import { mergeCalendarProgress } from "./progress";
-import { searchOutlookCalendars } from "./outlookEventFetching";
+import { fetchOutlookCalendars } from "./outlookEventFetching";
 import { buildEventSearchFilter, calendarViewUrl, eventsCollectionUrl } from "./outlookHelpers";
 
 // Neither search request uses $orderby: Graph can reject it combined with
@@ -17,8 +17,9 @@ export const searchOutlookEventOccurrences = ({
   calendarIds,
   onCalendarProgress,
   signal,
+  accountId,
 }) =>
-  searchOutlookCalendars({
+  fetchOutlookCalendars({
     urlFor: calendarViewUrl,
     params: {
       startDateTime: timeMin,
@@ -29,6 +30,8 @@ export const searchOutlookEventOccurrences = ({
     calendarIds,
     onCalendarProgress,
     signal,
+    accountId,
+    failureReason: "event-search-401-after-refresh",
   });
 
 // Single events and series masters matching the query with no date bounds —
@@ -39,8 +42,9 @@ export const searchOutlookEventMasters = ({
   calendarIds,
   onCalendarProgress,
   signal,
+  accountId,
 }) =>
-  searchOutlookCalendars({
+  fetchOutlookCalendars({
     urlFor: eventsCollectionUrl,
     params: {
       $filter: buildEventSearchFilter(searchText),
@@ -49,6 +53,8 @@ export const searchOutlookEventMasters = ({
     calendarIds,
     onCalendarProgress,
     signal,
+    accountId,
+    failureReason: "event-search-401-after-refresh",
   });
 
 // Whole-calendar Outlook search: windowed occurrence expansion + unbounded
@@ -64,6 +70,7 @@ export const searchOutlookEvents = async ({
   calendarIds,
   onCalendarProgress,
   signal,
+  accountId,
 }) => {
   // Both halves below hit the same calendars, so a caller watching per-
   // calendar progress should only be told "done" once, not twice.
@@ -77,8 +84,9 @@ export const searchOutlookEvents = async ({
       calendarIds,
       onCalendarProgress: mergedProgress,
       signal,
+      accountId,
     }),
-    searchOutlookEventMasters({ searchText, calendarIds, onCalendarProgress: mergedProgress, signal }),
+    searchOutlookEventMasters({ searchText, calendarIds, onCalendarProgress: mergedProgress, signal, accountId }),
   ]);
 
   if (viewResult.status === "rejected" && !axios.isCancel(viewResult.reason)) {

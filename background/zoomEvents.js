@@ -15,7 +15,7 @@
 // Meeting — it just reads the master's own start_time, so a recurring
 // meeting only badges correctly on whatever single date Zoom reports there,
 // not on every day it actually recurs.
-const fetchTodayZoomEvents = async (accessToken) => {
+const fetchTodayZoomEvents = async (accountId, accessToken) => {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
   const endOfToday = new Date();
@@ -27,11 +27,12 @@ const fetchTodayZoomEvents = async (accessToken) => {
   });
 
   // Mirrors ZOOM_USER_ID_KEY in src/store/services/zoom.js — written there
-  // once fetchZoomUserProfile resolves. This worker has no Redux store of
+  // once fetchAccountProfile resolves. This worker has no Redux store of
   // its own to read the signed-in user's id from, so it's read back out of
   // chrome.storage instead; falls back to the `me` convenience value for
   // the brief window between a fresh sign-in and that profile fetch landing.
-  const zoomUserId = (await getStorageValue(ZOOM_USER_ID_KEY, null)) || "me";
+  const zoomUserId =
+    (await getStorageValue(scopedKey(ZOOM_USER_ID_KEY, accountId), null)) || "me";
 
   const response = await fetch(
     `https://api.zoom.us/v2/users/${encodeURIComponent(zoomUserId)}/meetings?${params.toString()}`,
@@ -66,24 +67,33 @@ const fetchTodayZoomEvents = async (accessToken) => {
     );
 };
 
-const fetchTodayZoomEventsWithAuth = async () => {
-  const { accessToken } = await getValidZoomAccessToken().catch(() => ({
+const fetchTodayZoomAccountEvents = async (accountId) => {
+  const { accessToken } = await getValidZoomAccessToken({ accountId }).catch(() => ({
     accessToken: null,
   }));
   if (!accessToken) return null;
 
   try {
-    return await fetchTodayZoomEvents(accessToken);
+    return await fetchTodayZoomEvents(accountId, accessToken);
   } catch (error) {
     if (error.status !== 401) return null;
 
-    const freshToken = await refreshZoomTokenDeduped().catch(() => null);
+    const freshToken = await refreshZoomTokenDeduped(accountId).catch(() => null);
     if (!freshToken) return null;
 
     try {
-      return await fetchTodayZoomEvents(freshToken);
+      return await fetchTodayZoomEvents(accountId, freshToken);
     } catch {
       return null;
     }
   }
+};
+
+// Every connected Zoom account's meetings today, or null when none of them
+// could be fetched.
+const fetchTodayZoomEventsWithAuth = async () => {
+  const accountIds = await listConnectedAccountIds("zoom", ZOOM_ACCESS_TOKEN_KEY);
+  const results = await Promise.all(accountIds.map(fetchTodayZoomAccountEvents));
+  if (!results.length || results.every((result) => result === null)) return null;
+  return results.flatMap((result) => result || []);
 };

@@ -1,35 +1,112 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
 
 import useTimeFormat from "../../../../hooks/useTimeFormat";
+import useTimelinePrefs from "../../../../hooks/useTimelinePrefs";
 import { useTranslation } from "../../../../i18n";
-import { openCreateEventWithRange } from "../../../CreateEvent/createEventEvents";
+import { selectHasCalendarAccount } from "../../../../store/selectors";
+import { getEventSortByTime, getSelectedDateEvents } from "../../../../utils";
 import { formatDurationShort, formatEventDateTime } from "../../../../utils/timeFormat";
-import { ClusterOverlay, TimelineCluster } from "./TimelineCluster";
+import { buildCalendarAccounts, canEditEvent } from "../../../CreateEvent/calendarAccounts";
+import {
+  OPEN_EDIT_EVENT,
+  openCreateEventWithRange,
+  openEditEvent,
+} from "../../../CreateEvent/createEventEvents";
+import { BulkDeleteAlert, SelectionBar, SelectionNotice } from "./TimelineBulkDelete";
+import {
+  ClusterOverlay,
+  SelectedBadge,
+  TimelineCluster,
+} from "./TimelineCluster";
+import {
+  AllDayColumns,
+  BufferStrips,
+  CalendarLegend,
+  DayHeaders,
+  FreeGaps,
+  NoBreakFlags,
+  WorkingHoursShade,
+} from "./TimelineDecor";
+import { isDeclined, TimelineLookContext } from "./timelineEventLook";
+import { MoveLayer, RescheduleToastHost } from "./TimelineMove";
 import { SelectionLayer } from "./TimelineSelection";
 import {
   CARD_GAP,
-  computeAxis,
-  DEFAULT_CARD_PX,
   DRAG_GUTTER,
+  findFreeGaps,
+  findNoBreakSpans,
   getEventSpan,
   groupIntoClusters,
-  HOUR_PX,
-  HOUR_RANGE,
   layoutCluster,
+  minSpanMinutes,
   RAIL_LEFT,
 } from "./timelineLayout";
-import useDragToCreate from "./useDragToCreate";
+import useDragToCreate, { SNAP_MINUTES } from "./useDragToCreate";
+import useDragToMove from "./useDragToMove";
+import useEventSelection, {
+  getSelectableClickHandlers,
+  getSelectionKey,
+} from "./useEventSelection";
+import useRescheduleEvent from "./useRescheduleEvent";
+import useTimelineKeyboard, { stepSelectedDay } from "./useTimelineKeyboard";
+import useTimelineZoom, { useZoomScale } from "./useTimelineZoom";
 
-const HINT_HEIGHT = 30;
+// Heights (px) of the range label's lines — the range itself (with the pill's
+// padding), the dates, the "hold to continue" hint — and the room kept
+// between it and a handle's time.
+const LABEL_BASE_PX = 28;
+const LABEL_DATES_PX = 14;
+const LABEL_HINT_PX = 24;
+const LABEL_HANDLE_GAP_PX = 16;
+const DAY_MINUTES = 1440;
+// Several days only show side by side when each gets at least this much room.
+const MIN_DAY_COLUMN_PX = 120;
+// The free strip right of each day's cards when several days are shown (one
+// day keeps the wider DRAG_GUTTER).
+const DAY_GUTTER = 10;
+// Room the sticky day headers take at the top of the list.
+const DAY_HEADER_PX = 32;
+
+// Both drags listen on the grid; each ignores presses that aren't its own
+// (drag-to-create takes empty space, drag-to-move takes event cells).
+const mergeHandlers = (...handlerSets) => {
+  const merged = {};
+  handlerSets.forEach((handlers) =>
+    Object.entries(handlers).forEach(([name, handler]) => {
+      const previous = merged[name];
+      merged[name] = previous
+        ? (event) => {
+            previous(event);
+            handler(event);
+          }
+        : handler;
+    }),
+  );
+  return merged;
+};
+
+// The element's content width, kept up to date as it resizes.
+const useElementWidth = (ref) => {
+  const [width, setWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return width;
+};
+
+// Events that make you busy: not ones you've declined, nor ones marked as
+// leaving you free ("Show as: Available").
+const isBusy = (event) => !isDeclined(event) && event.transparency !== "transparent";
 
 export const useNow = (intervalMs = 30000) => {
   const [now, setNow] = useState(() => new Date());
@@ -42,51 +119,22 @@ export const useNow = (intervalMs = 30000) => {
   return now;
 };
 
-// A card fills its whole time span (`minHeight`, from the event's duration),
-// growing past it only when it expands. Its height is reported back up for the
-// layout, which never feeds into minHeight, so collapsing shrinks it again.
-const MeasuredEvent = ({ id, top, minHeight, onHeight, children }) => {
-  const ref = useRef(null);
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return undefined;
-
-    const report = () => onHeight(id, element.offsetHeight);
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [id, onHeight]);
-
-  return (
-    <div
-      ref={ref}
-      data-timeline-item
-      style={{ top, left: RAIL_LEFT, right: DRAG_GUTTER, minHeight }}
-      // The wrapper's child is the card's ref div and its child the card
-      // itself; both stretch to the wrapper's min-height. The card is a <button>,
-      // which would centre its content vertically once taller than it needs.
-      className="absolute z-[1] flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div>button]:flex-1 [&>div>button]:!flex [&>div>button]:flex-col [&>div>button]:justify-start"
-    >
-      {children}
-    </div>
-  );
-};
-
-const NowMarker = ({ now, top }) => {
+// Drawn across today's column (`left`/`right`: px from the grid's edges); in
+// a narrow column (`isCompact`) its label is just the time.
+const NowMarker = ({ now, top, left, right, isCompact }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
 
   return (
     <div
-      style={{ top, left: RAIL_LEFT }}
-      className="pointer-events-none absolute right-0 z-10 flex -translate-y-1/2 items-center"
+      style={{ top, left, right }}
+      className="pointer-events-none absolute z-10 flex -translate-y-1/2 items-center"
     >
       <span className="-ml-[5px] h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500" />
       <span className="h-px flex-1 bg-rose-500" />
-      <span className="shrink-0 rounded-full bg-rose-500 px-3 py-1 text-[11px] font-medium leading-none text-white">
-        {t("now")} • {formatEventDateTime(now, timeFormat).time}
+      <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-500 px-3 py-1 text-[11px] font-medium leading-none text-white">
+        {!isCompact && `${t("now")} • `}
+        {formatEventDateTime(now, timeFormat).time}
       </span>
     </div>
   );
@@ -153,14 +201,17 @@ const NowArrow = ({ direction }) => (
 );
 
 // The Now line, pinned to the list's top or bottom edge while it's scrolled
-// out of sight, as a full-width bar with a "Jump to now" action. Two
-// zero-height sticky anchors (one first in the list, one last) hold it at
+// out of sight: a small chip with the time that jumps back to it. It sits in
+// the hour-label column, where no event is ever drawn, so it can't hide one.
+// Two zero-height sticky anchors (one first in the list, one last) hold it at
 // each edge; only the one for the line's side shows — and not at all while
-// dragging out an event, when it would sit on top of the selection.
-const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
+// dragging out an event, when it would sit on top of the selection. `offset`:
+// room to leave above the top one (for the sticky day headers).
+const NowPin = ({ side, visible, now, gridRef, nowTop, offset = 0 }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
   const isTop = side === "top";
+  const time = formatEventDateTime(now, timeFormat).time;
 
   const scrollToNow = () => {
     const grid = gridRef.current;
@@ -174,23 +225,56 @@ const NowPin = ({ side, visible, now, gridRef, nowTop }) => {
 
   return (
     <div
-      className={`sticky z-20 h-0 ${isTop ? "top-0" : "bottom-0"}`}
+      style={isTop ? { top: offset } : undefined}
+      className={`sticky z-20 h-0 ${isTop ? "" : "bottom-0"}`}
     >
       {visible && (
         <button
           type="button"
           onClick={scrollToNow}
-          className={`absolute inset-x-0 flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-rose-500 shadow-md transition-[opacity,background-color] hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 [[data-dragging]_&]:pointer-events-none [[data-dragging]_&]:opacity-0 ${
+          title={t("jumpToNow")}
+          aria-label={`${t("jumpToNow")} · ${t("now")} ${time}`}
+          style={{ width: RAIL_LEFT - 6 }}
+          className={`absolute left-0 flex flex-col items-center rounded-lg border border-rose-200 bg-white px-1 py-1 text-rose-500 shadow-md transition-[opacity,background-color] hover:bg-rose-50 dark:border-rose-500/40 dark:bg-slate-900 dark:hover:bg-slate-800 [[data-dragging]_&]:pointer-events-none [[data-dragging]_&]:opacity-0 ${
             isTop ? "top-1" : "bottom-1"
           }`}
         >
-          <NowArrow direction={isTop ? "up" : "down"} />
-          <span className="ml-1.5 flex-1 text-[11px] font-medium">
-            {t("now")} • {formatEventDateTime(now, timeFormat).time}
+          <span className="flex max-w-full items-center gap-0.5 text-[10px] font-semibold leading-3">
+            <NowArrow direction={isTop ? "up" : "down"} />
+            <span className="truncate">{t("now")}</span>
           </span>
-          <span className="mr-2.5 h-3.5 w-px bg-gray-200 dark:bg-slate-700" />
-          <span className="text-[10px] font-medium">{t("jumpToNow")}</span>
+          <span className="mt-0.5 whitespace-nowrap text-[10px] font-medium leading-3 tabular-nums">
+            {time}
+          </span>
         </button>
+      )}
+    </div>
+  );
+};
+
+// An all-day card in the timeline, which Cmd/Ctrl-click picks for the
+// selection like a timeline cell; a plain click goes on to the card itself.
+const SelectableAllDayItem = ({ isSelected, onToggle, children }) => {
+  const { onClick, onContextMenu } = getSelectableClickHandlers(onToggle);
+
+  return (
+    <div
+      onClickCapture={(e) => {
+        if (!e.metaKey && !e.ctrlKey) return;
+        e.stopPropagation();
+        onClick(e);
+      }}
+      onContextMenu={onContextMenu}
+      className="relative"
+    >
+      {children}
+      {/* Drawn inside the card, over it: the card runs to the list's edge,
+          where an outer ring would be cut off. */}
+      {isSelected && (
+        <>
+          <span className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset ring-blue-500 dark:ring-blue-400" />
+          <SelectedBadge className="right-1.5 top-1.5" />
+        </>
       )}
     </div>
   );
@@ -214,10 +298,18 @@ const AllDayRow = ({ children }) => {
   );
 };
 
-// The "Meetings" list drawn as a day timeline: hour lines down the left, each
-// event placed at its real start time and running for its duration, and a
-// "Now" line at the current time (today only). Events that overlap are drawn
-// side by side (see timelineLayout.js).
+
+// The "Meetings" list drawn as a day timeline: hour lines down the left, every
+// hour the same height, each event placed at its real start time and running
+// for its duration, and a "Now" line at the current time (today only). Events
+// that overlap are drawn side by side (see timelineLayout.js). Clicking an
+// event opens its full card in a popup, double-clicking one you can edit
+// opens the edit sheet; Cmd/Ctrl-clicking picks it for deleting several at
+// once (see useEventSelection).
+//
+// With "Days shown" above one (see timelinePrefs.js) and room for them, the
+// following days are drawn as further columns. Minutes are then counted from
+// the first day's midnight: the second day's 9 AM is minute 1440 + 540.
 export const TimelineDay = ({
   eventList,
   currentFullDate,
@@ -225,316 +317,645 @@ export const TimelineDay = ({
   renderEvent,
   renderDetail,
   eventRefs,
+  openEventIds,
 }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
   const now = useNow();
+  const prefs = useTimelinePrefs();
+  const rootRef = useRef(null);
   const gridRef = useRef(null);
-  const [heights, setHeights] = useState({});
+  const width = useElementWidth(rootRef);
   // Which cluster's overlay is open, and (once one is picked) which event.
+  // Without a clusterId, the one holding eventId.
   const [overlay, setOverlay] = useState(null);
 
-  const handleHeight = useCallback((id, height) => {
-    setHeights((prev) =>
-      Math.abs((prev[id] ?? 0) - height) < 0.5 ? prev : { ...prev, [id]: height },
-    );
+  // Editing an event from its popup: the edit sheet opens underneath it, so
+  // the popup gets out of the way.
+  useEffect(() => {
+    const closeOverlay = () => setOverlay(null);
+    window.addEventListener(OPEN_EDIT_EVENT, closeOverlay);
+    return () => window.removeEventListener(OPEN_EDIT_EVENT, closeOverlay);
   }, []);
+
+  // An event opened from outside (picked in search) shows in the popup, as
+  // timeline cells don't expand in place.
+  const seenOpenIds = useRef(openEventIds);
+  useEffect(() => {
+    const added = openEventIds.filter((id) => !seenOpenIds.current.includes(id));
+    seenOpenIds.current = openEventIds;
+    const eventId = added.find((id) =>
+      eventList.some((event) => event.id === id && event.start?.dateTime),
+    );
+    if (eventId) setOverlay({ clusterId: null, eventId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openEventIds]);
 
   const viewedDay = dayjs(
     new Date(currentFullDate.year, currentFullDate.month, currentFullDate.date),
   );
-  const nowHour = viewedDay.isSame(now, "day") ? now.getHours() : null;
+  const dayKey = viewedDay.format("YYYY-MM-DD");
 
-  const allDayEvents = eventList.filter((event) => !event.start?.dateTime);
-  const timedEvents = eventList.filter((event) => event.start?.dateTime);
-  const spans = timedEvents.map((event) => getEventSpan(event, viewedDay));
-  const range = HOUR_RANGE;
-
-  const allDayRow = allDayEvents.length > 0 && (
-    <AllDayRow>{allDayEvents.map(renderEvent)}</AllDayRow>
-  );
-
-  let renderGrid = null;
-  let dragAxis = null;
-  let nowTop = null;
-  let overlayEvents = [];
-  if (range) {
-    const rangeStart = range.first * 60;
-    const perMinute = HOUR_PX / 60;
-    const clusters = groupIntoClusters(spans).map((cluster) => ({
-      ...cluster,
-      layout: cluster.spans.length > 1 ? layoutCluster(cluster) : null,
-    }));
-
-    const { tops, yOf, minuteAt, total } = computeAxis(
-      clusters.map((cluster) => {
-        const { layout } = cluster;
-        const single = cluster.spans[0];
-        const cardHeight = heights[single.id] ?? DEFAULT_CARD_PX;
-
-        return {
-          id: cluster.id,
-          start: cluster.start,
-          end: cluster.end,
-          spanPx: layout
-            ? layout.height
-            : Math.max(cardHeight + CARD_GAP, (cluster.end - cluster.start) * perMinute),
-          tail: layout?.tail ?? 0,
-        };
+  // --- Days shown, and each one's events --------------------------------
+  const dayCount =
+    prefs.days > 1 && width
+      ? Math.max(1, Math.min(prefs.days, Math.floor((width - RAIL_LEFT) / MIN_DAY_COLUMN_PX)))
+      : 1;
+  const isMultiDay = dayCount > 1;
+  const confirmedEventList = useSelector((state) => state.events.confirmedEventList);
+  const cancelledEventList = useSelector((state) => state.events.cancelledEventList);
+  const days = useMemo(
+    () =>
+      Array.from({ length: dayCount }, (_, index) => {
+        const date = viewedDay.add(index, "day");
+        const events =
+          index === 0
+            ? eventList
+            : getEventSortByTime(
+                getSelectedDateEvents(confirmedEventList, cancelledEventList, {
+                  year: date.year(),
+                  month: date.month(),
+                  date: date.date(),
+                }),
+                isSortByAsc,
+              );
+        return { index, date, key: date.format("YYYY-MM-DD"), events };
       }),
-      rangeStart,
-      (range.last - range.first + 1) * 60,
+    // viewedDay is rebuilt every render from dayKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dayKey, dayCount, eventList, confirmedEventList, cancelledEventList, isSortByAsc],
+  );
+  // Every event in view once (one running past midnight is in two days).
+  const allEvents = useMemo(() => {
+    const seen = new Set();
+    return days
+      .flatMap((day) => day.events)
+      .filter((event) => {
+        const key = getSelectionKey(event);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [days]);
+
+  // --- Geometry ------------------------------------------------------------
+  // Every hour is hourPx tall, so time ↔ y is a straight scale. Descending
+  // order is the same axis mirrored, so a card's bottom edge (rather than its
+  // top) lands on its start time.
+  // Eased between zoom levels (see useZoomScale), so zooming animates.
+  const perMinute = useZoomScale(prefs.zoom);
+  const minMinutes = minSpanMinutes(perMinute);
+  const total = DAY_MINUTES * perMinute;
+  const flip = (y) => (isSortByAsc ? y : total - y);
+  const yAt = (minuteOfDay) => flip(minuteOfDay * perMinute);
+  // y in the grid → minute of the day (flipping is its own inverse).
+  const minuteOfDayAt = (offset) => flip(offset) / perMinute;
+
+  const gutter = isMultiDay ? DAY_GUTTER : DRAG_GUTTER;
+  const columnWidth = isMultiDay ? (width - RAIL_LEFT) / dayCount : null;
+  // Each column's extent as distances from the grid's left and right edges.
+  const columnOf = (index) =>
+    isMultiDay
+      ? {
+          left: RAIL_LEFT + index * columnWidth,
+          right: width - RAIL_LEFT - (index + 1) * columnWidth,
+        }
+      : { left: RAIL_LEFT, right: 0 };
+  // Where the cards go: the column less its gutter (and, past the first, a
+  // little room after the line between days).
+  const laneOf = (index) => {
+    const { left, right } = columnOf(index);
+    return { left: left + (index > 0 ? 3 : 0), right: right + gutter };
+  };
+  // x in the grid → which day's column it's over.
+  const columnAt = (offsetX) =>
+    isMultiDay
+      ? Math.min(Math.max(Math.floor((offsetX - RAIL_LEFT) / columnWidth), 0), dayCount - 1)
+      : 0;
+  const geo = { yAt, perMinute, columnWidth, columnOf, laneOf, gutter };
+
+  // Minutes from the first day's midnight (negative, or past the last day,
+  // for the neighboring days) → the Date the create form is seeded with.
+  const toDate = (minute) => {
+    const dayOffset = Math.floor(minute / DAY_MINUTES);
+    const minuteOfDay = minute - dayOffset * DAY_MINUTES;
+    return viewedDay
+      .add(dayOffset, "day")
+      .hour(Math.floor(minuteOfDay / 60))
+      .minute(minuteOfDay % 60)
+      .toDate();
+  };
+
+  // --- What each day's column holds ---------------------------------------
+  const nowMinute = now.getHours() * 60 + now.getMinutes();
+  const { workingHours, bufferMinutes } = prefs;
+  const columns = days.map((day) => {
+    const timed = day.events.filter((event) => event.start?.dateTime);
+    const spans = timed.map((event) => getEventSpan(event, day.date, minMinutes));
+    const busySpans = spans.filter((span) => isBusy(span.event));
+
+    // Free time worth pointing out: inside working hours when those are set,
+    // otherwise between the day's first and last event — and never already
+    // gone (today starts from now, rounded up to the snap).
+    let freeGaps = [];
+    const isPast = day.date.endOf("day").isBefore(now);
+    if (!isPast && (workingHours.enabled || busySpans.length)) {
+      const window = workingHours.enabled
+        ? { from: workingHours.start * 60, to: workingHours.end * 60 }
+        : {
+            from: Math.min(...busySpans.map((span) => span.start)),
+            to: Math.max(...busySpans.map((span) => span.end)),
+          };
+      if (day.date.isSame(now, "day")) {
+        window.from = Math.max(window.from, Math.ceil(nowMinute / SNAP_MINUTES) * SNAP_MINUTES);
+      }
+      // Declined events are free time, but their cards are still there: the
+      // label goes in the longest part of the gap none of them covers.
+      const idleSpans = spans.filter((span) => !isBusy(span.event));
+      freeGaps = findFreeGaps(busySpans, window).flatMap((gap) => {
+        const [open] = findFreeGaps(idleSpans, { from: gap.start, to: gap.end }, 1).sort(
+          (a, b) => b.end - b.start - (a.end - a.start),
+        );
+        return open ? [{ ...gap, open }] : [];
+      });
+    }
+
+    return {
+      ...day,
+      allDay: day.events.filter((event) => !event.start?.dateTime),
+      clusters: groupIntoClusters(spans).map((cluster) => ({
+        ...cluster,
+        // Unique across days: an event running past midnight is in two.
+        id: `${day.key}:${cluster.id}`,
+        layout: layoutCluster(cluster, perMinute),
+      })),
+      busySpans,
+      noBreakSpans: findNoBreakSpans(busySpans, bufferMinutes),
+      freeGaps,
+    };
+  });
+  const allClusters = columns.flatMap((column) => column.clusters);
+
+  const todayIndex = columns.findIndex((column) => column.date.isSame(now, "day"));
+  const nowHour = todayIndex >= 0 ? now.getHours() : null;
+  const nowTop = todayIndex >= 0 ? yAt(nowMinute) : null;
+
+  // --- The popup ------------------------------------------------------------
+  const openCluster =
+    overlay &&
+    allClusters.find((cluster) =>
+      overlay.clusterId
+        ? cluster.id === overlay.clusterId
+        : cluster.spans.some((span) => span.id === overlay.eventId),
     );
-    // Descending order is the same axis mirrored, so a card's bottom edge
-    // (rather than its top) lands on its start time.
-    const flip = (y) => (isSortByAsc ? y : total - y);
-    const hours = Array.from(
-      { length: range.last - range.first + 1 },
-      (_, i) => range.first + i,
+  // An all-day chip (several days shown) opens its event on its own.
+  const overlayEvents = openCluster
+    ? openCluster.spans.map((span) => span.event)
+    : allEvents.filter((event) => event.id === overlay?.eventId).slice(0, 1);
+  const overlayClusterId = openCluster?.id ?? null;
+
+  // --- Moving events ----------------------------------------------------------
+  // Events that can be dragged to another time: ones the edit sheet could
+  // change, lying wholly inside one of the days shown (an overnight one is
+  // drawn clipped, so there'd be no telling where its hidden part would land).
+  const googleAccounts = useSelector((state) => state.accounts.google);
+  const outlookAccounts = useSelector((state) => state.accounts.outlook);
+  const calendarAccounts = useMemo(
+    () => buildCalendarAccounts(googleAccounts, outlookAccounts),
+    [googleAccounts, outlookAccounts],
+  );
+  const toMinute = (dateTime) => dayjs(dateTime).diff(viewedDay, "minute");
+  const getMovableSpan = (event) => {
+    if (!event.start?.dateTime || event.isPending || !canEditEvent(event, calendarAccounts)) {
+      return null;
+    }
+    const start = toMinute(event.start.dateTime);
+    const end = toMinute(event.end?.dateTime || event.start.dateTime);
+    const isInOneDay = Math.floor(start / DAY_MINUTES) === Math.floor((end - 1) / DAY_MINUTES);
+    return start >= 0 && end <= dayCount * DAY_MINUTES && end > start && isInOneDay
+      ? { event, start, end }
+      : null;
+  };
+  const isMovable = (event) => Boolean(getMovableSpan(event));
+  // What double-clicking an event opens in the edit sheet (see TimelineCluster).
+  const canEdit = (event) => !event.isPending && canEditEvent(event, calendarAccounts);
+  const { reschedule, duplicate, toast, undo, dismissToast } = useRescheduleEvent();
+
+  const selection = useEventSelection({
+    eventList: allEvents,
+    dayKey,
+    scopeRef: gridRef,
+  });
+
+  // Where to draw an event being dragged (drawn at least minMinutes
+  // tall, like its cell) — in the column of the day it's over — and its new
+  // times.
+  const projectMove = (preview) => {
+    const column = Math.floor(preview.start / DAY_MINUTES);
+    const originColumn = Math.floor(preview.origin / DAY_MINUTES);
+    const base = column * DAY_MINUTES;
+    const shownEnd = Math.min(
+      Math.max(preview.end, preview.start + minMinutes) - base,
+      DAY_MINUTES,
     );
-    const nowMinute = now.getHours() * 60 + now.getMinutes();
-    nowTop = nowHour !== null ? flip(yOf(nowMinute - rangeStart)) : null;
+    const y1 = yAt(preview.start - base);
+    const y2 = yAt(shownEnd);
+    const timeOf = (minute) => formatEventDateTime(toDate(minute), timeFormat).time;
+    const dateOf = (minute) => formatEventDateTime(toDate(minute), timeFormat).shortDate;
 
-    const openCluster = clusters.find((cluster) => cluster.id === overlay?.clusterId);
-    overlayEvents = openCluster ? openCluster.spans.map((span) => span.event) : [];
-
-    const rangeMinutes = (range.last - range.first + 1) * 60;
-    // Minutes from the viewed day's midnight (negative, or 1440 and beyond, for
-    // the neighboring days) → the Date the create form is seeded with.
-    const toDate = (minute) => {
-      const dayOffset = Math.floor(minute / 1440);
-      const minuteOfDay = minute - dayOffset * 1440;
-      return viewedDay
-        .add(dayOffset, "day")
-        .hour(Math.floor(minuteOfDay / 60))
-        .minute(minuteOfDay % 60)
-        .toDate();
+    return {
+      event: preview.event,
+      isCopy: preview.isCopy,
+      top: Math.min(y1, y2),
+      height: Math.abs(y2 - y1) - CARD_GAP,
+      left: preview.left + (column - originColumn) * (columnWidth ?? 0),
+      width: preview.width,
+      laneLeft: RAIL_LEFT,
+      range: `${isMultiDay ? `${dateOf(preview.start)}, ` : ""}${timeOf(preview.start)} – ${timeOf(preview.end)}`,
+      duration: formatDurationShort(preview.end - preview.start),
     };
-    dragAxis = {
-      // Pointer offset from the grid's top (in the axis's drawing direction) → minute.
-      minuteAt: (offset) => rangeStart + minuteAt(flip(offset)),
-      bounds: { min: rangeStart, max: rangeStart + rangeMinutes },
-      commit: (start, end) => openCreateEventWithRange(toDate(start), toDate(end)),
+  };
+
+  // --- Dragging out a new event --------------------------------------------
+  // The column a press on empty space landed in; the drag stays in that day.
+  const createColumn = useRef(0);
+  const pickColumn = {
+    onPointerDown: (event) => {
+      const rect = gridRef.current.getBoundingClientRect();
+      createColumn.current = columnAt(event.clientX - rect.left);
+    },
+  };
+
+  // The part of the grid currently scrolled into view (grid coordinates), so
+  // the label can sit in the middle of what's visible, not of a block whose
+  // middle may be far off-screen.
+  const getViewport = () => {
+    const grid = gridRef.current;
+    const scroller = grid?.closest(".overflow-auto");
+    if (!grid || !scroller) return { top: 0, bottom: total };
+    const gridRect = grid.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    return {
+      top: scrollerRect.top - gridRect.top + (isMultiDay ? DAY_HEADER_PX : 0),
+      bottom: scrollerRect.bottom - gridRect.top,
     };
+  };
 
-    // The part of the grid currently scrolled into view (grid coordinates), so
-    // the label can sit in the middle of what's visible, not of a block whose
-    // middle may be far off-screen.
-    const getViewport = () => {
-      const grid = gridRef.current;
-      const scroller = grid?.closest(".overflow-auto");
-      if (!grid || !scroller) return { top: 0, bottom: total };
-      const gridRect = grid.getBoundingClientRect();
-      const scrollerRect = scroller.getBoundingClientRect();
-      return {
-        top: scrollerRect.top - gridRect.top,
-        bottom: scrollerRect.bottom - gridRect.top,
-      };
+  // Where and how to draw a selection; drawn only where it overlaps its
+  // day, the label carrying the rest.
+  const projectSelection = (selection) => {
+    const column = createColumn.current;
+    const base = column * DAY_MINUTES;
+    const from = Math.max(selection.start, base) - base;
+    const to = Math.min(selection.end, base + DAY_MINUTES) - base;
+    const blockTop = Math.min(yAt(from), yAt(to));
+    const blockBottom = Math.max(yAt(from), yAt(to));
+
+    // The guide runs between the two handles and its arrow points from where
+    // the drag began to the block's other end (where the pointer is).
+    const anchorMinute = Math.min(Math.max(selection.anchor, base), base + DAY_MINUTES);
+    const anchorY = yAt(anchorMinute - base);
+    const isAnchorAtTop = anchorY - blockTop <= blockBottom - anchorY;
+
+    // "Sep 26 → Sep 27" once the range leaves the day it started on.
+    const startDate = formatEventDateTime(toDate(selection.start), timeFormat).shortDate;
+    const endDate = formatEventDateTime(toDate(selection.end), timeFormat).shortDate;
+    const timeOf = (minute) => formatEventDateTime(toDate(minute), timeFormat).time;
+
+    // A handle's label: just the time, plus the date when it's on another day.
+    const handleLabel = (minute) =>
+      minute >= base && minute < base + DAY_MINUTES
+        ? timeOf(minute)
+        : `${formatEventDateTime(toDate(minute), timeFormat).shortDate}, ${timeOf(minute)}`;
+    // Handles only where the block actually ends; a range running past the
+    // day's edge has its real start/end off-grid.
+    const isStartInGrid = selection.start >= base;
+    const isEndInGrid = selection.end <= base + DAY_MINUTES;
+    const startHandle = isStartInGrid && {
+      label: handleLabel(selection.start),
+      y: yAt(selection.start - base),
     };
+    const endHandle = isEndInGrid && {
+      label: handleLabel(selection.end),
+      y: yAt(selection.end - base),
+    };
+    // Chronological start is at the top, unless the day is drawn reversed.
+    const [topHandle, bottomHandle] = isSortByAsc
+      ? [startHandle, endHandle]
+      : [endHandle, startHandle];
 
-    // Where and how to draw a selection; drawn only where it overlaps this
-    // day, the label carrying the rest.
-    const projectSelection = (selection) => {
-      const from = Math.max(selection.start, rangeStart) - rangeStart;
-      const to = Math.min(selection.end, rangeStart + rangeMinutes) - rangeStart;
-      const blockTop = Math.min(flip(yOf(from)), flip(yOf(to)));
-      const blockBottom = Math.max(flip(yOf(from)), flip(yOf(to)));
+    // Parked at the top or bottom of the day: what to do to run into the
+    // neighboring one.
+    const edgeDate = selection.edge
+      ? formatEventDateTime(
+          toDate(selection.edge > 0 ? selection.end : selection.start - 1),
+          timeFormat,
+        ).shortDate
+      : null;
 
-      // The guide runs between the two handles and its arrow points from where
-      // the drag began to the block's other end (where the pointer is).
-      const anchorMinute = Math.min(
-        Math.max(selection.anchor, rangeStart),
-        rangeStart + rangeMinutes,
-      );
-      const anchorY = flip(yOf(anchorMinute - rangeStart));
-      const isAnchorAtTop = anchorY - blockTop <= blockBottom - anchorY;
+    const dates = startDate === endDate ? null : `${startDate} → ${endDate}`;
 
-      // Centered in the visible slice of the block.
+    // One label for the range, its dates and (parked at an edge) the hint.
+    // It goes in the middle of the visible slice of the block, clear of the
+    // handles' times; a block too short to fit it between them gets it just
+    // outside instead — above, or below when there's no room above.
+    const labelHalf =
+      (LABEL_BASE_PX + (dates ? LABEL_DATES_PX : 0) + (edgeDate ? LABEL_HINT_PX : 0)) / 2;
+    const clearance = labelHalf + LABEL_HANDLE_GAP_PX;
+    const inGrid = (y) => Math.min(Math.max(y, labelHalf + 2), total - labelHalf - 2);
+    let labelY;
+    if (blockBottom - blockTop >= 2 * clearance) {
       const viewport = getViewport();
       const visibleTop = Math.max(blockTop, viewport.top + 28);
       const visibleBottom = Math.min(blockBottom, viewport.bottom - 28);
-      const labelY =
-        visibleBottom > visibleTop
-          ? (visibleTop + visibleBottom) / 2
-          : (blockTop + blockBottom) / 2;
+      const middle =
+        visibleBottom > visibleTop ? (visibleTop + visibleBottom) / 2 : (blockTop + blockBottom) / 2;
+      labelY = Math.min(Math.max(middle, blockTop + clearance), blockBottom - clearance);
+    } else {
+      labelY =
+        blockTop - clearance >= labelHalf + 2 ? blockTop - clearance : blockBottom + clearance;
+    }
+    labelY = inGrid(labelY);
 
-      // "Sep 26 → Sep 27" once the range leaves the day it started on.
-      const startDate = formatEventDateTime(toDate(selection.start), timeFormat).shortDate;
-      const endDate = formatEventDateTime(toDate(selection.end), timeFormat).shortDate;
-      const timeOf = (minute) => formatEventDateTime(toDate(minute), timeFormat).time;
-
-      // A handle's label: just the time, plus the date when it's on another day.
-      const handleLabel = (minute) =>
-        minute >= 0 && minute < 1440
-          ? timeOf(minute)
-          : `${formatEventDateTime(toDate(minute), timeFormat).shortDate}, ${timeOf(minute)}`;
-      // Handles only where the block actually ends; a range running past the
-      // day's edge has its real start/end off-grid.
-      const isStartInGrid = selection.start >= rangeStart;
-      const isEndInGrid = selection.end <= rangeStart + rangeMinutes;
-      const startHandle = isStartInGrid && {
-        label: handleLabel(selection.start),
-        y: flip(yOf(selection.start - rangeStart)),
-      };
-      const endHandle = isEndInGrid && {
-        label: handleLabel(selection.end),
-        y: flip(yOf(selection.end - rangeStart)),
-      };
-      // Chronological start is at the top, unless the day is drawn reversed.
-      const [topHandle, bottomHandle] = isSortByAsc
-        ? [startHandle, endHandle]
-        : [endHandle, startHandle];
-
-      // Parked at the top or bottom of the day: what to do to run into the
-      // neighboring one.
-      const edgeDate = selection.edge
-        ? formatEventDateTime(
-            toDate(selection.edge > 0 ? selection.end : selection.start - 1),
-            timeFormat,
-          ).shortDate
-        : null;
-
-      return {
-        phase: selection.phase,
-        top: blockTop,
-        height: blockBottom - blockTop,
-        topHandle: topHandle && { ...topHandle, active: !isAnchorAtTop },
-        bottomHandle: bottomHandle && { ...bottomHandle, active: isAnchorAtTop },
-        lineFrom: blockTop + 10,
-        lineTo: blockBottom - 10,
-        arrowY: isAnchorAtTop ? blockBottom - 10 : blockTop + 10,
-        arrow: isAnchorAtTop ? "down" : "up",
-        labelY,
-        time: `${timeOf(selection.start)} – ${timeOf(selection.end)} · ${formatDurationShort(selection.end - selection.start)}`,
-        range: `${timeOf(selection.start)} – ${timeOf(selection.end)}`,
-        duration: formatDurationShort(selection.end - selection.start),
-        dates: startDate === endDate ? null : `${startDate} → ${endDate}`,
-        hint: edgeDate && {
-          text: t("dragHoldToContinue").replace("{date}", edgeDate),
-          direction: selection.edge > 0 ? "down" : "up",
-          // Just inside the block's end at that edge, and inside the grid —
-          // poking out past it would make the list scrollable further, which
-          // autoscroll then chases.
-          top: Math.min(
-            Math.max(selection.edge > 0 ? blockBottom - HINT_HEIGHT - 8 : blockTop + 8, 0),
-            total - HINT_HEIGHT,
-          ),
-        },
-      };
+    const lane = columnOf(column);
+    return {
+      phase: selection.phase,
+      left: lane.left,
+      right: lane.right,
+      top: blockTop,
+      height: blockBottom - blockTop,
+      topHandle: topHandle && { ...topHandle, active: !isAnchorAtTop },
+      bottomHandle: bottomHandle && { ...bottomHandle, active: isAnchorAtTop },
+      lineFrom: blockTop + 10,
+      lineTo: blockBottom - 10,
+      arrowY: isAnchorAtTop ? blockBottom - 10 : blockTop + 10,
+      arrow: isAnchorAtTop ? "down" : "up",
+      labelY,
+      time: `${timeOf(selection.start)} – ${timeOf(selection.end)} · ${formatDurationShort(selection.end - selection.start)}`,
+      range: `${timeOf(selection.start)} – ${timeOf(selection.end)}`,
+      duration: formatDurationShort(selection.end - selection.start),
+      dates,
+      hint: edgeDate && {
+        text: t("dragHoldToContinue").replace("{date}", edgeDate),
+        direction: selection.edge > 0 ? "down" : "up",
+      },
     };
-
-    renderGrid = ({ gridRef, selectionStore, handlers }) => (
-      <div
-        ref={gridRef}
-        {...handlers}
-        className="relative"
-        style={{ height: total }}
-      >
-        <div
-          style={{ left: RAIL_LEFT }}
-          className="absolute inset-y-0 border-l border-gray-300 dark:border-slate-700"
-        />
-        {hours.map((hour) => (
-          <div
-            key={hour}
-            style={{ top: flip(yOf(hour * 60 - rangeStart)) }}
-            className="absolute inset-x-0 flex -translate-y-1/2 items-center"
-          >
-            <span
-              style={{ width: RAIL_LEFT }}
-              className={`shrink-0 truncate pr-2 text-right text-[11px] leading-[14px] ${
-                hour === nowHour
-                  ? "font-semibold text-gray-900 dark:text-slate-50"
-                  : "text-gray-500 dark:text-slate-400"
-              }`}
-            >
-              {formatEventDateTime(viewedDay.hour(hour).toDate(), timeFormat).time}
-            </span>
-            <span className="flex-1 border-t border-dotted border-gray-300 dark:border-slate-700" />
-          </div>
-        ))}
-        {clusters.map((cluster) => {
-          const top = tops[cluster.id];
-
-          if (cluster.layout) {
-            const blockHeight = cluster.layout.height + cluster.layout.tail;
-
-            return (
-              <TimelineCluster
-                key={cluster.id}
-                cluster={cluster}
-                layout={cluster.layout}
-                top={isSortByAsc ? top : total - top - blockHeight}
-                left={RAIL_LEFT}
-                right={DRAG_GUTTER}
-                isSortByAsc={isSortByAsc}
-                now={now}
-                eventRefs={eventRefs}
-                onOpenEvent={(clusterId, eventId) =>
-                  setOverlay({ clusterId, eventId })
-                }
-                onOpenList={(clusterId) => setOverlay({ clusterId, eventId: null })}
-              />
-            );
-          }
-
-          const { event } = cluster.spans[0];
-          const height = heights[event.id] ?? DEFAULT_CARD_PX;
-
-          return (
-            <MeasuredEvent
-              key={cluster.id}
-              id={event.id}
-              top={isSortByAsc ? top : total - top - height}
-              minHeight={Math.max((cluster.end - cluster.start) * perMinute - CARD_GAP, 0)}
-              onHeight={handleHeight}
-            >
-              {renderEvent(event)}
-            </MeasuredEvent>
-          );
-        })}
-        <SelectionLayer store={selectionStore} project={projectSelection} left={RAIL_LEFT} />
-        {nowHour !== null && (
-          <NowMarker now={now} top={nowTop} />
-        )}
-      </div>
-    );
-  }
+  };
 
   // Creating needs a connected account; without one the sheet wouldn't open.
-  const canCreate = useSelector(
-    (state) => state.user.isSignedIn || state.outlookUser.isSignedIn,
-  );
+  const canCreate = useSelector(selectHasCalendarAccount);
   const drag = useDragToCreate({
-    enabled: canCreate && Boolean(dragAxis),
+    enabled: canCreate,
     gridRef,
     insetLeft: RAIL_LEFT,
-    minuteAt: dragAxis?.minuteAt ?? (() => 0),
-    bounds: dragAxis?.bounds ?? { min: 0, max: 0 },
-    onCommit: dragAxis?.commit ?? (() => {}),
+    minuteAt: (offset) => createColumn.current * DAY_MINUTES + minuteOfDayAt(offset),
+    // Read when the drag needs them, after the press has picked the column.
+    bounds: {
+      get min() {
+        return createColumn.current * DAY_MINUTES;
+      },
+      get max() {
+        return (createColumn.current + 1) * DAY_MINUTES;
+      },
+    },
+    onCommit: (start, end) => openCreateEventWithRange(toDate(start), toDate(end)),
   });
-  const grid = renderGrid?.({ gridRef, ...drag });
+  const move = useDragToMove({
+    enabled: true,
+    gridRef,
+    minuteAt: (offsetY, offsetX) => columnAt(offsetX) * DAY_MINUTES + minuteOfDayAt(offsetY),
+    bounds: { min: 0, max: dayCount * DAY_MINUTES },
+    getItem: (eventId) => {
+      const event = allEvents.find((item) => item.id === eventId);
+      return event ? getMovableSpan(event) : null;
+    },
+    onCommit: (item, start, end, { isCopy }) =>
+      (isCopy ? duplicate : reschedule)(item.event, toDate(start), toDate(end)),
+  });
+
+  useTimelineZoom({ gridRef, zoom: prefs.zoom, perMinute });
+  // An event picked with the Delete key is only picked for that question:
+  // saying no lets go of it again.
+  const pickedByKeyboard = useRef(false);
+  useEffect(() => {
+    if (selection.isConfirmOpen || !pickedByKeyboard.current) return;
+    pickedByKeyboard.current = false;
+    selection.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection.isConfirmOpen]);
+  useTimelineKeyboard({
+    gridRef,
+    isBlocked: Boolean(overlay) || selection.isConfirmOpen,
+    // The focused event goes through the same confirm step as a selection
+    // (with one already picked, Delete is the selection's — see useEventSelection).
+    onDeleteEvent: (eventId) => {
+      const event = allEvents.find((item) => item.id === eventId);
+      if (!event || selection.count > 0) return;
+      selection.toggle(event);
+      if (event.provider === "zoom") return;
+      pickedByKeyboard.current = true;
+      selection.setIsConfirmOpen(true);
+    },
+  });
+
   const nowPin = useNowPin(gridRef, nowTop);
 
-  return (
-    <div className="pt-2">
-      {nowTop !== null && (
-        <NowPin side="top" visible={nowPin === "above"} now={now} gridRef={gridRef} nowTop={nowTop} />
-      )}
-      {isSortByAsc && allDayRow}
-      {grid}
-      {!isSortByAsc && allDayRow}
-      {nowTop !== null && (
-        <NowPin side="bottom" visible={nowPin === "below"} now={now} gridRef={gridRef} nowTop={nowTop} />
-      )}
-      <ClusterOverlay
-        events={overlayEvents}
-        openEventId={overlay?.eventId}
-        onSelectEvent={(eventId) => setOverlay((prev) => ({ ...prev, eventId }))}
-        onShowList={() => setOverlay((prev) => ({ ...prev, eventId: null }))}
-        onClose={() => setOverlay(null)}
-        renderDetail={renderDetail}
+  const handlers = mergeHandlers(pickColumn, move.moveHandlers, drag.handlers, {
+    // A plain press on empty space lets go of the selection.
+    onPointerDown: (event) => {
+      if (!event.metaKey && !event.ctrlKey && !event.target.closest("button")) {
+        selection.clear();
+      }
+    },
+  });
+
+  const grid = (
+    <div ref={gridRef} {...handlers} className="relative" style={{ height: total }}>
+      <WorkingHoursShade columns={columns} geo={geo} workingHours={workingHours} />
+      <div
+        style={{ left: RAIL_LEFT }}
+        className="absolute inset-y-0 border-l border-gray-300 dark:border-slate-700"
       />
+      {columns.slice(1).map((column) => (
+        <div
+          key={column.key}
+          style={{ left: columnOf(column.index).left }}
+          className="absolute inset-y-0 border-l border-gray-200 dark:border-slate-700/70"
+        />
+      ))}
+      {Array.from({ length: 24 }, (_, hour) => (
+        <div
+          key={hour}
+          style={{ top: yAt(hour * 60) }}
+          className="absolute inset-x-0 flex -translate-y-1/2 items-center"
+        >
+          <span
+            style={{ width: RAIL_LEFT }}
+            className={`shrink-0 truncate pr-2 text-right text-[11px] leading-[14px] ${
+              hour === nowHour
+                ? "font-semibold text-gray-900 dark:text-slate-50"
+                : "text-gray-500 dark:text-slate-400"
+            }`}
+          >
+            {formatEventDateTime(viewedDay.hour(hour).toDate(), timeFormat).time}
+          </span>
+          <span className="flex-1 border-t border-dotted border-gray-300 dark:border-slate-700" />
+        </div>
+      ))}
+      {/* The end of the day (midnight): closes off the last hour, unlabeled
+          so it isn't read as this day's 12 AM. */}
+      <div
+        style={{ top: yAt(DAY_MINUTES), left: RAIL_LEFT }}
+        className="absolute right-0 -translate-y-1/2 border-t border-dotted border-gray-300 dark:border-slate-700"
+      />
+      <BufferStrips columns={columns} geo={geo} bufferMinutes={bufferMinutes} />
+      {canCreate && (
+        <FreeGaps
+          columns={columns}
+          geo={geo}
+          onCreate={(index, start, end) =>
+            openCreateEventWithRange(
+              toDate(index * DAY_MINUTES + start),
+              toDate(index * DAY_MINUTES + end),
+            )
+          }
+        />
+      )}
+      {columns.flatMap((column) =>
+        column.clusters.map((cluster) => {
+          const { layout } = cluster;
+          const top = cluster.start * perMinute;
+          const lane = laneOf(column.index);
+
+          return (
+            <TimelineCluster
+              key={cluster.id}
+              cluster={cluster}
+              layout={layout}
+              top={isSortByAsc ? top : total - top - layout.height}
+              left={lane.left}
+              right={lane.right}
+              laneWidth={width ? width - lane.left - lane.right : null}
+              isSortByAsc={isSortByAsc}
+              now={now}
+              eventRefs={eventRefs}
+              isMovable={isMovable}
+              isSelected={selection.isSelected}
+              onToggleSelect={selection.toggle}
+              onOpenEvent={(clusterId, eventId) => {
+                selection.clear();
+                setOverlay({ clusterId, eventId });
+              }}
+              onOpenList={(clusterId) => {
+                selection.clear();
+                setOverlay({ clusterId, eventId: null });
+              }}
+              canEdit={canEdit}
+              onEditEvent={(event) => {
+                selection.clear();
+                openEditEvent(event);
+              }}
+            />
+          );
+        }),
+      )}
+      <NoBreakFlags columns={columns} geo={geo} />
+      <SelectionLayer store={drag.selectionStore} project={projectSelection} left={RAIL_LEFT} />
+      <MoveLayer store={move.moveStore} project={projectMove} now={now} />
+      {nowTop !== null && (
+        <NowMarker now={now} top={nowTop} isCompact={isMultiDay} {...columnOf(todayIndex)} />
+      )}
     </div>
+  );
+
+  // One day: all-day events as full cards; several: compact chips per day.
+  const allDayRow = isMultiDay ? (
+    <AllDayColumns
+      columns={columns}
+      geo={geo}
+      now={now}
+      onOpenEvent={(eventId) => setOverlay({ clusterId: null, eventId })}
+    />
+  ) : (
+    columns[0].allDay.length > 0 && (
+      <AllDayRow>
+        {columns[0].allDay.map((event) => (
+          <SelectableAllDayItem
+            key={getSelectionKey(event)}
+            isSelected={selection.isSelected(event)}
+            onToggle={() => selection.toggle(event)}
+          >
+            {renderEvent(event)}
+          </SelectableAllDayItem>
+        ))}
+      </AllDayRow>
+    )
+  );
+
+  return (
+    <TimelineLookContext.Provider value={{ colorBy: prefs.colorBy }}>
+      <div ref={rootRef} className="pt-2">
+        {isMultiDay && (
+          <DayHeaders
+            columns={columns}
+            geo={geo}
+            now={now}
+            onSelectDay={(index) => index && stepSelectedDay(index)}
+          />
+        )}
+        {nowTop !== null && (
+          <NowPin
+            side="top"
+            offset={isMultiDay ? DAY_HEADER_PX : 0}
+            visible={nowPin === "above"}
+            now={now}
+            gridRef={gridRef}
+            nowTop={nowTop}
+          />
+        )}
+        {prefs.colorBy === "calendar" && <CalendarLegend events={allEvents} />}
+        {isSortByAsc && allDayRow}
+        {grid}
+        {!isSortByAsc && allDayRow}
+        {nowTop !== null && (
+          <NowPin side="bottom" visible={nowPin === "below"} now={now} gridRef={gridRef} nowTop={nowTop} />
+        )}
+        <ClusterOverlay
+          events={overlayEvents}
+          openEventId={overlay?.eventId}
+          onSelectEvent={(eventId) => setOverlay({ clusterId: overlayClusterId, eventId })}
+          onShowList={() => setOverlay({ clusterId: overlayClusterId, eventId: null })}
+          onClose={() => setOverlay(null)}
+          renderDetail={renderDetail}
+        />
+        <RescheduleToastHost
+          toast={toast}
+          formatRange={(event) =>
+            `${formatEventDateTime(event.start.dateTime, timeFormat).time} – ${
+              formatEventDateTime(event.end.dateTime, timeFormat).time
+            }`
+          }
+          onUndo={undo}
+          onDone={dismissToast}
+        />
+        <SelectionBar
+          count={toast ? 0 : selection.count}
+          onDelete={() => selection.setIsConfirmOpen(true)}
+          onClear={selection.clear}
+        />
+        <SelectionNotice
+          notice={selection.notice}
+          isRaised={!toast && selection.count > 0}
+        />
+        <BulkDeleteAlert
+          events={selection.selectedEvents}
+          isOpen={selection.isConfirmOpen}
+          setIsOpen={selection.setIsConfirmOpen}
+          selectedDate={dayKey}
+          dateLabel={formatEventDateTime(viewedDay.toDate(), timeFormat).shortDate}
+          onDeleted={selection.clear}
+        />
+      </div>
+    </TimelineLookContext.Provider>
   );
 };

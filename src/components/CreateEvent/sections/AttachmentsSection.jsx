@@ -8,6 +8,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
 } from "../../../utils/eventAttachments";
+import { supportsAttachments } from "../calendarAccounts";
 import { useCreateEvent } from "../CreateEventContext";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import { LinkButton } from "../parts/ui";
@@ -65,6 +66,9 @@ const AttachmentsSection = ({ spacerRef }) => {
     setErrors([]);
     setField({ attachments: form.attachments.filter((item) => item.id !== id) });
   };
+
+  // An added Google account can't upload to Drive (see supportsAttachments).
+  if (!supportsAttachments(form)) return null;
 
   return (
     <CollapsibleCard

@@ -14,3 +14,10 @@ export const openCreateEventWithRange = (start, end) =>
       detail: { range: { start: start.getTime(), end: end.getTime() } },
     }),
   );
+
+export const OPEN_EDIT_EVENT = "calendario:open-edit-event";
+
+// Opens the same sheet on an existing event (one from the event list, as
+// stored — see CreateEventHost, which loads the rest of it).
+export const openEditEvent = (event) =>
+  window.dispatchEvent(new CustomEvent(OPEN_EDIT_EVENT, { detail: { event } }));

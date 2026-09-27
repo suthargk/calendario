@@ -1,0 +1,36 @@
+// Korean strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "자정",
+  hourHeight: "시간 높이",
+  hourHeightDescription: "또는 타임라인 위에서 Ctrl/⌘ + 스크롤",
+  zoomCompact: "좁게",
+  zoomDefault: "기본",
+  zoomComfortable: "넓게",
+  daysShown: "표시할 일수",
+  daysShownDescription: "공간이 있으면 다음 날들이 나란히 표시됩니다",
+  oneDay: "1일",
+  twoDays: "2일",
+  threeDays: "3일",
+  workingHours: "근무 시간",
+  workingHoursDescription: "근무 시간 외의 시간은 음영으로 표시됩니다",
+  workingHoursFrom: "근무 시작",
+  workingHoursTo: "근무 종료",
+  bufferBeforeMeetings: "일정 전 여유 시간",
+  bufferBeforeMeetingsDescription: "각 일정 전에 준비 시간을 표시합니다",
+  bufferOff: "끄기",
+  colorEventsBy: "일정 색상 기준",
+  colorEventsByDescription: "캘린더 색상과 함께 타임라인 위에 범례가 표시됩니다",
+  colorByEvent: "일정",
+  colorByCalendar: "캘린더",
+  timelineTips: "↑ ↓ 일정 간 이동 · ← → 날짜 변경 · Delete 선택한 일정 삭제 · Alt/⌥ + 드래그로 일정 복사",
+  copyBadge: "복사본",
+  eventDuplicated: "복사본 생성됨 · {date}",
+  duplicateEventFailed: "일정을 복사하지 못했습니다. 다시 시도해 주세요.",
+  freeTime: "{duration} 비어 있음",
+  freeTimeCreate: "이 빈 시간에 일정 만들기",
+  noBreakBefore: "이 일정 전에 쉬는 시간이 없습니다",
+  calendarsLegend: "캘린더",
+};

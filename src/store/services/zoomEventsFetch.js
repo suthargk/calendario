@@ -1,31 +1,41 @@
 import axios from "axios";
 
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { markAccountAuthFailed } from "./accountAuth";
 import { resolveZoomEventsInWindow } from "./zoomEventsResolve";
-import { isUnauthorizedError, signOutAfterAuthFailure } from "./zoomHelpers";
+import { isUnauthorizedError } from "./zoomHelpers";
+
+// Zoom has no calendar list of its own — every meeting of an account is
+// reported under the single synthetic "zoom" calendarId.
+const reportFailure = async (error, { accountId, onCalendarProgress }) => {
+  if (!axios.isCancel(error)) {
+    onCalendarProgress?.({
+      provider: "zoom",
+      accountId,
+      calendarId: "zoom",
+      items: [],
+      error: true,
+    });
+  }
+  if (isUnauthorizedError(error) || error?.signedOut) {
+    console.log("Unable to refresh Zoom token, clearing authentication");
+    await markAccountAuthFailed("zoom", accountId);
+  }
+};
 
 export const fetchZoomEventsForRange = async ({
   timeMin,
   timeMax,
   onCalendarProgress,
   signal,
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   try {
-    const items = await resolveZoomEventsInWindow({ timeMin, timeMax, signal });
-    onCalendarProgress?.({ provider: "zoom", calendarId: "zoom", items });
+    const items = await resolveZoomEventsInWindow({ timeMin, timeMax, signal, accountId });
+    onCalendarProgress?.({ provider: "zoom", accountId, calendarId: "zoom", items });
     return items;
   } catch (error) {
-    if (!axios.isCancel(error)) {
-      onCalendarProgress?.({
-        provider: "zoom",
-        calendarId: "zoom",
-        items: [],
-        error: true,
-      });
-    }
-    if (isUnauthorizedError(error)) {
-      console.log("Unable to refresh Zoom token, clearing authentication");
-      await signOutAfterAuthFailure();
-    }
+    await reportFailure(error, { accountId, onCalendarProgress });
     throw error;
   }
 };
@@ -40,9 +50,10 @@ export const searchZoomEvents = async ({
   timeMax,
   onCalendarProgress,
   signal,
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   try {
-    const items = await resolveZoomEventsInWindow({ timeMin, timeMax, signal });
+    const items = await resolveZoomEventsInWindow({ timeMin, timeMax, signal, accountId });
     const needle = (query || "").trim().toLowerCase();
 
     const matched = needle
@@ -53,25 +64,10 @@ export const searchZoomEvents = async ({
         )
       : items;
 
-    onCalendarProgress?.({
-      provider: "zoom",
-      calendarId: "zoom",
-      items: matched,
-    });
+    onCalendarProgress?.({ provider: "zoom", accountId, calendarId: "zoom", items: matched });
     return matched;
   } catch (error) {
-    if (!axios.isCancel(error)) {
-      onCalendarProgress?.({
-        provider: "zoom",
-        calendarId: "zoom",
-        items: [],
-        error: true,
-      });
-    }
-    if (isUnauthorizedError(error)) {
-      console.log("Unable to refresh Zoom token, clearing authentication");
-      await signOutAfterAuthFailure();
-    }
+    await reportFailure(error, { accountId, onCalendarProgress });
     throw error;
   }
 };

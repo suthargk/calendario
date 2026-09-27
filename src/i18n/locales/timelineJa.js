@@ -1,0 +1,36 @@
+// Japanese strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "午前0時",
+  hourHeight: "1時間の高さ",
+  hourHeightDescription: "タイムライン上で Ctrl/⌘ + スクロールでも変更できます",
+  zoomCompact: "コンパクト",
+  zoomDefault: "標準",
+  zoomComfortable: "ゆったり",
+  daysShown: "表示する日数",
+  daysShownDescription: "幅に余裕があるときは翌日以降を横に並べて表示します",
+  oneDay: "1日",
+  twoDays: "2日",
+  threeDays: "3日",
+  workingHours: "勤務時間",
+  workingHoursDescription: "勤務時間外の時間帯を網掛けで表示します",
+  workingHoursFrom: "勤務開始",
+  workingHoursTo: "勤務終了",
+  bufferBeforeMeetings: "予定前の余裕時間",
+  bufferBeforeMeetingsDescription: "各予定の前に準備時間を表示します",
+  bufferOff: "オフ",
+  colorEventsBy: "予定の色分け",
+  colorEventsByDescription: "カレンダーの色で表示し、タイムラインの上に凡例を表示します",
+  colorByEvent: "予定",
+  colorByCalendar: "カレンダー",
+  timelineTips: "↑ ↓ 予定間を移動 · ← → 日付を変更 · Delete で選択中の予定を削除 · Alt/⌥ + ドラッグで予定をコピー",
+  copyBadge: "コピー",
+  eventDuplicated: "コピーを作成しました · {date}",
+  duplicateEventFailed: "予定をコピーできませんでした。もう一度お試しください。",
+  freeTime: "{duration} 空き",
+  freeTimeCreate: "この空き時間に予定を作成",
+  noBreakBefore: "この予定の前に休憩がありません",
+  calendarsLegend: "カレンダー",
+};

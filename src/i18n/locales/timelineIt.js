@@ -1,0 +1,36 @@
+// Italian strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Mezzanotte",
+  hourHeight: "Altezza delle ore",
+  hourHeightDescription: "Oppure Ctrl/⌘ + scorrimento sulla sequenza temporale",
+  zoomCompact: "Compatta",
+  zoomDefault: "Predefinita",
+  zoomComfortable: "Ampia",
+  daysShown: "Giorni visualizzati",
+  daysShownDescription: "I giorni successivi compaiono affiancati quando c'è spazio",
+  oneDay: "1 giorno",
+  twoDays: "2 giorni",
+  threeDays: "3 giorni",
+  workingHours: "Orario di lavoro",
+  workingHoursDescription: "Le ore fuori dalla tua giornata lavorativa sono ombreggiate",
+  workingHoursFrom: "Inizio giornata lavorativa",
+  workingHoursTo: "Fine giornata lavorativa",
+  bufferBeforeMeetings: "Margine prima degli eventi",
+  bufferBeforeMeetingsDescription: "Mostra il tempo di preparazione prima di ogni evento",
+  bufferOff: "Disattivato",
+  colorEventsBy: "Colora eventi per",
+  colorEventsByDescription: "I colori del calendario sono accompagnati da una legenda sopra la sequenza temporale",
+  colorByEvent: "Evento",
+  colorByCalendar: "Calendario",
+  timelineTips: "↑ ↓ spostarsi tra gli eventi · ← → cambiare giorno · Canc elimina l'evento selezionato · Alt/⌥ + trascina copia un evento",
+  copyBadge: "Copia",
+  eventDuplicated: "Copia creata · {date}",
+  duplicateEventFailed: "Impossibile copiare l'evento. Riprova.",
+  freeTime: "{duration} liberi",
+  freeTimeCreate: "Crea un evento in questo tempo libero",
+  noBreakBefore: "Nessuna pausa prima di questo evento",
+  calendarsLegend: "Calendari",
+};

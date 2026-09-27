@@ -1,5 +1,20 @@
 import { useEffect, useState } from "react";
 
+import accountsAr from "./locales/accountsAr";
+import accountsBn from "./locales/accountsBn";
+import accountsDe from "./locales/accountsDe";
+import accountsEn from "./locales/accountsEn";
+import accountsEs from "./locales/accountsEs";
+import accountsFr from "./locales/accountsFr";
+import accountsHi from "./locales/accountsHi";
+import accountsIt from "./locales/accountsIt";
+import accountsJa from "./locales/accountsJa";
+import accountsKo from "./locales/accountsKo";
+import accountsPt from "./locales/accountsPt";
+import accountsTa from "./locales/accountsTa";
+import accountsTe from "./locales/accountsTe";
+import accountsTr from "./locales/accountsTr";
+import accountsZhCN from "./locales/accountsZhCN";
 import ar from "./locales/ar";
 import bn from "./locales/bn";
 import createEventAr from "./locales/createEventAr";
@@ -48,6 +63,21 @@ import moreTe from "./locales/moreTe";
 import moreTr from "./locales/moreTr";
 import moreZhCN from "./locales/moreZhCN";
 import zhCN from "./locales/zh-CN";
+import timelineEn from "./locales/timelineEn";
+import timelineHi from "./locales/timelineHi";
+import timelineEs from "./locales/timelineEs";
+import timelineFr from "./locales/timelineFr";
+import timelineDe from "./locales/timelineDe";
+import timelinePt from "./locales/timelinePt";
+import timelineIt from "./locales/timelineIt";
+import timelineTr from "./locales/timelineTr";
+import timelineTa from "./locales/timelineTa";
+import timelineTe from "./locales/timelineTe";
+import timelineBn from "./locales/timelineBn";
+import timelineJa from "./locales/timelineJa";
+import timelineKo from "./locales/timelineKo";
+import timelineZhCN from "./locales/timelineZhCN";
+import timelineAr from "./locales/timelineAr";
 
 export const LANGUAGE_STORAGE_KEY = "language";
 export const LANGUAGE_CHANGE_EVENT = "language-change";
@@ -76,28 +106,30 @@ export const languageOptions = [
 // {...es, ...overrides}) need that same merged object too. On top of the base
 // dictionary each language layers two files: more<Lang>.js (settings, sync and
 // search strings added after the base was written) and createEvent<Lang>.js
-// (the create-event sheet). pt/it get their own rather than inheriting Spanish.
-const en = { ...enCore, ...enExtra, ...createEventEn };
-const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi };
-const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr };
-const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe };
+// (the create-event sheet), then accounts<Lang>.js (connecting multiple
+// accounts per provider) and timeline<Lang>.js (the day timeline's options
+// and extras). pt/it get their own rather than inheriting Spanish.
+const en = { ...enCore, ...enExtra, ...createEventEn, ...accountsEn, ...timelineEn };
+const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi, ...accountsHi, ...timelineHi };
+const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr, ...accountsFr, ...timelineFr };
+const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe, ...accountsDe, ...timelineDe };
 
 const translations = {
   en,
   hi,
-  es: { ...es, ...moreEs, ...createEventEs },
+  es: { ...es, ...moreEs, ...createEventEs, ...accountsEs, ...timelineEs },
   fr,
   de,
-  pt: { ...pt, ...morePt, ...createEventPt },
-  it: { ...it, ...moreIt, ...createEventIt },
-  tr: { ...tr, ...moreTr, ...createEventTr },
-  ta: { ...ta, ...moreTa, ...createEventTa },
-  te: { ...te, ...moreTe, ...createEventTe },
-  bn: { ...bn, ...moreBn, ...createEventBn },
-  ja: { ...ja, ...moreJa, ...createEventJa },
-  ko: { ...ko, ...moreKo, ...createEventKo },
-  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN },
-  ar: { ...ar, ...moreAr, ...createEventAr },
+  pt: { ...pt, ...morePt, ...createEventPt, ...accountsPt, ...timelinePt },
+  it: { ...it, ...moreIt, ...createEventIt, ...accountsIt, ...timelineIt },
+  tr: { ...tr, ...moreTr, ...createEventTr, ...accountsTr, ...timelineTr },
+  ta: { ...ta, ...moreTa, ...createEventTa, ...accountsTa, ...timelineTa },
+  te: { ...te, ...moreTe, ...createEventTe, ...accountsTe, ...timelineTe },
+  bn: { ...bn, ...moreBn, ...createEventBn, ...accountsBn, ...timelineBn },
+  ja: { ...ja, ...moreJa, ...createEventJa, ...accountsJa, ...timelineJa },
+  ko: { ...ko, ...moreKo, ...createEventKo, ...accountsKo, ...timelineKo },
+  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN, ...accountsZhCN, ...timelineZhCN },
+  ar: { ...ar, ...moreAr, ...createEventAr, ...accountsAr, ...timelineAr },
 };
 
 export const getCurrentLanguage = () => {
@@ -120,6 +152,11 @@ export const useTranslation = () => {
   // language from chrome.storage.local to localize reminder notifications.
   // Mirroring here (rather than in each picker) also covers people who chose
   // a language before that existed, the next time the popup opens.
+  // The page's language, for screen readers and hyphenation.
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   useEffect(() => {
     if (typeof chrome === "undefined" || !chrome.storage?.local) return;
     chrome.storage.local.set({ [LANGUAGE_STORAGE_KEY]: language });

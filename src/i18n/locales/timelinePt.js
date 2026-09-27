@@ -1,0 +1,36 @@
+// Portuguese strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Meia-noite",
+  hourHeight: "Altura da hora",
+  hourHeightDescription: "Ou Ctrl/⌘ + rolagem sobre a linha do tempo",
+  zoomCompact: "Compacta",
+  zoomDefault: "Padrão",
+  zoomComfortable: "Ampla",
+  daysShown: "Dias exibidos",
+  daysShownDescription: "Os dias seguintes aparecem lado a lado quando há espaço",
+  oneDay: "1 dia",
+  twoDays: "2 dias",
+  threeDays: "3 dias",
+  workingHours: "Horário de trabalho",
+  workingHoursDescription: "As horas fora do seu expediente ficam sombreadas",
+  workingHoursFrom: "Início do expediente",
+  workingHoursTo: "Fim do expediente",
+  bufferBeforeMeetings: "Intervalo antes dos eventos",
+  bufferBeforeMeetingsDescription: "Mostra um tempo de preparação antes de cada evento",
+  bufferOff: "Desativado",
+  colorEventsBy: "Colorir eventos por",
+  colorEventsByDescription: "As cores da agenda vêm com uma legenda acima da linha do tempo",
+  colorByEvent: "Evento",
+  colorByCalendar: "Agenda",
+  timelineTips: "↑ ↓ navegar entre eventos · ← → mudar de dia · Delete remove o evento em foco · Alt/⌥ + arrastar copia um evento",
+  copyBadge: "Cópia",
+  eventDuplicated: "Cópia criada · {date}",
+  duplicateEventFailed: "Não foi possível copiar o evento. Tente novamente.",
+  freeTime: "{duration} livre",
+  freeTimeCreate: "Criar um evento neste tempo livre",
+  noBreakBefore: "Sem pausa antes deste evento",
+  calendarsLegend: "Agendas",
+};

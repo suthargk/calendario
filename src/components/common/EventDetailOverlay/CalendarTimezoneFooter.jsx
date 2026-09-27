@@ -17,9 +17,9 @@ const getGmtLabel = () => {
   return `GMT ${sign}${hours}:${minutes}`;
 };
 
-const CalendarTimezoneFooter = ({ calendarId, provider }) => {
+const CalendarTimezoneFooter = ({ calendarId, provider, accountId }) => {
   const { t } = useTranslation();
-  const calendar = useCalendarInfo(calendarId, provider);
+  const calendar = useCalendarInfo(calendarId, provider, accountId);
 
   return (
     <div className="grid grid-cols-2 divide-x divide-gray-200 dark:divide-slate-700">

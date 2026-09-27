@@ -46,8 +46,8 @@ const CalendarEventCardsList = ({
     </EventItem>
   );
 
-  // Overlapping events sit in narrow columns, so their full card opens in an
-  // overlay instead of expanding in place.
+  // Timeline cells are sized to their time slot, so an event's full card opens
+  // in an overlay instead of expanding in place.
   const renderDetail = (event, extraSections) => (
     <CalendarEventCard
       event={event}
@@ -77,6 +77,7 @@ const CalendarEventCardsList = ({
             renderEvent={renderEvent}
             renderDetail={renderDetail}
             eventRefs={eventRefs}
+            openEventIds={openEventIds}
           />
         );
       }

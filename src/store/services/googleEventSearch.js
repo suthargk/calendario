@@ -1,5 +1,6 @@
 import axios from 'axios';
 
+import { dropCrossAccountDuplicates } from '../../utils/crossAccountDuplicates';
 import { fetchGoogleEventItems } from './googleEventFetch';
 import { mergeCalendarProgress } from './progress';
 
@@ -24,7 +25,7 @@ export const SEARCH_OCCURRENCE_WINDOW_MONTHS = 6;
 //  - expanded (singleEvents) over [timeMin, timeMax] → concrete occurrences,
 //    so a recurring match surfaces on a useful upcoming date.
 // If one source fails the other's results still come back.
-export const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCalendarProgress, signal }) => {
+export const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds, onCalendarProgress, signal, accountId }) => {
   // Both halves below hit the same calendars, so a caller watching per-
   // calendar progress should only be told "done" once, not twice.
   const mergedProgress = mergeCalendarProgress(onCalendarProgress, 2);
@@ -39,6 +40,7 @@ export const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds,
       calendarIds,
       onCalendarProgress: mergedProgress,
       signal,
+      accountId,
     }),
     fetchGoogleEventItems({
       q: query,
@@ -48,6 +50,7 @@ export const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds,
       calendarIds,
       onCalendarProgress: mergedProgress,
       signal,
+      accountId,
     }),
   ]);
 
@@ -73,12 +76,13 @@ export const searchGoogleEvents = async ({ query, timeMin, timeMax, calendarIds,
 // recurring match surfaces as its concrete occurrence rather than the
 // series' original start date. Masters survive only for series with no
 // occurrence inside the window (e.g. a series that already ended).
+// The same invite found in two connected accounts is kept once, too.
 // Exported because the search UI re-applies it after loading more months of
 // occurrences on demand — a master shown initially may only then get its
 // first occurrence.
 export const dedupeSearchResults = (events) => {
   const seen = new Set();
-  const deduped = events.filter((event) => {
+  const deduped = dropCrossAccountDuplicates(events).filter((event) => {
     const key = `${event.id}-${event.calendarId || ""}`;
     if (seen.has(key)) return false;
     seen.add(key);

@@ -50,7 +50,7 @@ export default function useSearchResults({
     if (selectedCalendarKeys === null) return merged;
     return merged.filter((event) =>
       selectedCalendarKeys.has(
-        searchSourceKey(event.provider, event.calendarId),
+        searchSourceKey(event.provider, event.calendarId, event.accountId),
       ),
     );
   }, [

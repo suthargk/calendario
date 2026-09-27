@@ -72,6 +72,9 @@
       "https://www.googleapis.com/auth/userinfo.profile"
     ]
   },
+  "google_web": {
+    "client_id": "221343553901-dpvf2apql9fcofjrt2d2runfhtg2369t.apps.googleusercontent.com"
+  },
   "outlook": {
     "client_id": "f86c1b60-3040-4d58-91c9-0a291d14147f"
   },

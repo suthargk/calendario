@@ -52,8 +52,9 @@ const normalizeUrl = (url) => {
 
 // `inline` sets it inside a card rather than a page of its own: the toolbar
 // drops below the text and the box sizes to its content instead of filling
-// the screen.
-const RichTextEditor = ({ initialHtml, onChange, inline = false }) => {
+// the screen. `onExpand` adds a button at the toolbar's end to carry on in a
+// full-screen editor (see DescriptionView).
+const RichTextEditor = ({ initialHtml, onChange, inline = false, onExpand }) => {
   const accent = useAccentClasses();
   const { t } = useCreateEvent();
   const editorRef = useRef(null);
@@ -61,13 +62,38 @@ const RichTextEditor = ({ initialHtml, onChange, inline = false }) => {
   const [active, setActive] = useState({});
   const [isLinkOpen, setIsLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  // The HTML the DOM was last set to or reported, to tell this editor's own
+  // edits coming back as `initialHtml` from changes made elsewhere.
+  const lastHtml = useRef(initialHtml);
 
   useEffect(() => {
-    editorRef.current.innerHTML = initialHtml;
-    editorRef.current.focus();
+    const editor = editorRef.current;
+    editor.innerHTML = initialHtml;
+    // Without scrolling: it can mount while its sheet is still sliding up
+    // from below the screen, and focusing it there scrolls every ancestor
+    // (even the app's own overflow-hidden frame) to show it — the form
+    // behind would jump.
+    editor.focus({ preventScroll: true });
+    // A page of its own opens with the caret after the text, ready to go on.
+    if (!inline) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }
     // Only the mount-time value seeds the DOM; see the note above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Edited somewhere else meanwhile (the full-screen editor, over this one):
+  // take the new text. Never on this editor's own changes, which would reset
+  // the caret.
+  useEffect(() => {
+    if (initialHtml === lastHtml.current) return;
+    lastHtml.current = initialHtml;
+    editorRef.current.innerHTML = initialHtml;
+  }, [initialHtml]);
 
   const refreshActive = useCallback(() => {
     const editor = editorRef.current;
@@ -91,6 +117,7 @@ const RichTextEditor = ({ initialHtml, onChange, inline = false }) => {
     // Browsers leave a lone <br> behind once everything is deleted, which
     // would defeat the :empty placeholder.
     if (isEditorEmpty(editor.innerHTML)) editor.innerHTML = "";
+    lastHtml.current = editor.innerHTML;
     onChange(editor.innerHTML);
   };
 
@@ -171,6 +198,20 @@ const RichTextEditor = ({ initialHtml, onChange, inline = false }) => {
             <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
           </svg>
         </button>
+        {onExpand && (
+          <button
+            type="button"
+            title={t("editorFullScreen")}
+            aria-label={t("editorFullScreen")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onExpand}
+            className={`${toolButton} ${accent.focus} ml-auto text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-700`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {isLinkOpen && (

@@ -1,56 +1,6 @@
-import { SET_OUTLOOK_USER_AUTH } from '../actions';
-import store from '../reducers';
-import { clearStoredAuth, refreshAccessToken } from './outlookAuth';
+export { isUnauthorizedError } from './accountAuth';
 
 export const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
-
-export const isUnauthorizedError = (error) =>
-  error.response && error.response.status === 401;
-
-export const signOutAfterAuthFailure = async (reason = "auth-failure") => {
-  await clearStoredAuth(reason);
-  store.dispatch({
-    type: SET_OUTLOOK_USER_AUTH,
-    payload: { isSignedIn: false, access_token: null },
-  });
-};
-
-export const refreshAuthAndRetry = async (request) => {
-  const accessToken = await refreshAccessToken();
-
-  store.dispatch({
-    type: SET_OUTLOOK_USER_AUTH,
-    payload: { isSignedIn: true, access_token: accessToken },
-  });
-
-  return request();
-};
-
-// One token refresh shared by a batch of concurrent requests — several may
-// 401 at once on an expired token, and racing refreshes must be avoided.
-export const makeRefreshOnce = () => {
-  let refreshPromise = null;
-  return () => {
-    if (!refreshPromise) {
-      refreshPromise = refreshAccessToken().then((accessToken) => {
-        store.dispatch({
-          type: SET_OUTLOOK_USER_AUTH,
-          payload: { isSignedIn: true, access_token: accessToken },
-        });
-        return accessToken;
-      });
-    }
-    return refreshPromise;
-  };
-};
-
-export const getEnabledOutlookCalendarIds = () => {
-  const { enabledIds } = store.getState().outlookCalendars;
-  // `null` means "the signed-in user's default calendar" — Graph has no
-  // literal id for that (unlike Google's "primary"), so callers must hit
-  // /me/calendarView instead of /me/calendars/{id}/calendarView for it.
-  return enabledIds.length ? enabledIds : [null];
-};
 
 export const calendarViewUrl = (calendarId) =>
   calendarId

@@ -236,4 +236,16 @@ export default {
   timelineViewInfoOn: "Termine werden nach ihrer tatsächlichen Start- und Endzeit platziert, mit einer Linie für die aktuelle Uhrzeit.",
   timelineViewInfoOff: "Termine werden als einfache, nach Zeit sortierte Liste angezeigt.",
   listView: "Listenansicht",
+  // Selecting several timeline events to delete together.
+  delete: "Löschen",
+  selectedEventsCount: "{n} ausgewählt",
+  clearSelection: "Auswahl aufheben",
+  deleteSelectedEventsHint: "Ausgewählte Termine löschen (Entf-Taste)",
+  deleteSelectedEventsTitle: "{n} Termine löschen",
+  deleteSelectedEventsDescription: "Die ausgewählten Termine werden aus deinem Kalender entfernt.",
+  recurringScopeHeading: "Bei Serienterminen löschen",
+  fromDateOnward: "Ab {date}",
+  wholeSeries: "Ganze Serie",
+  thisOccurrenceOnly: "Nur dieses Datum",
+  zoomMeetingCantBeDeleted: "Zoom-Meetings können hier nicht gelöscht werden. Lösche sie in Zoom.",
 };

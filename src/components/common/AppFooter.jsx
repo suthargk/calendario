@@ -8,6 +8,7 @@ import GmailIcon from "../../assets/icons/GmailIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../i18n";
 import ToolTip from "./ToolTip";
+import { selectIsProviderConnected } from "../../store/selectors";
 
 const GOOGLE_CALENDAR_URL = "https://calendar.google.com/calendar/r";
 const OUTLOOK_CALENDAR_URL = "https://outlook.live.com/calendar/view/month";
@@ -105,8 +106,8 @@ const AppFooter = ({ isUserSignedIn, isOutlookSignedIn }) => {
 };
 
 const mapStateToProps = (state) => ({
-  isUserSignedIn: state.user.isSignedIn,
-  isOutlookSignedIn: state.outlookUser.isSignedIn,
+  isUserSignedIn: selectIsProviderConnected(state, "google"),
+  isOutlookSignedIn: selectIsProviderConnected(state, "outlook"),
 });
 
 export default connect(mapStateToProps)(AppFooter);

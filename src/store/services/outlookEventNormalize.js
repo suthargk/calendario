@@ -12,7 +12,7 @@ const RESPONSE_STATUS_MAP = {
 const toUtcIso = (graphDateTime) =>
   graphDateTime.endsWith("Z") ? graphDateTime : `${graphDateTime}Z`;
 
-export const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor, calendarName) => {
+export const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColor, calendarName, accountId = "default") => {
   const attendees = (event.attendees || []).map((attendee) => {
     const email = attendee.emailAddress?.address;
     const self =
@@ -41,6 +41,9 @@ export const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColo
     id: event.id,
     calendarId,
     provider: "outlook",
+    // Which connected Outlook account this came from (see
+    // normalizeGoogleEvent).
+    accountId,
     // Graph's calendarView expands recurring series into occurrence
     // instances the same way Google's singleEvents=true does: each
     // occurrence carries `seriesMasterId` (the series' own event id) but not

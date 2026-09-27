@@ -8,6 +8,8 @@ import VideoCameraOutlineIcon from "../../../../../assets/icons/VideoCameraOutli
 import { useTranslation } from "../../../../../i18n";
 import { getUserSelectedDate } from "../../../../../store/selectors";
 import EventDetailOverlay from "../../../../common/EventDetailOverlay";
+import { openEditEvent } from "../../../../CreateEvent/createEventEvents";
+import useCanEditEvent from "../../../../CreateEvent/useCanEditEvent";
 import EventCardDeleteAlert from "./parts/EventCardDeleteAlert";
 import EventCardInfoRows from "./parts/EventCardInfoRows";
 import EventCardMoreMenu from "./parts/EventCardMoreMenu";
@@ -68,6 +70,7 @@ const EventCardDetail = ({
     onEventDetailOverlayClose?.();
   };
 
+  const canEdit = useCanEditEvent(event);
   const moreMenu = useMoreOptionMenu();
   const deleteFlow = useDeleteEvent({
     userSelectedFullDate,
@@ -84,6 +87,7 @@ const EventCardDetail = ({
         moreOptionButtonRef={moreMenu.moreOptionButtonRef}
         moreOptionMenuRef={moreMenu.moreOptionMenuRef}
         onShowDetail={() => setIsEventDetailOverlayOpen(true)}
+        onRequestEdit={canEdit ? () => openEditEvent(event) : undefined}
         onRequestDelete={() => deleteFlow.setIsAlertOverlayOpen(true)}
       />
 
@@ -138,6 +142,15 @@ const EventCardDetail = ({
                 attachments={attachments}
                 setIsEventDetailOverlayOpen={closeEventDetailOverlay}
                 meetingStatus={meetingStatus}
+                // The sheet opens under this page, so the page goes first.
+                onEditEvent={
+                  canEdit
+                    ? () => {
+                        setIsEventDetailOverlayOpen(false);
+                        openEditEvent(event);
+                      }
+                    : undefined
+                }
                 onDeleteEvent={() => {
                   setIsEventDetailOverlayOpen(false);
                   deleteFlow.setIsAlertOverlayOpen(true);

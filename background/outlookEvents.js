@@ -61,9 +61,9 @@ const fetchEventsForOutlookCalendar = async (
   }));
 };
 
-const fetchOutlookEventsInRange = async (accessToken, range, top) => {
+const fetchOutlookEventsInRange = async (accountId, accessToken, range, top) => {
   const storedIds = await getStorageValue(
-    OUTLOOK_ENABLED_CALENDAR_IDS_KEY,
+    scopedKey(OUTLOOK_ENABLED_CALENDAR_IDS_KEY, accountId),
     null,
   );
   const calendarIds = storedIds && storedIds.length ? storedIds : [null];
@@ -74,29 +74,40 @@ const fetchOutlookEventsInRange = async (accessToken, range, top) => {
     ),
   );
 
-  return results.flat();
+  return results.flat().map((event) => ({ ...event, accountId }));
 };
 
-const fetchOutlookEventsInRangeWithAuth = async (range, top) => {
-  const { accessToken } = await getValidOutlookAccessToken().catch(() => ({
+const fetchOutlookAccountEventsInRange = async (accountId, range, top) => {
+  const { accessToken } = await getValidOutlookAccessToken({ accountId }).catch(() => ({
     accessToken: null,
   }));
   if (!accessToken) return null;
 
   try {
-    return await fetchOutlookEventsInRange(accessToken, range, top);
+    return await fetchOutlookEventsInRange(accountId, accessToken, range, top);
   } catch (error) {
     if (error.status !== 401) return null;
 
-    const freshToken = await refreshOutlookTokenDeduped().catch(() => null);
+    const freshToken = await refreshOutlookTokenDeduped(accountId).catch(() => null);
     if (!freshToken) return null;
 
     try {
-      return await fetchOutlookEventsInRange(freshToken, range, top);
+      return await fetchOutlookEventsInRange(accountId, freshToken, range, top);
     } catch {
       return null;
     }
   }
+};
+
+// Every connected Outlook account's events in `range`, or null when none of
+// them could be fetched.
+const fetchOutlookEventsInRangeWithAuth = async (range, top) => {
+  const accountIds = await listConnectedAccountIds("outlook", OUTLOOK_ACCESS_TOKEN_KEY);
+  const results = await Promise.all(
+    accountIds.map((accountId) => fetchOutlookAccountEventsInRange(accountId, range, top)),
+  );
+  if (!results.length || results.every((result) => result === null)) return null;
+  return results.flatMap((result) => result || []);
 };
 
 const fetchTodayOutlookEventsWithAuth = () =>

@@ -19,13 +19,7 @@ import {
 // further 6-month occurrence windows.
 export default function useRemoteSearch({
   trimmedQuery,
-  isGoogleSignedIn,
-  googleCalendarList,
-  googleCalendarEnabledIds,
-  isOutlookSignedIn,
-  outlookCalendarList,
-  outlookCalendarEnabledIds,
-  isZoomSignedIn,
+  searchAccounts,
   onQueryChangeReset,
 }) {
   const [remoteResults, setRemoteResults] = useState([]);
@@ -95,17 +89,7 @@ export default function useRemoteSearch({
 
     setRemoteResults([]);
     setIsRemoteLoading(true);
-    setSearchSources(
-      buildSearchSources({
-        isGoogleSignedIn,
-        googleCalendarList,
-        googleEnabledIds: googleCalendarEnabledIds,
-        isOutlookSignedIn,
-        outlookCalendarList,
-        outlookEnabledIds: outlookCalendarEnabledIds,
-        isZoomSignedIn,
-      }),
-    );
+    setSearchSources(buildSearchSources(searchAccounts));
 
     const timer = setTimeout(() => {
       runRemoteSearch(trimmedQuery);

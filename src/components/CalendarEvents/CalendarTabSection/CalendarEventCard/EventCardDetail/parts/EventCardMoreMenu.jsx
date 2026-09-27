@@ -16,6 +16,7 @@ const EventCardMoreMenu = ({
   moreOptionButtonRef,
   moreOptionMenuRef,
   onShowDetail,
+  onRequestEdit,
   onRequestDelete,
 }) => {
   const { t } = useTranslation();
@@ -67,6 +68,18 @@ const EventCardMoreMenu = ({
               >
                 {t("showEventDetail")}
               </button>
+              {onRequestEdit && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRequestEdit();
+                    setIsMoreOptionOpen(false);
+                  }}
+                  className="px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  {t("editEvent")}
+                </button>
+              )}
               <button
                 onClick={(e) => {
                   e.stopPropagation();

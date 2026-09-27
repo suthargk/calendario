@@ -236,4 +236,16 @@ export default {
   timelineViewInfoOn: "इवेंट अपने वास्तविक शुरू और खत्म होने के समय के अनुसार रखे जाते हैं, साथ में वर्तमान समय दिखाती एक रेखा होती है।",
   timelineViewInfoOff: "इवेंट समय के अनुसार क्रमबद्ध एक सरल सूची के रूप में दिखाए जाते हैं।",
   listView: "सूची व्यू",
+  // Selecting several timeline events to delete together.
+  delete: "हटाएँ",
+  selectedEventsCount: "{n} चुने गए",
+  clearSelection: "चयन हटाएँ",
+  deleteSelectedEventsHint: "चुने गए इवेंट हटाएँ (Delete कुंजी)",
+  deleteSelectedEventsTitle: "{n} इवेंट हटाएँ",
+  deleteSelectedEventsDescription: "चुने गए इवेंट आपके कैलेंडर से हटा दिए जाएँगे।",
+  recurringScopeHeading: "दोहराए जाने वाले इवेंट के लिए, हटाएँ",
+  fromDateOnward: "{date} से आगे",
+  wholeSeries: "पूरी सीरीज़",
+  thisOccurrenceOnly: "केवल यह तारीख",
+  zoomMeetingCantBeDeleted: "Zoom मीटिंग यहाँ से हटाई नहीं जा सकतीं। उन्हें Zoom में हटाएँ।",
 };

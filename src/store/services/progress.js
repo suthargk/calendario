@@ -9,8 +9,8 @@ export const mergeCalendarProgress = (onCalendarProgress, partsExpected) => {
   if (!onCalendarProgress) return undefined;
   const pending = new Map();
 
-  return ({ provider, calendarId, items = [], error = false }) => {
-    const key = `${provider}-${calendarId}`;
+  return ({ provider, accountId, calendarId, items = [], error = false }) => {
+    const key = `${provider}-${accountId}-${calendarId}`;
     const entry = pending.get(key) || { partsSeen: 0, items: [], error: false };
     entry.partsSeen += 1;
     entry.items = entry.items.concat(items);
@@ -18,7 +18,7 @@ export const mergeCalendarProgress = (onCalendarProgress, partsExpected) => {
     pending.set(key, entry);
 
     if (entry.partsSeen >= partsExpected) {
-      onCalendarProgress({ provider, calendarId, items: entry.items, error: entry.error });
+      onCalendarProgress({ provider, accountId, calendarId, items: entry.items, error: entry.error });
     }
   };
 };

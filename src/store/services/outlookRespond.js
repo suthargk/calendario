@@ -1,7 +1,8 @@
 import axios from "axios";
 
-import { getOutlookRequestHeaders } from "./axios";
-import { GRAPH_BASE, isUnauthorizedError, refreshAuthAndRetry, signOutAfterAuthFailure } from "./outlookHelpers";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from "./accountAuth";
+import { GRAPH_BASE } from "./outlookHelpers";
 
 const RESPOND_ACTION_MAP = {
   accepted: "accept",
@@ -17,6 +18,7 @@ export const respondToOutlookEvent = async ({
   eventId,
   attendees = [],
   responseStatus,
+  accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   const action = RESPOND_ACTION_MAP[responseStatus];
   if (!action) return { data: { id: eventId, attendees } };
@@ -25,7 +27,7 @@ export const respondToOutlookEvent = async ({
     axios.post(
       `${GRAPH_BASE}/me/events/${eventId}/${action}`,
       { sendResponse: true },
-      { headers: getOutlookRequestHeaders() },
+      { headers: getAuthHeaders("outlook", accountId) },
     );
 
   const buildResult = () => ({
@@ -43,20 +45,10 @@ export const respondToOutlookEvent = async ({
   } catch (error) {
     if (isUnauthorizedError(error)) {
       try {
-        await refreshAuthAndRetry(request);
+        await refreshAuthAndRetry("outlook", accountId, request);
         return buildResult();
       } catch (refreshError) {
-        if (refreshError.signedOut) {
-          console.log(
-            "Outlook refresh token rejected, clearing authentication",
-          );
-          await signOutAfterAuthFailure("respond-event-refresh-rejected");
-        } else {
-          console.log(
-            "Unable to refresh Outlook token (transient), keeping session:",
-            refreshError,
-          );
-        }
+        await handleRefreshFailure("outlook", accountId, refreshError, "respond-event-refresh-rejected");
         throw refreshError;
       }
     }

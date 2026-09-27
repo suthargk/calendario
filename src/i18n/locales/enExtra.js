@@ -222,4 +222,16 @@ export default {
     timelineViewInfoOn: "Events are positioned by their actual start and end time, with a line showing the current time.",
     timelineViewInfoOff: "Events are shown as a simple list, sorted by time.",
     listView: "List view",
+    // Selecting several timeline events to delete together.
+    delete: "Delete",
+    selectedEventsCount: "{n} selected",
+    clearSelection: "Clear selection",
+    deleteSelectedEventsHint: "Delete selected events (Delete key)",
+    deleteSelectedEventsTitle: "Delete {n} events",
+    deleteSelectedEventsDescription: "The selected events will be removed from your calendar.",
+    recurringScopeHeading: "For recurring events, delete",
+    fromDateOnward: "{date} onward",
+    wholeSeries: "Whole series",
+    thisOccurrenceOnly: "This date only",
+    zoomMeetingCantBeDeleted: "Zoom meetings can't be deleted here. Delete them in Zoom.",
 };

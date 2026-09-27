@@ -14,7 +14,7 @@ import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 
 // The surface every label here shares: deep navy in dark mode, white in light,
 // with a border in the accent color.
-const useSurface = () => {
+export const useSurface = () => {
   const { accentColor } = useContext(AccentColorContext);
   const border = borderColor[accentColor];
 
@@ -44,21 +44,32 @@ const Arrow = ({ direction, className = "" }) => (
 
 // The range + duration label. Its text changes on every 15-minute step ("45m"
 // becomes "1h 30m"), so the pill's width would jump; instead the text is
-// measured and the width eased to it. Fixed-width digits keep the smaller
-// changes from wobbling.
-const LabelPill = ({ range, duration, dates, surface }) => {
+// measured and the width eased down to it — but grown at once, since easing
+// that way would crop the new text until it caught up. Fixed-width digits
+// keep the smaller changes from wobbling.
+// `hint`: while a drag is parked at the top or bottom of the day, what to do
+// to run into the next one ({ text, direction }), as a last line.
+export const LabelPill = ({ range, duration, dates, hint, surface }) => {
+  const pillRef = useRef(null);
   const contentRef = useRef(null);
-  const [width, setWidth] = useState(null);
+  const [size, setSize] = useState({ width: null, isShrinking: false });
 
   useLayoutEffect(() => {
-    const next = contentRef.current.offsetWidth;
-    setWidth((prev) => (prev === next ? prev : next));
+    // Plus the pill's own border, or the text's padding gets cropped.
+    const pill = pillRef.current;
+    const next = contentRef.current.offsetWidth + pill.offsetWidth - pill.clientWidth;
+    setSize((prev) =>
+      prev.width === next ? prev : { width: next, isShrinking: prev.width !== null && next < prev.width },
+    );
   });
 
   return (
     <div
-      style={{ width: width ?? undefined }}
-      className={`${surface} overflow-hidden whitespace-nowrap rounded-xl text-center tabular-nums transition-[width] duration-150 ease-out motion-reduce:transition-none`}
+      ref={pillRef}
+      style={{ width: size.width ?? undefined }}
+      className={`${surface} overflow-hidden whitespace-nowrap rounded-xl text-center tabular-nums ${
+        size.isShrinking ? "transition-[width] duration-150 ease-out motion-reduce:transition-none" : ""
+      }`}
     >
       <div ref={contentRef} className="mx-auto w-max px-3 py-1.5">
         <p className="text-[11px] font-medium leading-tight">
@@ -69,7 +80,48 @@ const LabelPill = ({ range, duration, dates, surface }) => {
         {dates && (
           <p className="mt-0.5 text-[9px] text-gray-500 dark:text-slate-300">{dates}</p>
         )}
+        {hint && (
+          <p className="mt-1 flex items-center justify-center gap-1 border-t border-gray-200 pt-1 text-[10px] font-medium dark:border-slate-700">
+            <Arrow direction={hint.direction} />
+            {hint.text}
+          </p>
+        )}
       </div>
+    </div>
+  );
+};
+
+// Kept at least this far inside the grid's edges.
+const LABEL_EDGE_PX = 4;
+
+// A label centered over the lane (`left`/`right`: px from the grid's edges),
+// at its own natural width — in a narrow day column it's wider than the
+// column, and squeezing it would cut its text off — but pushed back inside
+// the grid if it would hang over either edge. Re-placed whenever its width
+// changes (the pill eases to fit its text).
+const LaneLabel = ({ top, left, right, className = "", children }) => {
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const place = () => {
+      const gridWidth = element.offsetParent?.clientWidth ?? 0;
+      const width = element.offsetWidth;
+      const centered = (left + gridWidth - right) / 2 - width / 2;
+      element.style.left = `${Math.max(
+        LABEL_EDGE_PX,
+        Math.min(centered, gridWidth - width - LABEL_EDGE_PX),
+      )}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [left, right]);
+
+  return (
+    <div ref={ref} style={{ top }} className={`absolute w-max ${className}`}>
+      {children}
     </div>
   );
 };
@@ -98,8 +150,9 @@ const Handle = ({ handle, left, accentBorder, surface }) => (
 // one label with the range and its duration, and — at the top or bottom of the
 // day — what to do to run into the next one.
 // top/height ease over 100 ms so the 15-minute snapping glides after the
-// pointer instead of jumping.
-const SelectionView = ({ shape, left }) => {
+// pointer instead of jumping. `left`/`right`: the lane it's drawn in (px from
+// the grid's edges) — the day's column when several days are shown.
+const SelectionView = ({ shape, left, right }) => {
   const accent = useAccentClasses();
   const surface = useSurface();
   const {
@@ -123,8 +176,8 @@ const SelectionView = ({ shape, left }) => {
   return (
     <div aria-hidden="true" className="pointer-events-none">
       <div
-        style={{ top, height: Math.max(height, 18), left }}
-        className={`absolute right-0 z-[5] rounded-xl border-[1.5px] border-dashed transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-10 dark:bg-opacity-20`}
+        style={{ top, height: Math.max(height, 18), left, right }}
+        className={`absolute z-[5] rounded-xl border-[1.5px] border-dashed transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-10 dark:bg-opacity-20`}
       />
 
       {/* dashed guide between the handles, arrowed toward the pointer */}
@@ -148,7 +201,7 @@ const SelectionView = ({ shape, left }) => {
 
       {phase === "selected" ? (
         <div
-          style={{ top: top + 26, left: left + 30, right: 12 }}
+          style={{ top: top + 26, left: left + 30, right: right + 12 }}
           className={`${surface} absolute z-[6] flex items-start gap-2 rounded-xl p-2.5`}
         >
           <ProviderIcon provider="google" size={16} />
@@ -159,32 +212,24 @@ const SelectionView = ({ shape, left }) => {
           </div>
         </div>
       ) : (
-        <div
-          style={{ top: labelY, left }}
-          className="absolute right-0 z-[6] flex -translate-y-1/2 justify-center transition-[top] duration-100 ease-out motion-reduce:transition-none"
+        <LaneLabel
+          top={labelY}
+          left={left}
+          right={right}
+          className="z-[6] -translate-y-1/2 transition-[top] duration-100 ease-out motion-reduce:transition-none"
         >
-          <LabelPill range={range} duration={duration} dates={dates} surface={surface} />
-        </div>
+          <LabelPill range={range} duration={duration} dates={dates} hint={hint} surface={surface} />
+        </LaneLabel>
       )}
 
-      {hint && (
-        <div
-          style={{ top: hint.top, left }}
-          className="absolute right-0 z-[6] flex justify-center"
-        >
-          <div className={`${surface} flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-medium`}>
-            <Arrow direction={hint.direction} />
-            {hint.text}
-          </div>
-        </div>
-      )}
     </div>
   );
 };
 
 // Subscribes to the drag's selection on its own, so a pointer move re-renders
 // this and nothing else. `project` turns the selection into where and how to
-// draw it; it also announces the time to screen readers.
+// draw it (including, when it sets them, its own `left`/`right`); it also
+// announces the time to screen readers.
 export const SelectionLayer = ({ store, project, left }) => {
   const selection = useSyncExternalStore(store.subscribe, store.get);
   if (!selection) return null;
@@ -192,7 +237,7 @@ export const SelectionLayer = ({ store, project, left }) => {
   const shape = project(selection);
   return (
     <>
-      <SelectionView shape={shape} left={left} />
+      <SelectionView shape={shape} left={shape.left ?? left} right={shape.right ?? 0} />
       <span role="status" className="sr-only">
         {shape.time}
         {shape.dates ? `, ${shape.dates}` : ""}

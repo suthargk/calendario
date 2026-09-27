@@ -1,0 +1,36 @@
+// Turkish strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Gece yarısı",
+  hourHeight: "Saat yüksekliği",
+  hourHeightDescription: "Veya zaman çizelgesi üzerinde Ctrl/⌘ + kaydırma",
+  zoomCompact: "Sıkışık",
+  zoomDefault: "Varsayılan",
+  zoomComfortable: "Geniş",
+  daysShown: "Gösterilen günler",
+  daysShownDescription: "Yer olduğunda sonraki günler yan yana görünür",
+  oneDay: "1 gün",
+  twoDays: "2 gün",
+  threeDays: "3 gün",
+  workingHours: "Çalışma saatleri",
+  workingHoursDescription: "Çalışma gününüz dışındaki saatler gölgelenir",
+  workingHoursFrom: "Çalışma günü başlangıcı",
+  workingHoursTo: "Çalışma günü bitişi",
+  bufferBeforeMeetings: "Etkinlik öncesi ara",
+  bufferBeforeMeetingsDescription: "Her etkinlikten önce hazırlık süresi gösterir",
+  bufferOff: "Kapalı",
+  colorEventsBy: "Etkinlik rengi",
+  colorEventsByDescription: "Takvim renkleri zaman çizelgesinin üstünde bir açıklamayla gösterilir",
+  colorByEvent: "Etkinlik",
+  colorByCalendar: "Takvim",
+  timelineTips: "↑ ↓ etkinlikler arasında gez · ← → günü değiştir · Delete seçili etkinliği siler · Alt/⌥ + sürükle etkinliği kopyalar",
+  copyBadge: "Kopya",
+  eventDuplicated: "Kopya oluşturuldu · {date}",
+  duplicateEventFailed: "Etkinlik kopyalanamadı. Lütfen tekrar deneyin.",
+  freeTime: "{duration} boş",
+  freeTimeCreate: "Bu boş zamanda etkinlik oluştur",
+  noBreakBefore: "Bu etkinlikten önce ara yok",
+  calendarsLegend: "Takvimler",
+};

@@ -24,7 +24,7 @@ const SearchProgressSummaryBody = ({
           <div className="space-y-1">
             {groups.map((group, index) => (
               <div
-                key={group.provider}
+                key={group.key}
                 className={
                   index > 0
                     ? "border-t border-gray-100 dark:border-slate-800 pt-1"
@@ -46,20 +46,14 @@ const SearchProgressSummaryBody = ({
           className="overflow-hidden"
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            {groups.map((group) => {
-              const { Icon, fallbackLabel } = PROVIDER_META[group.provider];
-              // Count of *accounts* for this provider, not calendars — this
-              // app only ever signs in one Google + one Outlook account at a
-              // time, so this is always 1 today. Written generically (rather
-              // than hardcoded to "no count") so a future multi-account
-              // signed-in list would correctly start showing "×N" once
-              // there's more than one to count.
-              const accountCount = groups.filter(
-                (g) => g.provider === group.provider,
-              ).length;
+            {/* One pill per provider, with ×N once several of its
+                accounts are connected. */}
+            {[...new Set(groups.map((group) => group.provider))].map((provider) => {
+              const { Icon, fallbackLabel } = PROVIDER_META[provider];
+              const accountCount = groups.filter((g) => g.provider === provider).length;
               return (
                 <span
-                  key={group.provider}
+                  key={provider}
                   className="inline-flex items-center gap-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-gray-600 dark:text-slate-300"
                 >
                   <Icon width={11} height={11} className="shrink-0" />

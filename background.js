@@ -31,6 +31,7 @@
 importScripts(
   "background/constants.js",
   "background/storage.js",
+  "background/accounts.js",
   "background/pkce.js",
   "background/googleAuth.js",
   "background/googleEvents.js",
@@ -42,6 +43,7 @@ importScripts(
   "background/outlookEvents.js",
   "background/zoomAuth.js",
   "background/zoomEvents.js",
+  "background/accountSignIn.js",
   "background/badge.js",
   "background/reminderSound.js",
   "background/notifications.js",
@@ -72,7 +74,7 @@ ensureReminderSyncAlarm();
 // user their session.
 const runOutlookRefreshProbe = async (name) => {
   try {
-    const token = await refreshOutlookTokenDeduped();
+    const token = await refreshOutlookTokenDeduped(DEFAULT_ACCOUNT_ID);
     await logOutlookDebug("probe-result", { name, ok: !!token });
   } catch (error) {
     await logOutlookDebug("probe-result", {
@@ -108,35 +110,36 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 // Sign-in/sign-out and time-format changes from the popup write these keys,
-// so react immediately instead of waiting for the next alarm tick.
+// so react immediately instead of waiting for the next alarm tick. Every
+// account's token counts — the default account's legacy key and any added
+// account's "::<id>" copy of it (see background/accounts.js).
+const changedTokenKeys = (changes, baseKey) =>
+  Object.keys(changes).filter((key) => isAccountTokenKey(key, baseKey));
+
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (
-    areaName === "local" &&
-    (ACCESS_TOKEN_KEY in changes ||
-      OUTLOOK_ACCESS_TOKEN_KEY in changes ||
-      ZOOM_ACCESS_TOKEN_KEY in changes ||
-      TIME_FORMAT_KEY in changes)
-  ) {
+  if (areaName !== "local") return;
+
+  const googleKeys = changedTokenKeys(changes, ACCESS_TOKEN_KEY);
+  const outlookKeys = changedTokenKeys(changes, OUTLOOK_ACCESS_TOKEN_KEY);
+  const zoomKeys = changedTokenKeys(changes, ZOOM_ACCESS_TOKEN_KEY);
+
+  if (googleKeys.length || outlookKeys.length || zoomKeys.length || TIME_FORMAT_KEY in changes) {
     refreshBadge();
   }
   // Signing in/out (or a token refresh) changes what there is to remind
-  // about: forget a provider's reminders once its token is gone, then rescan.
-  if (areaName === "local") {
-    handleReminderSettingsChange(changes);
-    if (ACCESS_TOKEN_KEY in changes && !changes[ACCESS_TOKEN_KEY].newValue) {
-      dropRemindersForProvider("google");
-    }
-    if (
-      OUTLOOK_ACCESS_TOKEN_KEY in changes &&
-      !changes[OUTLOOK_ACCESS_TOKEN_KEY].newValue
-    ) {
-      dropRemindersForProvider("outlook");
-    }
-    if (ACCESS_TOKEN_KEY in changes || OUTLOOK_ACCESS_TOKEN_KEY in changes) {
-      syncReminders();
-    }
+  // about: forget a provider's reminders once one of its tokens is gone,
+  // then rescan — which rebuilds them from whichever accounts remain.
+  handleReminderSettingsChange(changes);
+  if (googleKeys.some((key) => !changes[key].newValue)) {
+    dropRemindersForProvider("google");
   }
-  if (areaName === "local" && OPEN_MODE_KEY in changes) {
+  if (outlookKeys.some((key) => !changes[key].newValue)) {
+    dropRemindersForProvider("outlook");
+  }
+  if (googleKeys.length || outlookKeys.length) {
+    syncReminders();
+  }
+  if (OPEN_MODE_KEY in changes) {
     applyOpenMode();
   }
 });
@@ -203,59 +206,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   })();
 });
 
-// Interactive Outlook sign-in has to be kicked off from here rather than the
-// popup — see the comment above performOutlookSignIn for why.
+// Every account's interactive sign-in runs here rather than in the popup —
+// launchWebAuthFlow's window steals focus and would close the popup, and
+// the pending sign-in with it. See background/accountSignIn.js.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "CALENDARIO_OUTLOOK_SIGN_IN") {
-    performOutlookSignIn()
-      .then((accessToken) => sendResponse({ accessToken }))
-      .catch((error) => sendResponse({ error: error.message }));
-    return true; // keep the message channel open for the async response
-  }
+  if (message?.type !== "CALENDARIO_ACCOUNT_SIGN_IN") return;
+
+  performAccountSignIn(message)
+    .then((result) => sendResponse(result))
+    .catch((error) =>
+      sendResponse({
+        error: error.message,
+        ...(error instanceof DuplicateAccountError && { code: "duplicate" }),
+        ...(error instanceof GoogleWebAuthNotConfiguredError && { code: "not_configured" }),
+      }),
+    );
+  return true; // keep the message channel open for the async response
 });
 
-// The popup reads and refreshes its Outlook token through this message
-// instead of talking to Microsoft's token endpoint directly — see the
-// comment above refreshOutlookTokenDeduped for why a second, independent
-// refresher caused spurious logouts.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "CALENDARIO_OUTLOOK_GET_TOKEN") {
-    // A human is on the other end of this message (the popup asked), unlike
-    // the badge alarm's own silent-only calls — safe to fall back to a real
-    // interactive window if the silent refresh is dead.
-    getValidOutlookAccessToken({
-      forceRefresh: !!message.forceRefresh,
-      allowInteractiveFallback: true,
-    })
-      .then(({ accessToken, signedOut }) =>
-        sendResponse({ accessToken, signedOut }),
-      )
-      .catch((error) => sendResponse({ error: error.message }));
-    return true;
-  }
+  if (message?.type !== "CALENDARIO_ACCOUNT_SIGN_OUT") return;
+
+  performAccountSignOut(message)
+    .then(() => sendResponse({ ok: true }))
+    .catch((error) => sendResponse({ error: error.message }));
+  return true;
 });
 
-// Interactive Zoom sign-in — same reason as the Outlook listener above for
-// why this has to run in the background worker rather than the popup.
+// The popup reads and refreshes every Outlook/Zoom token (and every added
+// Google account's) through this message instead of talking to the token
+// endpoints directly — see the comment above refreshOutlookTokenDeduped for
+// why a second, independent refresher caused spurious logouts.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "CALENDARIO_ZOOM_SIGN_IN") {
-    performZoomSignIn()
-      .then((accessToken) => sendResponse({ accessToken }))
-      .catch((error) => sendResponse({ error: error.message }));
-    return true;
-  }
-});
+  if (message?.type !== "CALENDARIO_ACCOUNT_GET_TOKEN") return;
 
-// The popup reads and refreshes its Zoom token through this message instead
-// of talking to Zoom's token endpoint directly, same reasoning as the
-// Outlook listener above.
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "CALENDARIO_ZOOM_GET_TOKEN") {
-    getValidZoomAccessToken({ forceRefresh: !!message.forceRefresh })
-      .then(({ accessToken, signedOut }) =>
-        sendResponse({ accessToken, signedOut }),
-      )
-      .catch((error) => sendResponse({ error: error.message }));
-    return true;
-  }
+  getValidAccountToken(message)
+    .then(({ accessToken, signedOut }) => sendResponse({ accessToken, signedOut }))
+    .catch((error) => sendResponse({ error: error.message }));
+  return true;
 });

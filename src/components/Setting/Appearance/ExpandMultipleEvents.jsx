@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import useTimelineView from "../../../hooks/useTimelineView";
 import { useTranslation } from "../../../i18n";
 import Switch from "../../common/Switch";
 
@@ -11,8 +12,11 @@ export const getExpandMultipleEventsValue = () => {
   return localStorage.getItem(EXPAND_MULTIPLE_EVENTS_STORAGE_KEY) === "true";
 };
 
+// Only for the plain list: in Timeline view an event opens in a popup
+// rather than expanding in place, so there's nothing for this to change.
 const ExpandMultipleEvents = () => {
   const { t } = useTranslation();
+  const isTimelineView = useTimelineView();
   const [toggle, setToggle] = useState(getExpandMultipleEventsValue);
 
   const handleChange = () => {
@@ -26,6 +30,8 @@ const ExpandMultipleEvents = () => {
       }),
     );
   };
+
+  if (isTimelineView) return null;
 
   return (
     <div className="flex justify-between items-start gap-4">

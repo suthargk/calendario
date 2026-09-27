@@ -5,6 +5,7 @@ import OutlookIcon from "../../../../../assets/icons/OutlookIcon";
 import useCalendarInfo, {
   getCalendarDisplayName,
 } from "../../../../../hooks/useCalendarInfo";
+import { selectAccount } from "../../../../../store/selectors";
 import { getColorNameKey } from "../../../../../utils/colorName";
 
 const ACCESS_ROLE_LABEL_KEYS = {
@@ -23,16 +24,15 @@ export default function useCalendarInfoDetails(event, t) {
   const calendar = useCalendarInfo(
     event.calendarId,
     event.provider === "zoom" ? "zoom" : provider,
+    event.accountId,
   );
-  const accountEmail = useSelector((state) =>
-    provider === "outlook"
-      ? state.outlookUser.profile?.email
-      : state.user.profile?.email,
+  // The connected account this event came from — with several accounts of
+  // one provider, the event's own account, not just "the Google account".
+  const accountEmail = useSelector(
+    (state) => selectAccount(state, provider, event.accountId)?.profile?.email,
   );
-  const accountName = useSelector((state) =>
-    provider === "outlook"
-      ? state.outlookUser.profile?.name
-      : state.user.profile?.name,
+  const accountName = useSelector(
+    (state) => selectAccount(state, provider, event.accountId)?.profile?.name,
   );
 
   // Zoom meetings have no calendar of their own to describe here (no

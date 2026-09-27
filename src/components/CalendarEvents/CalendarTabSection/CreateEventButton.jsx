@@ -7,6 +7,7 @@ import PlusIcon from "../../../assets/icons/PlusIcon";
 import { bgColor, outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { openCreateEvent } from "../../CreateEvent/createEventEvents";
+import { selectIsProviderConnected } from "../../../store/selectors";
 
 // One button for both providers — which account and calendar an event goes
 // to is chosen inside the sheet itself (Calendar picker), not by which
@@ -53,8 +54,8 @@ const CreateEventButton = ({
 };
 
 const mapStateToProps = (state) => ({
-  isGoogleSignedIn: state.user.isSignedIn,
-  isOutlookSignedIn: state.outlookUser.isSignedIn,
+  isGoogleSignedIn: selectIsProviderConnected(state, "google"),
+  isOutlookSignedIn: selectIsProviderConnected(state, "outlook"),
 });
 
 export default connect(mapStateToProps)(CreateEventButton);

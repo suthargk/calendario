@@ -1,6 +1,6 @@
-/* exported performOutlookSignIn */
+/* exported runOutlookAuthCodeFlow, storeOutlookSession, signInOutlookAccount */
 
-// --- Interactive Outlook sign-in. This *must* run here rather than in the
+// --- Outlook sign-in. Interactive sign-in *must* run here rather than in the
 // popup: chrome.identity.launchWebAuthFlow opens a new top-level window for
 // the Microsoft sign-in page, which steals focus and causes the extension's
 // action popup to close immediately (standard popup behaviour). If the flow
@@ -38,7 +38,11 @@ const decodeJwtPayload = (jwt) => {
 // lifetime or a Conditional Access sign-in-frequency policy. If the silent
 // variant does need user interaction (session gone, consent required),
 // launchWebAuthFlow rejects instead of flashing a window.
-const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
+//
+// Doesn't store anything — resolves the token response plus the account's
+// login hint, and the caller decides which account slot it belongs to
+// (storeOutlookSession).
+const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
   const clientId = getOutlookClientId();
   if (!clientId || clientId === "YOUR_AZURE_CLIENT_ID") {
     throw new Error(
@@ -49,7 +53,6 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
   const redirectURI = chrome.identity.getRedirectURL();
   const codeVerifier = generateCodeVerifier();
   const codeChallenge = await generateCodeChallenge(codeVerifier);
-  const loginHint = await getStorageValue(OUTLOOK_LOGIN_HINT_KEY, null);
 
   const authParams = new URLSearchParams({
     client_id: clientId,
@@ -131,12 +134,6 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
     throw err;
   }
 
-  await setOutlookTokens(
-    tokenResponse.access_token,
-    tokenResponse.refresh_token,
-    tokenResponse.expires_in,
-  );
-
   const idTokenClaims = tokenResponse.id_token
     ? decodeJwtPayload(tokenResponse.id_token)
     : null;
@@ -145,14 +142,6 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
     idTokenClaims?.email ||
     idTokenClaims?.upn ||
     null;
-  if (freshLoginHint && freshLoginHint !== loginHint) {
-    await new Promise((resolve) =>
-      chrome.storage.local.set(
-        { [OUTLOOK_LOGIN_HINT_KEY]: freshLoginHint },
-        resolve,
-      ),
-    );
-  }
 
   await logOutlookDebug("auth-code-flow-success", {
     interactive,
@@ -161,28 +150,31 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt }) => {
     expiresIn: tokenResponse.expires_in,
     grantedScope: tokenResponse.scope,
     usedLoginHint: !!loginHint,
-    loginHintUpdated: !!freshLoginHint && freshLoginHint !== loginHint,
   });
-  return tokenResponse.access_token;
+  return { tokenResponse, loginHint: freshLoginHint || loginHint || null };
 };
 
-const performOutlookSignIn = async () => {
-  // prompt=consent (not select_account): the debug log showed Microsoft
-  // granting every requested scope EXCEPT offline_access, which meant no
-  // durable refresh token — the one returned died within 2 minutes
-  // (AADSTS70000 "grant is expired") and forced a re-login every hour.
-  // offline_access is only granted through the consent dialog; an earlier
-  // consent to this app that predates the offline_access scope is never
-  // upgraded silently, so force the dialog to get it actually granted.
-  const accessToken = await runOutlookAuthCodeFlow({
-    interactive: true,
-    prompt: "consent",
-  });
-  // Diagnostic probes: exercise the brand-new refresh token at +2min and
-  // +30min so the debug log shows whether it dies on a fixed clock
-  // (policy-based expiry) or was never usable at all — without waiting for
-  // the natural ~1hr expiry.
-  chrome.alarms.create(OUTLOOK_PROBE_ALARM_2MIN, { delayInMinutes: 2 });
-  chrome.alarms.create(OUTLOOK_PROBE_ALARM_30MIN, { delayInMinutes: 30 });
-  return accessToken;
+// Persists a finished flow's tokens under one account's keys. The login
+// hint is cached from the ID token's `preferred_username` so later silent
+// (prompt=none) requests can tell Microsoft which of the browser's signed-in
+// accounts to use — see OUTLOOK_LOGIN_HINT_KEY in constants.js.
+const storeOutlookSession = async (accountId, { tokenResponse, loginHint }) => {
+  await setOutlookTokens(
+    accountId,
+    tokenResponse.access_token,
+    tokenResponse.refresh_token,
+    tokenResponse.expires_in,
+  );
+  if (loginHint) {
+    await setStorageValues({ [scopedKey(OUTLOOK_LOGIN_HINT_KEY, accountId)]: loginHint });
+  }
+};
+
+// Re-runs the flow for an account that's already connected (silent re-auth
+// and interactive recovery), pre-selecting it with its stored login hint.
+const signInOutlookAccount = async (accountId, { interactive, prompt }) => {
+  const loginHint = await getStorageValue(scopedKey(OUTLOOK_LOGIN_HINT_KEY, accountId), null);
+  const result = await runOutlookAuthCodeFlow({ interactive, prompt, loginHint });
+  await storeOutlookSession(accountId, result);
+  return result.tokenResponse.access_token;
 };

@@ -1,0 +1,36 @@
+// Telugu strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "అర్ధరాత్రి",
+  hourHeight: "గంట ఎత్తు",
+  hourHeightDescription: "లేదా టైమ్‌లైన్‌పై Ctrl/⌘ + స్క్రోల్ చేయండి",
+  zoomCompact: "కాంపాక్ట్",
+  zoomDefault: "డిఫాల్ట్",
+  zoomComfortable: "విశాలం",
+  daysShown: "చూపే రోజులు",
+  daysShownDescription: "స్థలం ఉన్నప్పుడు తర్వాతి రోజులు పక్కపక్కనే కనిపిస్తాయి",
+  oneDay: "1 రోజు",
+  twoDays: "2 రోజులు",
+  threeDays: "3 రోజులు",
+  workingHours: "పని గంటలు",
+  workingHoursDescription: "మీ పని దినం వెలుపలి గంటలు షేడ్ చేయబడతాయి",
+  workingHoursFrom: "పని దినం ప్రారంభం",
+  workingHoursTo: "పని దినం ముగింపు",
+  bufferBeforeMeetings: "ఈవెంట్‌లకు ముందు బఫర్",
+  bufferBeforeMeetingsDescription: "ప్రతి ఈవెంట్‌కు ముందు సిద్ధమయ్యే సమయాన్ని చూపిస్తుంది",
+  bufferOff: "ఆఫ్",
+  colorEventsBy: "ఈవెంట్‌ల రంగు",
+  colorEventsByDescription: "క్యాలెండర్ రంగులతో పాటు టైమ్‌లైన్ పైన ఒక సూచిక కనిపిస్తుంది",
+  colorByEvent: "ఈవెంట్",
+  colorByCalendar: "క్యాలెండర్",
+  timelineTips: "↑ ↓ ఈవెంట్‌ల మధ్య కదలండి · ← → రోజు మార్చండి · Delete ఎంచుకున్న ఈవెంట్‌ను తొలగిస్తుంది · Alt/⌥ + లాగడం ఈవెంట్‌ను కాపీ చేస్తుంది",
+  copyBadge: "కాపీ",
+  eventDuplicated: "కాపీ సృష్టించబడింది · {date}",
+  duplicateEventFailed: "ఈవెంట్‌ను కాపీ చేయడం సాధ్యపడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  freeTime: "{duration} ఖాళీ",
+  freeTimeCreate: "ఈ ఖాళీ సమయంలో ఈవెంట్ సృష్టించండి",
+  noBreakBefore: "ఈ ఈవెంట్‌కు ముందు విరామం లేదు",
+  calendarsLegend: "క్యాలెండర్‌లు",
+};

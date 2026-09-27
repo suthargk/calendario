@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "予定は実際の開始・終了時刻に合わせて配置され、現在時刻を示す線が表示されます。",
   timelineViewInfoOff: "予定は時刻順のシンプルなリストで表示されます。",
   listView: "リスト表示",
+  // Selecting several timeline events to delete together.
+  delete: "削除",
+  selectedEventsCount: "{n} 件選択中",
+  clearSelection: "選択を解除",
+  deleteSelectedEventsHint: "選択した予定を削除（Delete キー）",
+  deleteSelectedEventsTitle: "{n} 件の予定を削除",
+  deleteSelectedEventsDescription: "選択した予定がカレンダーから削除されます。",
+  recurringScopeHeading: "繰り返しの予定の削除範囲",
+  fromDateOnward: "{date} 以降",
+  wholeSeries: "シリーズ全体",
+  thisOccurrenceOnly: "この日のみ",
+  zoomMeetingCantBeDeleted: "Zoom ミーティングはここでは削除できません。Zoom で削除してください。",
 };

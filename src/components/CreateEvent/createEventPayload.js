@@ -4,7 +4,7 @@ import { buildRecurrence } from "../../utils/eventRecurrence";
 import { sanitizeEventDescription } from "../../utils/sanitizeEventDescription";
 import { DATE_FORMAT } from "./createEventForm";
 
-const getEventTimes = (form) => {
+export const getEventTimes = (form) => {
   if (form.allDay) {
     return {
       start: { date: form.startDate },
@@ -29,7 +29,7 @@ const getEventTimes = (form) => {
 };
 
 // Two identical overrides are the same reminder; Google is sent one of them.
-const getReminders = (reminders) => {
+export const getReminders = (reminders) => {
   if (reminders === null) return { useDefault: true };
 
   const seen = new Set();

@@ -29,6 +29,7 @@ const EventDetailOverlay = ({
   setIsEventDetailOverlayOpen,
   attachments,
   meetingStatus,
+  onEditEvent,
   onDeleteEvent,
 }) => {
   const { t } = useTranslation();
@@ -49,14 +50,14 @@ const EventDetailOverlay = ({
     }
 
     let cancelled = false;
-    fetchOutlookEventAttachments(event.id).then((items) => {
+    fetchOutlookEventAttachments(event.id, event.accountId).then((items) => {
       if (!cancelled) setOutlookAttachments(items);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [event.id, event.provider, event.hasAttachments]);
+  }, [event.id, event.accountId, event.provider, event.hasAttachments]);
 
   const resolvedAttachments =
     event.provider === "outlook" ? outlookAttachments : attachments;
@@ -87,6 +88,7 @@ const EventDetailOverlay = ({
     <div className="h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
       <PageHeader
         setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen}
+        onEditEvent={onEditEvent}
         onDeleteEvent={onDeleteEvent}
       />
 
@@ -98,6 +100,7 @@ const EventDetailOverlay = ({
           organizer={organizer}
           meetingStatus={meetingStatus}
           calendarId={event.calendarId}
+          accountId={event.accountId}
           provider={event.provider || "google"}
         />
 
@@ -129,6 +132,7 @@ const EventDetailOverlay = ({
           <div className="p-3">
             <CalendarTimezoneFooter
               calendarId={event.calendarId}
+              accountId={event.accountId}
               provider={event.provider || "google"}
             />
           </div>

@@ -1,0 +1,36 @@
+// English strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "Midnight",
+  hourHeight: "Hour height",
+  hourHeightDescription: "Or Ctrl/⌘ + scroll over the timeline",
+  zoomCompact: "Compact",
+  zoomDefault: "Default",
+  zoomComfortable: "Comfortable",
+  daysShown: "Days shown",
+  daysShownDescription: "Following days appear side by side when there's room",
+  oneDay: "1 day",
+  twoDays: "2 days",
+  threeDays: "3 days",
+  workingHours: "Working hours",
+  workingHoursDescription: "Hours outside your working day are shaded",
+  workingHoursFrom: "Working day starts",
+  workingHoursTo: "Working day ends",
+  bufferBeforeMeetings: "Buffer before events",
+  bufferBeforeMeetingsDescription: "Shows prep time before each event",
+  bufferOff: "Off",
+  colorEventsBy: "Color events by",
+  colorEventsByDescription: "Calendar colors come with a legend above the timeline",
+  colorByEvent: "Event",
+  colorByCalendar: "Calendar",
+  timelineTips: "↑ ↓ move between events · ← → change day · Delete removes the focused event · Alt/⌥ + drag copies an event",
+  copyBadge: "Copy",
+  eventDuplicated: "Copy created · {date}",
+  duplicateEventFailed: "Couldn't copy the event. Please try again.",
+  freeTime: "{duration} free",
+  freeTimeCreate: "Create an event in this free time",
+  noBreakBefore: "No break before this event",
+  calendarsLegend: "Calendars",
+};

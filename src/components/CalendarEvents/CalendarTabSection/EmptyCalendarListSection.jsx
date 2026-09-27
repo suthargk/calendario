@@ -9,6 +9,7 @@ import PlusIcon from "../../../assets/icons/PlusIcon";
 import { bgColor, outlineColor, subtleBgColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { openCreateEvent } from "../../CreateEvent/createEventEvents";
+import { selectIsProviderConnected } from "../../../store/selectors";
 
 const EmptyCalendarListSection = ({ isGoogleSignedIn, isOutlookSignedIn }) => {
   const { t } = useTranslation();
@@ -55,8 +56,8 @@ const EmptyCalendarListSection = ({ isGoogleSignedIn, isOutlookSignedIn }) => {
 };
 
 const mapStateToProps = (state) => ({
-  isGoogleSignedIn: state.user.isSignedIn,
-  isOutlookSignedIn: state.outlookUser.isSignedIn,
+  isGoogleSignedIn: selectIsProviderConnected(state, "google"),
+  isOutlookSignedIn: selectIsProviderConnected(state, "outlook"),
 });
 
 export default connect(mapStateToProps)(EmptyCalendarListSection);

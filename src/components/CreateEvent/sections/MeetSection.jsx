@@ -23,7 +23,7 @@ const InfoIcon = () => (
 // created, so until then the box only shows the shape it will take.
 const MeetSection = () => {
   const accent = useAccentClasses();
-  const { form, setField, t } = useCreateEvent();
+  const { form, setField, t, existingMeetLink } = useCreateEvent();
 
   return (
     <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -60,7 +60,9 @@ const MeetSection = () => {
                 <span className="shrink-0 text-gray-600 dark:text-slate-300">
                   <LinkIcon />
                 </span>
-                <span className="min-w-0 truncate">{t("meetLinkPlaceholder")}</span>
+                <span className="min-w-0 truncate">
+                  {existingMeetLink?.replace(/^https?:\/\//, "") || t("meetLinkPlaceholder")}
+                </span>
               </div>
               <p className="flex items-start gap-2 text-[11px] text-gray-500 dark:text-slate-400">
                 <span className="mt-px shrink-0">

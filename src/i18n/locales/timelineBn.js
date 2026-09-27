@@ -1,0 +1,36 @@
+// Bengali strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "মধ্যরাত",
+  hourHeight: "ঘণ্টার উচ্চতা",
+  hourHeightDescription: "অথবা টাইমলাইনের উপর Ctrl/⌘ + স্ক্রল করুন",
+  zoomCompact: "ছোট",
+  zoomDefault: "ডিফল্ট",
+  zoomComfortable: "প্রশস্ত",
+  daysShown: "দেখানো দিন",
+  daysShownDescription: "জায়গা থাকলে পরের দিনগুলো পাশাপাশি দেখা যায়",
+  oneDay: "১ দিন",
+  twoDays: "২ দিন",
+  threeDays: "৩ দিন",
+  workingHours: "কাজের সময়",
+  workingHoursDescription: "আপনার কাজের দিনের বাইরের ঘণ্টাগুলো ছায়াযুক্ত থাকে",
+  workingHoursFrom: "কাজের দিন শুরু",
+  workingHoursTo: "কাজের দিন শেষ",
+  bufferBeforeMeetings: "ইভেন্টের আগে বাফার",
+  bufferBeforeMeetingsDescription: "প্রতিটি ইভেন্টের আগে প্রস্তুতির সময় দেখায়",
+  bufferOff: "বন্ধ",
+  colorEventsBy: "ইভেন্টের রং",
+  colorEventsByDescription: "ক্যালেন্ডারের রঙের সাথে টাইমলাইনের উপরে একটি নির্দেশিকা দেখায়",
+  colorByEvent: "ইভেন্ট",
+  colorByCalendar: "ক্যালেন্ডার",
+  timelineTips: "↑ ↓ ইভেন্টগুলোর মধ্যে যান · ← → দিন বদলান · Delete নির্বাচিত ইভেন্ট মুছে দেয় · Alt/⌥ + টানলে ইভেন্টের কপি হয়",
+  copyBadge: "কপি",
+  eventDuplicated: "কপি তৈরি হয়েছে · {date}",
+  duplicateEventFailed: "ইভেন্টটি কপি করা যায়নি। আবার চেষ্টা করুন।",
+  freeTime: "{duration} খালি",
+  freeTimeCreate: "এই খালি সময়ে একটি ইভেন্ট তৈরি করুন",
+  noBreakBefore: "এই ইভেন্টের আগে কোনো বিরতি নেই",
+  calendarsLegend: "ক্যালেন্ডার",
+};

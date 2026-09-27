@@ -263,4 +263,16 @@ export default {
   timelineViewInfoOn: "ఈవెంట్‌లు వాటి వాస్తవ ప్రారంభ, ముగింపు సమయాల ప్రకారం ఉంచబడతాయి, ప్రస్తుత సమయాన్ని చూపే గీతతో.",
   timelineViewInfoOff: "ఈవెంట్‌లు సమయం ప్రకారం క్రమబద్ధీకరించిన సాధారణ జాబితాగా చూపబడతాయి.",
   listView: "జాబితా వీక్షణ",
+  // Selecting several timeline events to delete together.
+  delete: "తొలగించు",
+  selectedEventsCount: "{n} ఎంచుకున్నవి",
+  clearSelection: "ఎంపికను తీసివేయి",
+  deleteSelectedEventsHint: "ఎంచుకున్న ఈవెంట్‌లను తొలగించు (Delete కీ)",
+  deleteSelectedEventsTitle: "{n} ఈవెంట్‌లను తొలగించు",
+  deleteSelectedEventsDescription: "ఎంచుకున్న ఈవెంట్‌లు మీ క్యాలెండర్ నుండి తీసివేయబడతాయి.",
+  recurringScopeHeading: "పునరావృత ఈవెంట్‌ల కోసం, తొలగించు",
+  fromDateOnward: "{date} నుండి",
+  wholeSeries: "మొత్తం సిరీస్",
+  thisOccurrenceOnly: "ఈ తేదీ మాత్రమే",
+  zoomMeetingCantBeDeleted: "Zoom మీటింగ్‌లను ఇక్కడ తొలగించలేరు. వాటిని Zoomలో తొలగించండి.",
 };

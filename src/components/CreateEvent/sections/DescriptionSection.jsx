@@ -5,7 +5,7 @@ import CollapsibleCard from "../parts/CollapsibleCard";
 import RichTextEditor from "../parts/RichTextEditor";
 
 const DescriptionSection = ({ spacerRef }) => {
-  const { form, setField, t } = useCreateEvent();
+  const { form, setField, go, t } = useCreateEvent();
 
   return (
     <CollapsibleCard
@@ -19,6 +19,7 @@ const DescriptionSection = ({ spacerRef }) => {
         inline
         initialHtml={form.description}
         onChange={(description) => setField({ description })}
+        onExpand={() => go("description")}
       />
     </CollapsibleCard>
   );

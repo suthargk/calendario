@@ -135,6 +135,34 @@ VITE_GOOGLE_CLIENT_ID=YOUR_ACTUAL_CLIENT_ID.apps.googleusercontent.com
 - If you reload the extension, the Extension ID might change
 - Update the redirect URI in Google Cloud Console if the ID changes
 
+## Connecting more than one Google account
+
+The first Google account signs in through `chrome.identity.getAuthToken`
+(the `oauth2` client in `manifest.json`), which can only ever sign in the
+Chrome profile's own account. Every additional account (Settings →
+Integrations → Google → **Add Google Account**) signs in through Google's web
+sign-in instead, which needs a second OAuth client:
+
+1. In Google Cloud Console → **APIs & Services** → **Credentials**, create an
+   OAuth client ID of type **Web application** (same project as the existing
+   client, so the Calendar API and consent screen are shared).
+2. Under **Authorized redirect URIs**, add the extension's redirect URL:
+   `https://bnmmigoiecilbkipdngjofpbpaoofnoi.chromiumapp.org/`
+   (the ID is fixed by the `key` in `manifest.json`; `chrome.identity.getRedirectURL()`
+   prints it too).
+3. Put the new client ID in `manifest.json`:
+   ```json
+   "google_web": { "client_id": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com" }
+   ```
+
+No client secret is needed. Google only gives refresh tokens to confidential
+clients, so added accounts use short-lived access tokens that the background
+worker renews silently (`prompt=none`) while the browser stays signed in to
+that Google account; once it isn't, the account shows **Reconnect needed** in
+Settings. Until `google_web.client_id` is set, adding a second Google account
+shows a "not set up" message. The first account, Outlook and Zoom are
+unaffected.
+
 ## Security Notes
 
 - Never commit your `.env` file to version control

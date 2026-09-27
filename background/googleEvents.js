@@ -70,8 +70,8 @@ const fetchEventsForCalendar = async (
   );
 };
 
-const fetchEventsInRange = async (accessToken, range, options) => {
-  const storedIds = await getStorageValue(ENABLED_CALENDAR_IDS_KEY, null);
+const fetchEventsInRange = async (accountId, accessToken, range, options) => {
+  const storedIds = await getStorageValue(scopedKey(ENABLED_CALENDAR_IDS_KEY, accountId), null);
   const calendarIds = storedIds && storedIds.length ? storedIds : ["primary"];
 
   const results = await Promise.all(
@@ -80,15 +80,16 @@ const fetchEventsInRange = async (accessToken, range, options) => {
     ),
   );
 
-  return results.flat();
+  return results.flat().map((event) => ({ ...event, accountId }));
 };
 
 // Mirrors the retry-on-401 behaviour used by the popup's fetchEvents so the
-// badge keeps working even when the cached token has expired.
-const fetchEventsInRangeWithAuth = async (range, options) => {
-  let accessToken = await getStoredToken();
+// badge keeps working even when the cached token has expired. Null when the
+// account couldn't be fetched at all.
+const fetchAccountEventsInRange = async (accountId, range, options) => {
+  let { accessToken } = await getValidGoogleAccessToken({ accountId });
 
-  if (!accessToken) {
+  if (!accessToken && accountId === DEFAULT_ACCOUNT_ID) {
     accessToken = await getAuthToken({ interactive: false }).catch(() => null);
     if (accessToken) await setStoredToken(accessToken);
   }
@@ -96,19 +97,36 @@ const fetchEventsInRangeWithAuth = async (range, options) => {
   if (!accessToken) return null;
 
   try {
-    return await fetchEventsInRange(accessToken, range, options);
+    return await fetchEventsInRange(accountId, accessToken, range, options);
   } catch (error) {
     if (error.status !== 401) return null;
 
-    await removeCachedToken(accessToken);
+    const { accessToken: freshToken } = await getValidGoogleAccessToken({
+      accountId,
+      forceRefresh: true,
+    });
+    if (!freshToken) return null;
     try {
-      const freshToken = await getAuthToken({ interactive: false });
-      await setStoredToken(freshToken);
-      return await fetchEventsInRange(freshToken, range, options);
+      return await fetchEventsInRange(accountId, freshToken, range, options);
     } catch {
       return null;
     }
   }
+};
+
+// Every connected Google account's events in `range`, or null when none of
+// them could be fetched.
+const fetchEventsInRangeWithAuth = async (range, options) => {
+  const accountIds = await listConnectedAccountIds("google", ACCESS_TOKEN_KEY);
+  // The default account can be signed in to Chrome without its token
+  // having been stored yet.
+  if (!accountIds.includes(DEFAULT_ACCOUNT_ID)) accountIds.unshift(DEFAULT_ACCOUNT_ID);
+
+  const results = await Promise.all(
+    accountIds.map((accountId) => fetchAccountEventsInRange(accountId, range, options)),
+  );
+  if (results.every((result) => result === null)) return null;
+  return results.flatMap((result) => result || []);
 };
 
 const fetchTodayEventsWithAuth = () => fetchEventsInRangeWithAuth(getTodayRange());

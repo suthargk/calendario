@@ -57,7 +57,7 @@ const CalendarEventCard = ({
     status,
     provider,
   } = event;
-  const calendar = useCalendarInfo(event.calendarId, provider);
+  const calendar = useCalendarInfo(event.calendarId, provider, event.accountId);
 
   const timing = useEventCardTiming({ start, end, isOpen, isNextUpcoming });
   const rsvp = useEventCardRsvp({

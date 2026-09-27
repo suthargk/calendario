@@ -1,4 +1,5 @@
 import { ADD_EVENTS, ADD_HOLIDAYS, UPDATE_EVENT } from "../actions";
+import { dropCrossAccountDuplicates } from "../../utils/crossAccountDuplicates";
 import { getColorOnEventCard, pickColor } from "./utils";
 const INITIAL_EVENTS = {
   confirmedEventList: [],
@@ -42,7 +43,9 @@ const mergeEventVisuals = (existingEvent, updatedEvent) => {
 };
 
 const isSameEvent = (a, b) =>
-  a.id === b.id && (a.calendarId || "primary") === (b.calendarId || "primary");
+  a.id === b.id &&
+  (a.calendarId || "primary") === (b.calendarId || "primary") &&
+  (a.accountId || "default") === (b.accountId || "default");
 
 const applyUpdateEvent = (state, action) => {
   const updatedEvent = action.payload;
@@ -76,7 +79,10 @@ const applyUpdateEvent = (state, action) => {
 const eventsReducer = (state = INITIAL_EVENTS, action) => {
   switch (action.type) {
     case ADD_EVENTS: {
-      const events = action.payload;
+      const events = {
+        ...action.payload,
+        items: dropCrossAccountDuplicates(action.payload.items || []),
+      };
       const existingItems = [...state.confirmedEventList, ...state.cancelledEventList];
       const eventsWithColor = getColorOnEventCard(events, existingItems);
 

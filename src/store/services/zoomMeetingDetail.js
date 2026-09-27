@@ -1,10 +1,10 @@
 import axios from "axios";
 
-import { getZoomRequestHeaders } from "./axios";
+import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
+import { getAuthHeaders, refreshAuthAndRetry } from "./accountAuth";
 import {
   isTransientError,
   isUnauthorizedError,
-  refreshAuthAndRetry,
   sleep,
   ZOOM_API_BASE,
 } from "./zoomHelpers";
@@ -38,7 +38,7 @@ export const ZOOM_MEETING_DETAIL_CONCURRENCY = 5;
 // minutes so re-rendering the popup (or the next poll tick) doesn't refire
 // one Get Meeting call per meeting every time.
 const MEETING_DETAIL_CACHE_TTL_MS = 5 * 60 * 1000;
-const meetingDetailCache = new Map(); // meetingId -> { expiresAt, detail }
+const meetingDetailCache = new Map(); // `${accountId}:${meetingId}` -> { expiresAt, detail }
 
 // Get Meeting (GET /meetings/{meetingId}) is the only place two things live
 // that List Meetings doesn't return at all:
@@ -57,15 +57,16 @@ const meetingDetailCache = new Map(); // meetingId -> { expiresAt, detail }
 // invitees; a recurring (type 8) series is dropped entirely rather than
 // guessing at its dates (see the comment in zoomEventsResolve.js) — either
 // way, one bad meeting never fails the whole fetch.
-export const fetchZoomMeetingDetail = async (meeting, signal) => {
-  const cached = meetingDetailCache.get(meeting.id);
+export const fetchZoomMeetingDetail = async (meeting, signal, accountId = DEFAULT_ACCOUNT_ID) => {
+  const cacheKey = `${accountId}:${meeting.id}`;
+  const cached = meetingDetailCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.detail;
 
   const fallback = { occurrences: null, settings: null };
 
   const request = () =>
     axios.get(`${ZOOM_API_BASE}/meetings/${meeting.id}`, {
-      headers: getZoomRequestHeaders(),
+      headers: getAuthHeaders("zoom", accountId),
       // Without this, `occurrences` only ever contains future instances —
       // even a plain "this month" view can need past ones (e.g. viewing
       // July on the 23rd still wants the 1st–22nd's occurrences), and
@@ -82,7 +83,7 @@ export const fetchZoomMeetingDetail = async (meeting, signal) => {
     try {
       return await request();
     } catch (error) {
-      if (isUnauthorizedError(error)) return refreshAuthAndRetry(request);
+      if (isUnauthorizedError(error)) return refreshAuthAndRetry("zoom", accountId, request);
       if (isTransientError(error) && retriesLeft > 0) {
         await sleep(300 * 2 ** (2 - retriesLeft) + Math.random() * 200);
         return attempt(retriesLeft - 1);
@@ -94,7 +95,7 @@ export const fetchZoomMeetingDetail = async (meeting, signal) => {
   try {
     const res = await attempt(2);
 
-    meetingDetailCache.set(meeting.id, {
+    meetingDetailCache.set(cacheKey, {
       expiresAt: Date.now() + MEETING_DETAIL_CACHE_TTL_MS,
       detail: res.data,
     });

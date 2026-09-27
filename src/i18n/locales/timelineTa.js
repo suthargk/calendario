@@ -1,0 +1,36 @@
+// Tamil strings for the day timeline: its display options in
+// Settings (zoom, days shown, working hours, buffers, colors) and what
+// they draw (free time, no-break flags, the calendar legend, copies).
+// {placeholders} must stay as they are.
+export default {
+  midnight: "நள்ளிரவு",
+  hourHeight: "மணி நேர உயரம்",
+  hourHeightDescription: "அல்லது காலவரிசையின் மேல் Ctrl/⌘ + ஸ்க்ரோல் செய்யவும்",
+  zoomCompact: "சுருக்கமானது",
+  zoomDefault: "இயல்புநிலை",
+  zoomComfortable: "விசாலமானது",
+  daysShown: "காட்டப்படும் நாட்கள்",
+  daysShownDescription: "இடம் இருக்கும்போது அடுத்த நாட்கள் அருகருகே தோன்றும்",
+  oneDay: "1 நாள்",
+  twoDays: "2 நாட்கள்",
+  threeDays: "3 நாட்கள்",
+  workingHours: "வேலை நேரம்",
+  workingHoursDescription: "உங்கள் வேலை நாளுக்கு வெளியே உள்ள மணிநேரங்கள் நிழலிடப்படும்",
+  workingHoursFrom: "வேலை நாள் தொடக்கம்",
+  workingHoursTo: "வேலை நாள் முடிவு",
+  bufferBeforeMeetings: "நிகழ்வுகளுக்கு முன் இடைவெளி",
+  bufferBeforeMeetingsDescription: "ஒவ்வொரு நிகழ்வுக்கும் முன் தயாரிப்பு நேரத்தைக் காட்டும்",
+  bufferOff: "முடக்கம்",
+  colorEventsBy: "நிகழ்வுகளின் நிறம்",
+  colorEventsByDescription: "காலெண்டர் நிறங்களுடன் காலவரிசைக்கு மேல் ஒரு விளக்கம் காட்டப்படும்",
+  colorByEvent: "நிகழ்வு",
+  colorByCalendar: "காலெண்டர்",
+  timelineTips: "↑ ↓ நிகழ்வுகளுக்கு இடையே நகர · ← → நாளை மாற்ற · Delete தேர்ந்த நிகழ்வை நீக்கும் · Alt/⌥ + இழுத்தல் நிகழ்வை நகலெடுக்கும்",
+  copyBadge: "நகல்",
+  eventDuplicated: "நகல் உருவாக்கப்பட்டது · {date}",
+  duplicateEventFailed: "நிகழ்வை நகலெடுக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+  freeTime: "{duration} காலி",
+  freeTimeCreate: "இந்த காலி நேரத்தில் ஒரு நிகழ்வை உருவாக்கு",
+  noBreakBefore: "இந்த நிகழ்வுக்கு முன் இடைவெளி இல்லை",
+  calendarsLegend: "காலெண்டர்கள்",
+};

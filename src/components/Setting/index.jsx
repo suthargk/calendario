@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
@@ -8,6 +8,7 @@ import Tab from "../CalendarEvents/CalendarTabSection/Tab";
 import AccountDetail from "./AccountDetail";
 import Appearance from "./Appearance";
 import Integrations from "./Integrations";
+import ProviderAccounts from "./ProviderAccounts";
 
 const TABS = [
   {
@@ -29,14 +30,26 @@ const TABS = [
 const Setting = ({ setIsSettingPageOpen }) => {
   const { t } = useTranslation();
   const [tabActive, setTabActive] = useState("Appearance");
-  const [openAccountProvider, setOpenAccountProvider] = useState(null);
+  // Where in the Integrations drill-down the user is: null for the
+  // settings list itself, { provider } for a provider's accounts page, or
+  // { provider, accountId } for one account's page.
+  const [route, setRoute] = useState(null);
+  const depth = route ? (route.accountId ? 2 : 1) : 0;
+  // Which way the page that's coming in slides — from the right going
+  // deeper, from the left coming back.
+  const [direction, setDirection] = useState(1);
+
+  const navigate = (next) => {
+    const nextDepth = next ? (next.accountId ? 2 : 1) : 0;
+    setDirection(nextDepth >= depth ? 1 : -1);
+    setRoute(next);
+  };
+  const goBack = () => navigate(route?.accountId ? { provider: route.provider } : null);
 
   const tabSection = {
     Appearance: <Appearance />,
     Integrations: (
-      <Integrations
-        onOpenAccountDetail={(provider) => setOpenAccountProvider(provider)}
-      />
+      <Integrations onOpenProvider={(provider) => navigate({ provider })} />
     ),
   };
 
@@ -44,13 +57,15 @@ const Setting = ({ setIsSettingPageOpen }) => {
     setTabActive(tabName);
   };
 
-  // Escape backs out one level at a time: an opened account detail first,
-  // then the settings page itself.
+  // Escape backs out one level at a time: an opened account first, then its
+  // provider's page, then the settings page itself.
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
   useEffect(() => {
     const onEscape = (e) => {
       if (e.key !== "Escape") return;
-      if (openAccountProvider) {
-        setOpenAccountProvider(null);
+      if (route) {
+        goBackRef.current();
       } else {
         setIsSettingPageOpen(false);
       }
@@ -60,7 +75,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [openAccountProvider, setIsSettingPageOpen]);
+  }, [route, setIsSettingPageOpen]);
 
   const settingsList = (
     <div className="w-full h-full">
@@ -126,10 +141,58 @@ const Setting = ({ setIsSettingPageOpen }) => {
     </div>
   );
 
-  // Opening an account slides its page in from the right and back slides the
-  // list in from the left. "wait" plays the outgoing page's exit first, so the
-  // two never overlap; initial={false} keeps the very first render (opening
-  // Settings itself) from animating here as well.
+  // Going deeper slides the next page in from the right and going back
+  // slides the previous one in from the left. "wait" plays the outgoing
+  // page's exit first, so the two never overlap; initial={false} keeps the
+  // very first render (opening Settings itself) from animating here as well.
+  // Variants resolved against AnimatePresence's `custom`, so the page on
+  // its way out slides the same way as the one coming in (its own props are
+  // frozen from its last render, before `direction` changed).
+  const pageMotion = {
+    custom: direction,
+    variants: {
+      enter: (dir) => ({ x: 32 * dir, opacity: 0 }),
+      center: { x: 0, opacity: 1 },
+      exit: (dir) => ({ x: -32 * dir, opacity: 0 }),
+    },
+    initial: "enter",
+    animate: "center",
+    exit: "exit",
+    transition: { duration: 0.18, ease: "easeOut" },
+    className: "w-full h-full overflow-x-clip",
+  };
+
+  let page;
+  if (route?.accountId) {
+    page = (
+      <motion.div key={`account-${route.provider}-${route.accountId}`} {...pageMotion}>
+        <AccountDetail
+          provider={route.provider}
+          accountId={route.accountId}
+          onBack={goBack}
+          onClose={() => setIsSettingPageOpen(false)}
+        />
+      </motion.div>
+    );
+  } else if (route) {
+    page = (
+      <motion.div key={`provider-${route.provider}`} {...pageMotion}>
+        <ProviderAccounts
+          provider={route.provider}
+          onBack={goBack}
+          onClose={() => setIsSettingPageOpen(false)}
+          onOpenAccount={(accountId) => navigate({ provider: route.provider, accountId })}
+        />
+      </motion.div>
+    );
+  } else {
+    page = (
+      <motion.div key="list" {...pageMotion}>
+        {settingsList}
+      </motion.div>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       {/* The page itself slides in from the right (where the gear that opens
@@ -141,35 +204,9 @@ const Setting = ({ setIsSettingPageOpen }) => {
         transition={{ duration: 0.22, ease: "easeOut" }}
         className="h-full w-full overflow-x-clip"
       >
-      <AnimatePresence mode="wait" initial={false}>
-        {openAccountProvider ? (
-          <motion.div
-            key="account"
-            initial={{ x: 32, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 32, opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="w-full h-full overflow-x-clip"
-          >
-            <AccountDetail
-              provider={openAccountProvider}
-              onBack={() => setOpenAccountProvider(null)}
-              onClose={() => setIsSettingPageOpen(false)}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="list"
-            initial={{ x: -32, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -32, opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="w-full h-full overflow-x-clip"
-          >
-            {settingsList}
-          </motion.div>
-        )}
-      </AnimatePresence>
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          {page}
+        </AnimatePresence>
       </motion.div>
     </MotionConfig>
   );
