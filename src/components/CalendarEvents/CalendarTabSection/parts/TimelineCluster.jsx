@@ -287,8 +287,7 @@ const ClusterEventCell = ({
 };
 
 // The Join button of a meeting that's on now or about to start, in the bottom
-// right corner of its cell (the top edge is where the "Now" line's label sits
-// while it has just begun), or centered on a one-line cell. A sibling of the
+// right corner of its cell, or centered on a one-line cell. A sibling of the
 // cell rather than inside it: a link can't sit inside a button.
 const JOIN_CHIP_PX = 18;
 const JoinChip = ({ event, cellStyle }) => {

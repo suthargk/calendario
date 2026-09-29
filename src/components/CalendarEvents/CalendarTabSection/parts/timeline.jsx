@@ -119,22 +119,43 @@ export const useNow = (intervalMs = 30000) => {
   return now;
 };
 
-// Drawn across today's column (`left`/`right`: px from the grid's edges); in
-// a narrow column (`isCompact`) its label is just the time.
-const NowMarker = ({ now, top, left, right, isCompact }) => {
+// The label sits in the hour rail (same size as the pinned one, NowPin),
+// with a ring on the rail's edge; the line runs from there across today's
+// column (`left`/`right`: px from the grid's edges), and — when several days
+// are shown — faintly across the others.
+const NowMarker = ({ now, top, left, right, isMultiDay }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
 
   return (
     <div
-      style={{ top, left, right }}
-      className="pointer-events-none absolute z-10 flex -translate-y-1/2 items-center"
+      style={{ top }}
+      className="pointer-events-none absolute inset-x-0 z-10"
     >
-      <span className="-ml-[5px] h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500" />
-      <span className="h-px flex-1 bg-rose-500" />
-      <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-500 px-3 py-1 text-[11px] font-medium leading-none text-white">
-        {!isCompact && `${t("now")} • `}
-        {formatEventDateTime(now, timeFormat).time}
+      {isMultiDay && (
+        <span
+          style={{ left: RAIL_LEFT }}
+          className="absolute right-0 h-px -translate-y-1/2 bg-rose-500/30"
+        />
+      )}
+      <span
+        style={{ left, right }}
+        className="absolute h-0.5 -translate-y-1/2 bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.7)]"
+      />
+      <span
+        style={{ left: RAIL_LEFT }}
+        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rose-500 bg-white"
+      />
+      <span
+        style={{ width: RAIL_LEFT - 8 }}
+        className="absolute left-0 flex -translate-y-1/2 flex-col items-center rounded-md bg-rose-500 px-1 py-0.5 text-white shadow-md shadow-rose-500/30"
+      >
+        <span className="max-w-full truncate text-[8px] font-semibold uppercase leading-[10px] tracking-wider opacity-90">
+          {t("now")}
+        </span>
+        <span className="whitespace-nowrap text-[10px] font-semibold leading-3 tabular-nums">
+          {formatEventDateTime(now, timeFormat).time}
+        </span>
       </span>
     </div>
   );
@@ -863,7 +884,7 @@ export const TimelineDay = ({
       <SelectionLayer store={drag.selectionStore} project={projectSelection} left={RAIL_LEFT} />
       <MoveLayer store={move.moveStore} project={projectMove} now={now} />
       {nowTop !== null && (
-        <NowMarker now={now} top={nowTop} isCompact={isMultiDay} {...columnOf(todayIndex)} />
+        <NowMarker now={now} top={nowTop} isMultiDay={isMultiDay} {...columnOf(todayIndex)} />
       )}
     </div>
   );
