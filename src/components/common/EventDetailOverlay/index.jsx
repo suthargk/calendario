@@ -1,17 +1,14 @@
 import React, { useEffect, useState } from "react";
-import EventDetailOverlayTimeDuration from "./EventDetailOverlayTimeDuration";
 import EventDetailOverlayTitle from "./EventDetailOverlayTitle";
 import EventDescription from "./EventDescription";
+import EventInfo from "./EventInfo";
+import EventWhen from "./EventWhen";
+import MeetingCard from "./MeetingCard";
 import Participants from "./Participants";
-import JoinByPhone from "./JoinByPhone";
-import Location from "./Location";
 import Attachments from "./Attachments";
-import EventStatusBanner from "./EventStatusBanner";
-import QuickActions from "./QuickActions";
-import CalendarTimezoneFooter from "./CalendarTimezoneFooter";
 import PageHeader from "./EventDetailOverlayHeader";
+import useEventTiming from "./useEventTiming";
 import { useTranslation } from "../../../i18n";
-import VideoCameraOutlineIcon from "../../../assets/icons/VideoCameraOutlineIcon";
 import { fetchOutlookEventAttachments } from "../../../store/services/outlook";
 
 const EventDetailOverlay = ({
@@ -33,9 +30,13 @@ const EventDetailOverlay = ({
   onDeleteEvent,
 }) => {
   const { t } = useTranslation();
-  const joinByPhone = conferenceData?.entryPoints?.find(
-    (entry) => entry.entryPointType === "phone",
-  );
+  const provider = event.provider || "google";
+  const timing = useEventTiming({
+    start: event.start,
+    end: event.end,
+    meetingStatus,
+    t,
+  });
 
   // Unlike Google, Graph's calendarView response only ever carries a
   // hasAttachments flag on the event — the attachment list itself is a
@@ -85,87 +86,60 @@ const EventDetailOverlay = ({
   }, [setIsEventDetailOverlayOpen]);
 
   return (
-    <div className="h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="h-full flex flex-col bg-white dark:bg-slate-900"
+      onClick={(e) => e.stopPropagation()}
+    >
       <PageHeader
         setIsEventDetailOverlayOpen={setIsEventDetailOverlayOpen}
         onEditEvent={onEditEvent}
         onDeleteEvent={onDeleteEvent}
+        htmlLink={event.htmlLink}
+        provider={provider}
       />
 
       {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
           regions — see Setting/index.jsx's identical comment. */}
-      <div className="p-5 space-y-5 overflow-auto flex-1 min-h-0 dark:bg-slate-800" tabIndex={-1}>
+      <div
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3.5 pb-4 pt-3.5"
+        tabIndex={-1}
+      >
         <EventDetailOverlayTitle
           summary={summary}
-          organizer={organizer}
           meetingStatus={meetingStatus}
-          calendarId={event.calendarId}
-          accountId={event.accountId}
-          provider={event.provider || "google"}
+          timing={timing}
         />
 
-        <EventStatusBanner
-          start={event.start}
-          end={event.end}
-          hangoutLink={hangoutLink}
-          meetingStatus={meetingStatus}
-          startTimeFormat={startTimeFormat}
-        />
-
-        <div className="rounded-xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-200 dark:divide-slate-700">
-          <div className="p-3">
-            <EventDetailOverlayTimeDuration
-              start={event.start}
-              end={event.end}
-              startTimeFormat={startTimeFormat}
-              endTimeFormat={endTimeFormat}
-              meetingStatus={meetingStatus}
+        <div className="space-y-1.5">
+          <EventWhen
+            start={event.start}
+            end={event.end}
+            startTimeFormat={startTimeFormat}
+            endTimeFormat={endTimeFormat}
+            isRecurring={Boolean(event.recurringEventId)}
+          />
+          {hangoutLink && (
+            <MeetingCard
+              hangoutLink={hangoutLink}
+              conferenceData={conferenceData}
+              provider={event.provider}
             />
-          </div>
-
-          {location && (
-            <div className="p-3">
-              <Location location={location} />
-            </div>
           )}
-
-          <div className="p-3">
-            <CalendarTimezoneFooter
-              calendarId={event.calendarId}
-              accountId={event.accountId}
-              provider={event.provider || "google"}
-            />
-          </div>
+          <EventInfo
+            event={event}
+            location={location}
+            organizer={organizer}
+            reminders={reminders}
+          />
         </div>
 
-        <QuickActions
-          htmlLink={event.htmlLink}
-          provider={event.provider || "google"}
-          reminders={reminders}
-        />
-
-        {description && <EventDescription description={description} />}
         {attendees?.length ? <Participants attendees={attendees} /> : null}
+        {description && <EventDescription description={description} />}
         {resolvedAttachments?.length ? (
           <Attachments attachments={resolvedAttachments} />
         ) : null}
-        {joinByPhone && <JoinByPhone joinByPhone={joinByPhone} />}
       </div>
 
-      {hangoutLink ? (
-        <div className="p-3 border-t border-gray-200 dark:border-slate-700 dark:bg-slate-800">
-          <a
-            className="flex items-center gap-1.5 rounded-lg text-sm transition-colors duration-200 hover:bg-zinc-900 text-white px-4 py-2 font-normal justify-center bg-black dark:bg-slate-600 dark:hover:bg-slate-500"
-            href={hangoutLink}
-            onClick={(e) => e.stopPropagation()}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <VideoCameraOutlineIcon width={16} height={16} />
-            {t("joinMeeting")}
-          </a>
-        </div>
-      ) : null}
     </div>
   );
 };

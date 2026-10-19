@@ -3,6 +3,7 @@ import calendarReducer from "./calendar";
 import accountsReducer from "./accounts";
 import { createLogger } from "redux-logger";
 import eventsReducer from "./events";
+import { localEventChangeMiddleware } from "../localEventChanges";
 import { getPreloadedState, persistSnapshot } from "../snapshot";
 
 const rootReducer = combineReducers({
@@ -15,7 +16,10 @@ const rootReducer = combineReducers({
 // single dispatch (and console-logs it) — real, measurable main-thread work
 // that has no business running in the shipped extension, only during local
 // development.
-const middleware = import.meta.env.DEV ? [createLogger()] : [];
+const middleware = [
+  localEventChangeMiddleware,
+  ...(import.meta.env.DEV ? [createLogger()] : []),
+];
 
 const store = createStore(rootReducer, getPreloadedState(), applyMiddleware(...middleware));
 persistSnapshot(store);

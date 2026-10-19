@@ -1,71 +1,71 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import Attendee from "../../CalendarEvents/CalendarTabSection/CalendarEventCard/Attendees/Attendee";
-import AttendeeOutlineIcon from "../../../assets/icons/AttendeeOutlineIcon";
 import { useTranslation } from "../../../i18n";
+import GuestAvatar from "../../CreateEvent/parts/GuestAvatar";
+import useAccentClasses from "../useAccentClasses";
+import { DetailGroup, DetailSection } from "./detailUi";
 
 const STATUS_STYLES = {
-  accepted: {
-    className: "text-green-600 dark:text-green-400",
-    labelKey: "confirmed",
-  },
-  declined: {
-    className: "text-red-600 dark:text-red-400",
-    labelKey: "rsvpNo",
-  },
-  tentative: {
-    className: "text-amber-600 dark:text-amber-400",
-    labelKey: "tentative",
-  },
+  accepted: { dot: "bg-green-500", labelKey: "rsvpStatusAccepted" },
+  declined: { dot: "bg-red-500", labelKey: "rsvpStatusDeclined" },
+  tentative: { dot: "bg-amber-500", labelKey: "rsvpStatusTentative" },
+  needsAction: { dot: "bg-gray-300 dark:bg-slate-500", labelKey: "rsvpStatusNeedsAction" },
 };
 
-// Beyond this many, attendees collapse into a "+N More" tile rather than
-// pushing the rest of the overlay down an unbounded amount.
-const VISIBLE_LIMIT = 4;
+// Beyond this many, the rest fold behind a "See all" row rather than pushing
+// the page down an unbounded amount.
+const VISIBLE_LIMIT = 5;
 
 const Participants = ({ attendees }) => {
   const { t } = useTranslation();
+  const accent = useAccentClasses();
   const [showAll, setShowAll] = useState(false);
 
   const visibleAttendees = showAll ? attendees : attendees.slice(0, VISIBLE_LIMIT);
   const remainingCount = attendees.length - VISIBLE_LIMIT;
 
   return (
-    <div className="space-y-2">
-      <h2 className="font-medium text-xs flex items-center gap-1.5">
-        <AttendeeOutlineIcon
-          width={13}
-          height={13}
-          className="text-gray-500 dark:text-slate-400"
-        />
-        <span>
-          {t("attendees")} ({attendees.length})
-        </span>
-      </h2>
-      <div className="flex flex-wrap gap-2">
-        {visibleAttendees.map((participant) => {
-          const status = STATUS_STYLES[participant.responseStatus];
-          const name = participant.displayName || participant.email;
+    <DetailSection title={t("guests")} count={attendees.length}>
+      <DetailGroup>
+        {visibleAttendees.map((guest) => {
+          const status = STATUS_STYLES[guest.responseStatus] || STATUS_STYLES.needsAction;
+          const name = guest.displayName || guest.email;
+          // One tag at most, so a long address keeps its room; "You" moves
+          // to the line beneath when the organizer tag takes the spot.
+          const tag = guest.organizer ? t("organizer") : guest.self ? t("you") : null;
+          const subtitle = [guest.displayName && guest.email, guest.organizer && guest.self && t("you")]
+            .filter(Boolean)
+            .join(" · ");
 
           return (
-            <div
-              key={participant.email}
-              className="w-14 shrink-0 flex flex-col items-center text-center"
-            >
-              {/* Attendee has a built-in -mr-2 for its usual overlapping
-                  avatar-stack use — cancel that here since this is a plain
-                  grid, not a stack. */}
-              <div className="mr-2">
-                <Attendee user={participant} AttendeeColor={participant.color} />
-              </div>
-              <p className="w-full text-[11px] text-gray-700 dark:text-slate-200 truncate mt-1">
-                {participant.self ? t("you") : name}
-              </p>
-              {status && (
-                <p className={`text-[10px] truncate w-full ${status.className}`}>
-                  {t(status.labelKey)}
-                </p>
-              )}
+            <div key={guest.email} className="flex items-center gap-3 px-3 py-2">
+              <GuestAvatar email={guest.email || name} name={name} />
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-[13px] text-gray-900 dark:text-slate-50">
+                    {name}
+                  </span>
+                  {tag && (
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${accent.soft} ${accent.text}`}
+                    >
+                      {tag}
+                    </span>
+                  )}
+                </span>
+                {subtitle && (
+                  <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
+                    {subtitle}
+                  </span>
+                )}
+              </span>
+              <span
+                title={t(status.labelKey)}
+                className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-slate-400"
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                {t(status.labelKey)}
+              </span>
             </div>
           );
         })}
@@ -77,18 +77,13 @@ const Participants = ({ attendees }) => {
               e.stopPropagation();
               setShowAll(true);
             }}
-            className="w-14 shrink-0 flex flex-col items-center text-center"
+            className={`flex w-full items-center justify-center px-3 py-2 text-[12px] font-semibold transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50 ${accent.text}`}
           >
-            <div className="mr-2 w-[26px] h-[26px] rounded-full flex items-center justify-center text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">
-              +{remainingCount}
-            </div>
-            <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">
-              {t("more")}
-            </p>
+            {t("seeAll")} (+{remainingCount})
           </button>
         )}
-      </div>
-    </div>
+      </DetailGroup>
+    </DetailSection>
   );
 };
 

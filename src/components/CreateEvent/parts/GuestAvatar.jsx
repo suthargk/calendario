@@ -6,9 +6,9 @@ import useAccentClasses from "../../common/useAccentClasses";
 // color; the first is the user's accent color.
 const TONES = [
   null,
-  "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300",
-  "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  "bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300",
+  "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-300",
+  "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+  "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300",
 ];
 
 const hashEmail = (email) =>

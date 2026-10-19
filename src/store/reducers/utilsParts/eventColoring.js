@@ -26,7 +26,9 @@ export const getColorOnEventCard = (events, existingItems = []) => {
 
   return events.items.map((event) => {
     const existing = existingByKey.get(eventColorKey(event));
-    const colorName = existing?.color || pickColor();
+    // An event that arrives already colored (the month cache colors events
+    // as it stores them) keeps that color.
+    const colorName = existing?.color || event.color || pickColor();
 
     const existingAttendeesByEmail = new Map(
       (existing?.attendees || [])
@@ -39,7 +41,7 @@ export const getColorOnEventCard = (events, existingItems = []) => {
           const existingAttendee = attendee?.email
             ? existingAttendeesByEmail.get(attendee.email)
             : null;
-          return { ...attendee, color: existingAttendee?.color || pickColor() };
+          return { ...attendee, color: existingAttendee?.color || attendee.color || pickColor() };
         })
       : [];
 

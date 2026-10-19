@@ -29,6 +29,8 @@ export const removeEventsFromStore = (events) => {
           ),
       ),
     },
+    // Lets the month cache drop them from its copies too.
+    meta: { removedEvents: events },
   });
 };
 
@@ -39,32 +41,39 @@ const removeOneOffEventFromStore = (event) => {
   removeEventsFromStore([event]);
 };
 
+// Where an occurrence sits in its series: its original slot if it was
+// moved (Google's originalStartTime), else its start. All-day dates read as
+// local midnight. "This and following" is cut from here — not from the day
+// selected in the strip, which isn't the occurrence's day when it's picked
+// from a later timeline column (or, for Outlook, whose times are UTC, when
+// it's early enough in the morning to fall on the previous UTC day).
+export const getOccurrenceStart = (event) => {
+  const time = event.originalStartTime || event.start || {};
+  return dayjs(time.dateTime || time.date);
+};
+
 // Deletes an event in one of the delete scopes: "this_event" (just this
 // occurrence — or a one-off event), "this_and_following_events" (ends the
-// series the day before `selectedDate`, "YYYY-MM-DD"), or "all_events" (the
-// whole series). Google and Outlook differ in how a series is cut short.
-// Rejects only when the Google series master can't be read; the API calls
-// themselves log their own failures.
+// series just before this occurrence), or "all_events" (the whole series).
+// Google and Outlook differ in how a series is cut short. Rejects only when
+// the Google series master can't be read; the API calls themselves log
+// their own failures.
 export const deleteEventInScope = ({
   event,
   scope,
-  selectedDate,
   setIsLoading = () => {},
 }) => {
   if (scope === "this_and_following_events") {
-    // All-day occurrences have no dateTime — anchor them to midnight.
-    const startTimePart = event.start.dateTime?.split("T")[1] || "00:00:00";
-    const dayBeforeSelected = dayjs(`${selectedDate}T${startTimePart}`).subtract(
-      1,
-      "day",
-    );
+    const occurrenceStart = getOccurrenceStart(event);
+    const dayBeforeOccurrence = occurrenceStart.subtract(1, "day");
 
     if (event.provider === "outlook") {
       return deleteFollowingEvents({
         setIsLoading,
         eventId: event.recurringEventId,
         provider: "outlook",
-        untilDate: dayBeforeSelected.format("YYYY-MM-DD"),
+        occurrenceId: event.id,
+        occurrenceDate: occurrenceStart.format("YYYY-MM-DD"),
         accountId: event.accountId,
       });
     }
@@ -75,8 +84,21 @@ export const deleteEventInScope = ({
       eventId: event.recurringEventId,
       calendarId: event.calendarId,
       accountId: event.accountId,
-    }).then((seriesMasterEvent) =>
-      deleteFollowingEvents({
+    }).then((seriesMasterEvent) => {
+      // From the series' first occurrence on, nothing is left to keep — an
+      // UNTIL before the series even starts — so the whole series goes.
+      const seriesStart = seriesMasterEvent.start?.dateTime || seriesMasterEvent.start?.date;
+      if (seriesStart && dayBeforeOccurrence.isBefore(dayjs(seriesStart), "day")) {
+        return deleteEvent({
+          setIsLoading,
+          eventId: event.recurringEventId,
+          calendarId: event.calendarId,
+          provider: "google",
+          accountId: event.accountId,
+        });
+      }
+
+      return deleteFollowingEvents({
         setIsLoading,
         eventId: event.recurringEventId,
         calendarId: event.calendarId,
@@ -84,11 +106,11 @@ export const deleteEventInScope = ({
         recurrenceCondition: [
           getNormalizeRecurrenceStatusListInString(
             seriesMasterEvent,
-            getISOReplaceMilliSeconds(dayBeforeSelected),
+            getISOReplaceMilliSeconds(dayBeforeOccurrence),
           ),
         ],
-      }),
-    );
+      });
+    });
   }
 
   return deleteEvent({
@@ -105,11 +127,7 @@ export const deleteEventInScope = ({
 // actual delete/deleteFollowing API calls with their differing Google vs.
 // Outlook shapes. The list is refreshed in the background afterwards (no
 // loading skeleton — fetchEventsAPI's default setter is a no-op).
-export default function useDeleteEvent({
-  userSelectedFullDate,
-  currentYear,
-  currentMonth,
-}) {
+export default function useDeleteEvent({ currentYear, currentMonth }) {
   const [isAlertOverlayOpen, setIsAlertOverlayOpen] = useState(false);
   const [isButtonLoading, setIsButtonLoading] = useState(false);
   const [radioButtonValue, setRadioButtonValue] = useState("this_event");
@@ -130,7 +148,6 @@ export default function useDeleteEvent({
     deleteEventInScope({
       event,
       scope: radioButtonValue,
-      selectedDate: userSelectedFullDate,
       setIsLoading: setIsButtonLoading,
     })
       .then(() => {

@@ -1,25 +1,26 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../../../i18n';
-import PaperclipIcon from '../../../assets/icons/PaperclipIcon';
 import DownloadIcon from '../../../assets/icons/DownloadIcon';
+import useAccentClasses from '../useAccentClasses';
+import { DetailGroup, DetailSection } from './detailUi';
 
 // Google's Calendar API attachment resource has no size field at all, and
 // neither provider labels the file type in plain language — both are
 // inferred here from the MIME type (Google: `mimeType`, Outlook: normalized
 // to `contentType`).
 const FILE_TYPE_RULES = [
-  { test: /spreadsheet|ms-excel/i, badge: 'XLS', label: 'Excel Spreadsheet', className: 'bg-emerald-600' },
-  { test: /wordprocessing|msword/i, badge: 'DOC', label: 'Word Document', className: 'bg-blue-600' },
-  { test: /presentation|powerpoint/i, badge: 'PPT', label: 'PowerPoint Presentation', className: 'bg-orange-600' },
-  { test: /pdf/i, badge: 'PDF', label: 'PDF Document', className: 'bg-red-600' },
-  { test: /^image\//i, badge: 'IMG', label: 'Image', className: 'bg-purple-600' },
-  { test: /zip|compressed|archive/i, badge: 'ZIP', label: 'Archive', className: 'bg-amber-600' },
-  { test: /^text\/plain/i, badge: 'TXT', label: 'Text File', className: 'bg-gray-500' },
+  { test: /spreadsheet|ms-excel/i, badge: 'XLS', label: 'Excel Spreadsheet', className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  { test: /wordprocessing|msword/i, badge: 'DOC', label: 'Word Document', className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
+  { test: /presentation|powerpoint/i, badge: 'PPT', label: 'PowerPoint Presentation', className: 'bg-orange-50 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' },
+  { test: /pdf/i, badge: 'PDF', label: 'PDF Document', className: 'bg-red-50 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
+  { test: /^image\//i, badge: 'IMG', label: 'Image', className: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300' },
+  { test: /zip|compressed|archive/i, badge: 'ZIP', label: 'Archive', className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  { test: /^text\/plain/i, badge: 'TXT', label: 'Text File', className: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300' },
 ];
 
 const getFileTypeInfo = (mimeType) => {
   const match = FILE_TYPE_RULES.find((rule) => rule.test.test(mimeType || ''));
-  return match || { badge: 'FILE', label: 'File', className: 'bg-gray-500' };
+  return match || { badge: 'FILE', label: 'File', className: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300' };
 };
 
 const formatFileSize = (bytes) => {
@@ -65,7 +66,7 @@ const AttachmentCard = ({ attachment }) => {
 
   const badge = (
     <div
-      className={`shrink-0 w-9 h-9 rounded-md flex items-center justify-center text-[9px] font-bold text-white ${fileType.className}`}
+      className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-[9px] font-bold tracking-wide ${fileType.className}`}
     >
       {fileType.badge}
     </div>
@@ -75,19 +76,19 @@ const AttachmentCard = ({ attachment }) => {
     <div className="min-w-0 flex-1">
       <p
         title={attachment.title}
-        className="text-xs font-medium text-gray-800 dark:text-slate-100 truncate"
+        className="text-[13px] text-gray-900 dark:text-slate-50 truncate"
       >
         {attachment.title}
       </p>
-      <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">
+      <p className="mt-0.5 text-[11px] text-gray-500 dark:text-slate-400 truncate">
         {fileType.label}
         {sizeLabel ? ` • ${sizeLabel}` : ''}
       </p>
     </div>
   );
 
-  const rowClassName =
-    'flex items-center gap-2.5 border border-gray-200 dark:border-slate-700 rounded-lg p-2 duration-300';
+  const rowClassName = 'flex items-center gap-3 px-3 py-2 transition-colors';
+  const hoverClassName = 'hover:bg-gray-50 dark:hover:bg-slate-700/50';
 
   if (attachment.fileUrl) {
     return (
@@ -95,14 +96,14 @@ const AttachmentCard = ({ attachment }) => {
         target="_blank"
         rel="noreferrer"
         href={attachment.fileUrl}
-        className={`${rowClassName} hover:bg-gray-50 dark:hover:bg-slate-700`}
+        className={`${rowClassName} ${hoverClassName}`}
       >
         {badge}
         {body}
         <DownloadIcon
           width={14}
           height={14}
-          className="shrink-0 text-gray-400 dark:text-slate-400"
+          className="shrink-0 text-gray-400 dark:text-slate-500"
         />
       </a>
     );
@@ -113,14 +114,14 @@ const AttachmentCard = ({ attachment }) => {
       <button
         type="button"
         onClick={() => downloadFromContentBytes(attachment)}
-        className={`${rowClassName} w-full text-left hover:bg-gray-50 dark:hover:bg-slate-700`}
+        className={`${rowClassName} ${hoverClassName} w-full text-left`}
       >
         {badge}
         {body}
         <DownloadIcon
           width={14}
           height={14}
-          className="shrink-0 text-gray-400 dark:text-slate-400"
+          className="shrink-0 text-gray-400 dark:text-slate-500"
         />
       </button>
     );
@@ -136,56 +137,38 @@ const AttachmentCard = ({ attachment }) => {
   );
 };
 
-// Beyond this many, attachments collapse behind a "+N more attachments"
-// link rather than pushing the rest of the overlay down an unbounded amount.
+// Beyond this many, attachments collapse behind a "See all" row rather than
+// pushing the rest of the page down an unbounded amount.
 const VISIBLE_LIMIT = 4;
 
 const Attachments = ({ attachments }) => {
   const { t } = useTranslation();
+  const accent = useAccentClasses();
   const [showAll, setShowAll] = useState(false);
 
   const visibleAttachments = showAll ? attachments : attachments.slice(0, VISIBLE_LIMIT);
   const remainingCount = attachments.length - VISIBLE_LIMIT;
 
-  const handleSeeAll = (e) => {
-    e.stopPropagation();
-    setShowAll(true);
-  };
-
   return (
-    <div>
-      <h2 className="font-medium text-xs flex items-center gap-1.5">
-        <PaperclipIcon width={13} height={13} className="text-gray-500 dark:text-slate-400" />
-        <span>{t('attachments')} </span>
-        <span className="font-semibold text-gray-500 dark:text-slate-400">
-          ({attachments.length})
-        </span>
+    <DetailSection title={t('attachments')} count={attachments.length}>
+      <DetailGroup>
+        {visibleAttachments.map((attachment) => (
+          <AttachmentCard key={attachment.fileId || attachment.id || attachment.title} attachment={attachment} />
+        ))}
         {!showAll && remainingCount > 0 && (
           <button
             type="button"
-            onClick={handleSeeAll}
-            className="ml-auto text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowAll(true);
+            }}
+            className={`flex w-full items-center justify-center px-3 py-2 text-[12px] font-semibold transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50 ${accent.text}`}
           >
-            {t('seeAll')}
+            {t('seeAll')} (+{remainingCount})
           </button>
         )}
-      </h2>
-
-      <div className="flex flex-col gap-1.5 mt-2">
-        {visibleAttachments.map((attachment) => (
-          <AttachmentCard key={attachment.fileId} attachment={attachment} />
-        ))}
-      </div>
-      {!showAll && remainingCount > 0 && (
-        <button
-          type="button"
-          onClick={handleSeeAll}
-          className="text-xs text-gray-500 dark:text-slate-400 hover:underline mt-2"
-        >
-          +{remainingCount} {t('moreAttachments')}
-        </button>
-      )}
-    </div>
+      </DetailGroup>
+    </DetailSection>
   );
 };
 

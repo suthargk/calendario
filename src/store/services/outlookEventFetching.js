@@ -5,6 +5,7 @@ import { DEFAULT_ACCOUNT_ID, getAccountEnabledCalendarIds, selectAccount } from 
 import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFailed } from "./accountAuth";
 import { normalizeOutlookEvent } from "./outlookEventNormalize";
 import { calendarViewUrl } from "./outlookHelpers";
+import { collectPages } from "./pagination";
 
 // Runs one request per calendar of an Outlook account (against whatever
 // endpoint `urlFor` picks) and returns the normalized, flattened results,
@@ -18,6 +19,9 @@ export const fetchOutlookCalendars = async ({
   signal,
   accountId = DEFAULT_ACCOUNT_ID,
   failureReason,
+  // Follow Graph's @odata.nextLink to the end of the result set, rather
+  // than stopping at the first page ($top items).
+  allPages = false,
 }) => {
   const account = selectAccount(store.getState(), "outlook", accountId);
   const ids = calendarIds || getAccountEnabledCalendarIds(account);
@@ -30,26 +34,30 @@ export const fetchOutlookCalendars = async ({
     const matchingCalendar = (account?.calendars || []).find((cal) => cal.id === calendarId);
     const calendarColor = matchingCalendar?.backgroundColor;
     const calendarName = matchingCalendar?.summary;
-    const request = () =>
-      axios.get(urlFor(calendarId), {
+    // A next link already carries every query parameter.
+    const request = (nextLink) =>
+      axios.get(nextLink || urlFor(calendarId), {
         headers: {
           ...getAuthHeaders("outlook", accountId),
           Prefer: 'outlook.timezone="UTC"',
         },
-        params,
+        params: nextLink ? undefined : params,
         signal,
       });
 
     try {
-      let res;
-      try {
-        res = await request();
-      } catch (error) {
-        if (!isUnauthorizedError(error)) throw error;
-        await refreshOnce();
-        res = await request();
-      }
-      const items = (res.data.value || []).map((item) =>
+      const rawItems = await collectPages(async (nextLink) => {
+        let res;
+        try {
+          res = await request(nextLink);
+        } catch (error) {
+          if (!isUnauthorizedError(error)) throw error;
+          await refreshOnce();
+          res = await request(nextLink);
+        }
+        return { items: res.data.value || [], next: allPages ? res.data["@odata.nextLink"] : null };
+      });
+      const items = rawItems.map((item) =>
         normalizeOutlookEvent(item, calendarId, selfEmail, calendarColor, calendarName, accountId),
       );
       // Left unfiltered — same reasoning as the Google half in
@@ -96,4 +104,5 @@ export const fetchOutlookEventsForRange = ({ timeMin, timeMax, calendarIds, onCa
     signal,
     accountId,
     failureReason: "events-range-401-after-refresh",
+    allPages: true,
   });

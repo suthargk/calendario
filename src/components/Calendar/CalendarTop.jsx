@@ -1,4 +1,4 @@
-import { useContext, useRef } from "react";
+import { useContext } from "react";
 
 import dayjs from "dayjs";
 import { connect } from "react-redux";
@@ -13,7 +13,6 @@ import {
   PREV_MONTH,
   RESET_CURRENT_TIME,
 } from "../../store/actions";
-import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
 import { getNextMonthDate, getPrevMonthDate } from "../../utils";
 
 const CalendarTop = ({
@@ -21,8 +20,6 @@ const CalendarTop = ({
   dispatch,
   setReset,
   component,
-  setIsEventSectionLoading,
-  setIsHolidaySectionLoading,
 }) => {
   const { language, t } = useTranslation();
   const { month: currentMonth, year: currentYear } = currentFullDate;
@@ -32,15 +29,7 @@ const CalendarTop = ({
   }).format(new Date(currentYear, currentMonth));
   const { accentColor } = useContext(AccentColorContext);
 
-  const fetchNextMonthRef = useRef(null);
-  const fetchPrevMonthRef = useRef(null);
-
   const handlePrevMonth = () => {
-    setIsEventSectionLoading(true);
-
-    if (fetchPrevMonthRef.current) {
-      clearTimeout(fetchPrevMonthRef.current);
-    }
     const { prevMonth, prevYear } = getPrevMonthDate(
       currentMonth - 1,
       currentYear
@@ -60,19 +49,9 @@ const CalendarTop = ({
       },
     });
 
-    fetchPrevMonthRef.current = setTimeout(() => {
-      fetchEventsAPI(prevYear, prevMonth, setIsEventSectionLoading);
-      fetchHolidayAPI(prevYear, prevMonth, setIsHolidaySectionLoading);
-    }, 200);
   };
 
   const handleNextMonth = () => {
-    setIsEventSectionLoading(true);
-
-    if (fetchNextMonthRef.current) {
-      clearTimeout(fetchNextMonthRef.current);
-    }
-
     const { nextMonth, nextYear } = getNextMonthDate(
       currentMonth + 1,
       currentYear
@@ -92,22 +71,11 @@ const CalendarTop = ({
       },
     });
 
-    fetchNextMonthRef.current = setTimeout(() => {
-      fetchEventsAPI(nextYear, nextMonth, setIsEventSectionLoading);
-      fetchHolidayAPI(nextYear, nextMonth, setIsHolidaySectionLoading);
-    }, 200);
   };
 
   const handleToday = () => {
     setReset(Math.random());
     dispatch({ type: RESET_CURRENT_TIME });
-
-    const todaysMonth = dayjs().month();
-    const todaysYear = dayjs().year();
-    if (!(currentMonth === todaysMonth && currentYear === todaysYear)) {
-      fetchEventsAPI(todaysYear, todaysMonth, setIsEventSectionLoading);
-      fetchHolidayAPI(todaysYear, todaysMonth, setIsHolidaySectionLoading);
-    }
   };
 
   const todayFullDate = dayjs().format("YYYY-MM-DD");

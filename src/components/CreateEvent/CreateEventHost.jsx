@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { connect } from "react-redux";
 
 import CheckedRoundedIcon from "../../assets/icons/CheckedRoundedIcon";
+import WarningIcon from "../../assets/icons/WarningIcon";
 import { useTranslation } from "../../i18n";
 import { SET_CALENDAR_DATE } from "../../store/actions";
 import { selectHasCalendarAccount } from "../../store/selectors";
@@ -14,9 +15,14 @@ import { setOutlookCalendarEnabled } from "../../store/services/outlookCalendarL
 import { getStorageValue, LAST_SELECTED_CALENDAR_KEY } from "../../store/services/storage";
 import { fetchEventForEdit } from "../../store/services";
 import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
-import { buildCalendarAccounts, findCalendarAccount } from "./calendarAccounts";
+import { buildCalendarAccounts, findCalendarAccount, isWritableCalendar } from "./calendarAccounts";
 import CreateEventSheet from "./index";
-import { OPEN_CREATE_EVENT, OPEN_EDIT_EVENT } from "./createEventEvents";
+import {
+  OPEN_CREATE_EVENT,
+  OPEN_DUPLICATE_EVENT,
+  OPEN_EDIT_EVENT,
+  SHOW_APP_TOAST,
+} from "./createEventEvents";
 import { createFormFromEvent } from "./editEventForm";
 import { formatDate } from "./formatters";
 import { fill } from "./repeatLabels";
@@ -41,7 +47,20 @@ const getContacts = (events) => {
     .map(([email]) => email);
 };
 
+// A copy starts from the original's form, minus what can't carry over: the
+// files already on it (those belong to the original) — and, when the
+// original sits on a calendar the user can't add to (someone else's shared
+// one), it lands on the account's first writable calendar instead.
+const createDuplicateForm = (event, full, account) => {
+  const form = createFormFromEvent(event, full);
+  const calendar = account?.allCalendars.find(({ id }) => id === form.calendarId);
+  const calendarId =
+    calendar && !isWritableCalendar(calendar) ? account.writableCalendars[0]?.id ?? null : form.calendarId;
+  return { ...form, calendarId, existingAttachments: [] };
+};
+
 const getToastText = (toast, t, language) => {
+  if (toast.text) return toast.text;
   if (toast.attachmentsFailed) {
     return t(toast.isUpdate ? "eventUpdatedAttachmentsFailed" : "eventCreatedAttachmentsFailed");
   }
@@ -69,7 +88,11 @@ const CreatedToast = ({ toast, onDone }) => {
         exit={{ opacity: 0, y: 8 }}
         className="flex max-w-full items-center gap-2 rounded-full bg-gray-900/90 py-2 pl-3 pr-4 text-[13px] font-medium text-white shadow-lg backdrop-blur dark:bg-slate-100/95 dark:text-slate-900"
       >
-        <CheckedRoundedIcon width={16} height={16} className="shrink-0 text-green-400 dark:text-green-600" />
+        {toast.tone === "error" ? (
+          <WarningIcon width={16} height={16} className="shrink-0 text-amber-400 dark:text-amber-600" />
+        ) : (
+          <CheckedRoundedIcon width={16} height={16} className="shrink-0 text-green-400 dark:text-green-600" />
+        )}
         <span className="truncate">{getToastText(toast, t, language)}</span>
       </motion.div>
     </div>
@@ -131,9 +154,10 @@ const CreateEventHost = ({
 
   // The list's copy of an event is only a summary (an Outlook one has just a
   // preview of its body), so the sheet opens on a loading state while the
-  // full event is fetched, and the form is filled from that.
-  const loadEditEvent = useCallback(async (event) => {
-    setEditState({ status: "loading", event });
+  // full event is fetched, and the form is filled from that. `mode` is
+  // "edit", or "duplicate" for a new event seeded from this one.
+  const loadEditEvent = useCallback(async (event, mode = "edit") => {
+    setEditState({ status: "loading", event, mode });
     try {
       const full = await fetchEventForEdit({
         provider: event.provider,
@@ -141,16 +165,22 @@ const CreateEventHost = ({
         calendarId: event.calendarId,
         accountId: event.accountId,
       });
+      const initialForm =
+        mode === "duplicate"
+          ? createDuplicateForm(
+              event,
+              full,
+              findCalendarAccount(calendarAccounts, event.provider, event.accountId),
+            )
+          : createFormFromEvent(event, full);
       setEditState((current) =>
-        current?.event === event
-          ? { status: "ready", event, full, initialForm: createFormFromEvent(event, full) }
-          : current,
+        current?.event === event ? { status: "ready", event, full, initialForm, mode } : current,
       );
     } catch (error) {
       console.log("Unable to load event for editing:", error);
-      setEditState((current) => (current?.event === event ? { status: "error", event } : current));
+      setEditState((current) => (current?.event === event ? { status: "error", event, mode } : current));
     }
-  }, []);
+  }, [calendarAccounts]);
 
   useEffect(() => {
     const handleOpenEdit = (e) => {
@@ -159,8 +189,21 @@ const CreateEventHost = ({
       setIsOpen(true);
       loadEditEvent(event);
     };
+    const handleOpenDuplicate = (e) => {
+      const event = e.detail?.event;
+      if (!event || !findCalendarAccount(calendarAccounts, event.provider, event.accountId)) return;
+      setIsOpen(true);
+      loadEditEvent(event, "duplicate");
+    };
+    const handleToast = (e) => setToast({ ...e.detail, date: Date.now() });
     window.addEventListener(OPEN_EDIT_EVENT, handleOpenEdit);
-    return () => window.removeEventListener(OPEN_EDIT_EVENT, handleOpenEdit);
+    window.addEventListener(OPEN_DUPLICATE_EVENT, handleOpenDuplicate);
+    window.addEventListener(SHOW_APP_TOAST, handleToast);
+    return () => {
+      window.removeEventListener(OPEN_EDIT_EVENT, handleOpenEdit);
+      window.removeEventListener(OPEN_DUPLICATE_EVENT, handleOpenDuplicate);
+      window.removeEventListener(SHOW_APP_TOAST, handleToast);
+    };
   }, [calendarAccounts, loadEditEvent]);
 
   // Land on the day the event was created for and reload its month, so the
@@ -230,7 +273,7 @@ const CreateEventHost = ({
         onClose={() => setIsOpen(false)}
         onCreated={handleCreated}
         editState={editState}
-        onRetryEdit={() => editState && loadEditEvent(editState.event)}
+        onRetryEdit={() => editState && loadEditEvent(editState.event, editState.mode)}
         onSaved={handleSaved}
         selectedDate={openedOnDate}
         initialRange={openedRange}

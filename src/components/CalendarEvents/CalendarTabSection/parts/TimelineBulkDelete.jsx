@@ -142,7 +142,6 @@ export const BulkDeleteAlert = ({
   events,
   isOpen,
   setIsOpen,
-  selectedDate,
   dateLabel,
   onDeleted,
 }) => {
@@ -171,7 +170,7 @@ export const BulkDeleteAlert = ({
   const confirm = () => {
     if (isDeleting) return;
     setIsDeleting(true);
-    deleteSelectedEvents(events, { scope, selectedDate, year, month }).finally(() => {
+    deleteSelectedEvents(events, { scope, year, month }).finally(() => {
       setIsDeleting(false);
       setIsOpen(false);
       onDeleted();

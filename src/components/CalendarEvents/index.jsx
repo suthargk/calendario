@@ -18,6 +18,7 @@ import {
 import CalendarSearchBar from './CalendarSearchBar';
 import CalendarTabSection from './CalendarTabSection';
 import CalendarListSection from './CalendarTabSection/CalendarListSection';
+import MonthSyncStatus from './MonthSyncStatus';
 
 const getScrollWithTimeValue = () => {
   return localStorage.getItem(SCROLL_WITH_TIME_STORAGE_KEY) === "true";
@@ -88,6 +89,7 @@ const CalendarEvents = ({
         onOpenSearch={onOpenSearch}
       />
       <CalendarTabSection tabActive={tabActive} handleTab={handleTab} />
+      <MonthSyncStatus />
       <CalendarListSection
         tabActive={tabActive}
         isEventSectionLoading={isEventSectionLoading}

@@ -1,6 +1,7 @@
 import { fetchEventsAPI } from "../../../../store/services/utils";
 import {
   deleteEventInScope,
+  getOccurrenceStart,
   removeEventsFromStore,
 } from "../CalendarEventCard/EventCardDetail/parts/useDeleteEvent";
 
@@ -9,25 +10,25 @@ import {
 // which deletes just the occurrence by its own id (events.list is expanded
 // with singleEvents=true, and Outlook's occurrences carry their own id too),
 // leaving the rest of the series. A series is only cut short once, however
-// many of its occurrences were picked.
+// many of its occurrences were picked — from the earliest of them, so
+// every picked occurrence goes.
 //
-// Every selected item is gone whatever the scope (it's on `selectedDate`,
-// where "this and following" starts), so each can come out of the store
-// straight away; the background refresh afterwards takes care of the
-// series' other dates and puts back anything the server refused.
-export const deleteSelectedEvents = async (
-  events,
-  { scope = "this_event", selectedDate, year, month },
-) => {
+// Every selected item is gone whatever the scope, so each can come out of
+// the store straight away; the background refresh afterwards takes care of
+// the series' other dates and puts back anything the server refused.
+export const deleteSelectedEvents = async (events, { scope = "this_event", year, month }) => {
   const seenSeries = new Set();
-  const deletions = events.flatMap((event) => {
+  const earliestFirst = [...events].sort(
+    (a, b) => getOccurrenceStart(a).valueOf() - getOccurrenceStart(b).valueOf(),
+  );
+  const deletions = earliestFirst.flatMap((event) => {
     if (!event.recurringEventId) {
-      return [deleteEventInScope({ event, scope: "this_event", selectedDate })];
+      return [deleteEventInScope({ event, scope: "this_event" })];
     }
     const seriesKey = `${event.accountId || ""}:${event.recurringEventId}`;
     if (scope !== "this_event" && seenSeries.has(seriesKey)) return [];
     seenSeries.add(seriesKey);
-    return [deleteEventInScope({ event, scope, selectedDate })];
+    return [deleteEventInScope({ event, scope })];
   });
 
   const results = await Promise.allSettled(deletions);

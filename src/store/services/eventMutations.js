@@ -60,14 +60,17 @@ export const deleteFollowingEvents = ({
   eventId,
   calendarId = "primary",
   provider = "google",
-  untilDate,
+  // Outlook: the occurrence the series should end before, and its local date.
+  occurrenceId,
+  occurrenceDate,
   accountId = DEFAULT_ACCOUNT_ID,
 }) => {
   if (provider === "outlook") {
     return deleteFollowingOutlookEvents({
       setIsLoading,
       seriesMasterId: eventId,
-      untilDate,
+      occurrenceId,
+      occurrenceDate,
       accountId,
     });
   }

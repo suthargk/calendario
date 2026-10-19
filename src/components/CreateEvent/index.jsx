@@ -162,7 +162,7 @@ const PANEL_TRANSITION = { type: "spring", damping: 34, stiffness: 380 };
 // The sheet while an event opened for editing loads, or if it couldn't be.
 // Same panel as the form, which then takes its place without sliding in
 // again.
-const EditLoadingContent = ({ status, onRetry, onClose }) => {
+const EditLoadingContent = ({ status, title, onRetry, onClose }) => {
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -185,7 +185,7 @@ const EditLoadingContent = ({ status, onRetry, onClose }) => {
       <motion.div
         role="dialog"
         aria-modal="true"
-        aria-label={t("editEvent")}
+        aria-label={title}
         aria-busy={status === "loading"}
         initial={PANEL_ENTER}
         animate={{ y: 0 }}
@@ -196,7 +196,7 @@ const EditLoadingContent = ({ status, onRetry, onClose }) => {
         <div className="flex h-5 shrink-0 items-center justify-center">
           <span className="h-1 w-9 rounded-full bg-gray-300 dark:bg-slate-600" />
         </div>
-        <SheetHeader title={t("editEvent")} onClose={onClose} closeLabel={t("close")} />
+        <SheetHeader title={title} onClose={onClose} closeLabel={t("close")} />
         <SheetBody className="flex flex-col items-center justify-center gap-2 text-center">
           {status === "loading" ? (
             <>
@@ -232,6 +232,7 @@ const SheetContent = ({
   onClose,
   onCreated,
   editing,
+  seedForm,
   onSaved,
 }) => {
   const { t, language } = useTranslation();
@@ -243,7 +244,8 @@ const SheetContent = ({
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
     editing
       ? editing.initialForm
-      : createInitialForm({
+      : seedForm ||
+        createInitialForm({
           selectedDate,
           initialRange,
           ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
@@ -424,8 +426,8 @@ const SheetContent = ({
         role="dialog"
         aria-modal="true"
         aria-label={t(isEditing ? "editEvent" : "createEvent")}
-        // An edit's panel is already up (see EditLoadingContent).
-        initial={isEditing ? false : PANEL_ENTER}
+        // An edit's (or a copy's) panel is already up (see EditLoadingContent).
+        initial={isEditing || seedForm ? false : PANEL_ENTER}
         animate={{ y: 0 }}
         exit={PANEL_ENTER}
         transition={PANEL_TRANSITION}
@@ -518,8 +520,13 @@ const SheetContent = ({
 // draft lives in SheetContent, which only mounts while open, so every open
 // starts from fresh defaults — or, editing, from the event (`editState`, see
 // CreateEventHost).
+//
+// A duplicate (`editState.mode === "duplicate"`) loads the same way but then
+// opens as a new event seeded from the original's form.
 const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentProps }) => {
+  const { t } = useTranslation();
   const isEditLoading = editState && editState.status !== "ready";
+  const isDuplicate = editState?.mode === "duplicate";
 
   return createPortal(
     <AnimatePresence>
@@ -533,12 +540,18 @@ const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentP
           className="absolute inset-0 z-30"
         >
           {isEditLoading ? (
-            <EditLoadingContent status={editState.status} onRetry={onRetryEdit} onClose={onClose} />
+            <EditLoadingContent
+              status={editState.status}
+              title={t(isDuplicate ? "duplicateEvent" : "editEvent")}
+              onRetry={onRetryEdit}
+              onClose={onClose}
+            />
           ) : (
             <SheetContent
-              key={editState ? `edit-${editState.event.id}` : "create"}
+              key={editState ? `${editState.mode}-${editState.event.id}` : "create"}
               {...contentProps}
-              editing={editState}
+              editing={isDuplicate ? null : editState}
+              seedForm={isDuplicate ? editState.initialForm : null}
               onClose={onClose}
             />
           )}

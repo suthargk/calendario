@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 
-import store from "../store/reducers";
-import { fetchEvents, fetchHolidays, restoreProviderAccounts } from "../store/services";
-import { fetchEventsAPI, fetchHolidayAPI } from "../store/services/utils";
+import { restoreProviderAccounts } from "../store/services";
+import { startMonthSync, subscribeMonthLoading } from "../store/services/monthEvents";
 import { hydratedFromSnapshot } from "../store/snapshot";
 
-const noop = () => {};
-
 // Restores every connected Google/Outlook/Zoom account on mount, hydrates
-// Redux with them, and kicks off the initial events/holidays fetches. Drives
+// Redux with them, and starts the month cache's fetching. Drives
 // the three loading flags the app's top-level render branches on (app
 // loader vs. login vs. calendar).
 //
@@ -31,39 +28,29 @@ export default function useAuthBootstrap() {
   // on the loading skeleton the popup shows on every open. Each restore
   // catches its own errors and never rejects.
   const getAuth = async () => {
-    const [isGoogleSignedIn, isOutlookSignedIn, isZoomSignedIn] = await Promise.all([
+    await Promise.all([
       restoreProviderAccounts("google"),
       restoreProviderAccounts("outlook"),
       restoreProviderAccounts("zoom"),
     ]);
-    const isAnySignedIn = isGoogleSignedIn || isOutlookSignedIn || isZoomSignedIn;
-
-    if (hydratedFromSnapshot.events) {
-      // Already showing cached events: refresh whichever month is on screen
-      // by now (the user may have moved on while this was restoring), with
-      // no-op setters so nothing flips back to a skeleton.
-      const { year, month } = store.getState().calendar;
-      if (isAnySignedIn) fetchEventsAPI(year, month, noop);
-      if (isGoogleSignedIn) fetchHolidayAPI(year, month, noop);
-    } else {
-      // Holidays are Google-only — without a Google account nothing would
-      // ever clear this flag, leaving the skeleton (which renders while
-      // either section is loading) stuck forever.
-      if (isGoogleSignedIn) {
-        fetchHolidays({ setIsHolidaySectionLoading });
-      } else {
-        setIsHolidaySectionLoading(false);
-      }
-
-      if (isAnySignedIn) {
-        fetchEvents({ setIsEventSectionLoading }).catch((error) =>
-          console.error("Error fetching events:", error),
-        );
-      }
-    }
-
+    // Accounts are usable now — let the month cache fetch whichever month
+    // is on screen by now (the user may have moved on while this was
+    // restoring), then its neighbours.
+    startMonthSync();
     setIsAppLoading(false);
   };
+
+  // Each section shows its skeleton only while the cache has nothing at all
+  // for the month on screen — a cached month (even a stale one being
+  // refreshed) shows straight away.
+  useEffect(
+    () =>
+      subscribeMonthLoading(({ events, holidays }) => {
+        setIsEventSectionLoading(events);
+        setIsHolidaySectionLoading(holidays);
+      }),
+    [],
+  );
 
   useEffect(() => {
     getAuth();

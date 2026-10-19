@@ -31,22 +31,40 @@ export default function useMoreOptionMenu() {
     const buttonRect = buttonEl.getBoundingClientRect();
     const menuHeight = menuEl.offsetHeight;
     const menuWidth = menuEl.offsetWidth;
-    const gap = 6;
+    const gap = 10;
+    const edge = 8;
 
-    const spaceBelow = boundsRect.bottom - buttonRect.bottom;
-    const openUpward =
-      spaceBelow < menuHeight + gap &&
-      buttonRect.top - boundsRect.top > menuHeight + gap;
+    const spaceBelow = boundsRect.bottom - buttonRect.bottom - gap - edge;
+    const spaceAbove = buttonRect.top - boundsRect.top - gap - edge;
+    const openUpward = spaceBelow < menuHeight && spaceAbove > spaceBelow;
 
+    // Hung so its caret sits under the button, with most of the menu to the
+    // button's left, then nudged back inside the panel.
+    const buttonCenter = buttonRect.left + buttonRect.width / 2;
+    const left = Math.min(
+      Math.max(boundsRect.left + edge, buttonCenter - menuWidth + 32),
+      boundsRect.right - edge - menuWidth,
+    );
+
+    // Anchored by its bottom edge when it opens upward, so a taller page of
+    // the menu (the calendar list) grows away from the button, not over it.
     setMoreOptionMenuPosition({
-      top: openUpward
-        ? buttonRect.top - menuHeight - gap
-        : buttonRect.bottom + gap,
-      left: Math.max(boundsRect.left + 8, buttonRect.right - menuWidth),
+      ...(openUpward
+        ? { bottom: window.innerHeight - buttonRect.top + gap }
+        : { top: buttonRect.bottom + gap }),
+      left,
+      caretLeft: buttonCenter - left,
+      maxHeight: Math.max(openUpward ? spaceAbove : spaceBelow, 160),
       openUpward,
     });
 
-    const closeOnScroll = () => setIsMoreOptionOpen(false);
+    // The page scrolling would leave the menu hanging off its button — but
+    // the menu's own list scrolling (or resetting when it changes page) is
+    // just the menu being used.
+    const closeOnScroll = (e) => {
+      if (menuEl.contains(e.target)) return;
+      setIsMoreOptionOpen(false);
+    };
     window.addEventListener("scroll", closeOnScroll, true);
 
     return () => window.removeEventListener("scroll", closeOnScroll, true);

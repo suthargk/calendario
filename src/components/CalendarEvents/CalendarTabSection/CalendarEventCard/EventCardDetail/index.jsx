@@ -6,15 +6,15 @@ import { connect } from "react-redux";
 
 import VideoCameraOutlineIcon from "../../../../../assets/icons/VideoCameraOutlineIcon";
 import { useTranslation } from "../../../../../i18n";
-import { getUserSelectedDate } from "../../../../../store/selectors";
 import EventDetailOverlay from "../../../../common/EventDetailOverlay";
-import { openEditEvent } from "../../../../CreateEvent/createEventEvents";
+import { openDuplicateEvent, openEditEvent } from "../../../../CreateEvent/createEventEvents";
 import useCanEditEvent from "../../../../CreateEvent/useCanEditEvent";
 import EventCardDeleteAlert from "./parts/EventCardDeleteAlert";
 import EventCardInfoRows from "./parts/EventCardInfoRows";
 import EventCardMoreMenu from "./parts/EventCardMoreMenu";
 import useDeleteEvent from "./parts/useDeleteEvent";
 import useMoreOptionMenu from "./parts/useMoreOptionMenu";
+import useMoveEvent from "./parts/useMoveEvent";
 
 const EventCardDetail = ({
   event,
@@ -31,7 +31,6 @@ const EventCardDetail = ({
   description,
   attachments,
   meetingStatus,
-  userSelectedFullDate,
   currentYear,
   currentMonth,
   rsvpSection,
@@ -72,8 +71,15 @@ const EventCardDetail = ({
 
   const canEdit = useCanEditEvent(event);
   const moreMenu = useMoreOptionMenu();
+  const moveEvent = useMoveEvent(event, canEdit);
+  // A copy is a new event in the user's own calendar, so any Google or
+  // Outlook event can be duplicated — Zoom meetings have no calendar to
+  // copy into, and a placeholder still being saved has nothing to copy yet.
+  const canDuplicate =
+    (event.provider === "google" || event.provider === "outlook") &&
+    event.status !== "cancelled" &&
+    !event.isPending;
   const deleteFlow = useDeleteEvent({
-    userSelectedFullDate,
     currentYear,
     currentMonth,
   });
@@ -86,9 +92,13 @@ const EventCardDetail = ({
         moreOptionMenuPosition={moreMenu.moreOptionMenuPosition}
         moreOptionButtonRef={moreMenu.moreOptionButtonRef}
         moreOptionMenuRef={moreMenu.moreOptionMenuRef}
+        event={event}
         onShowDetail={() => setIsEventDetailOverlayOpen(true)}
         onRequestEdit={canEdit ? () => openEditEvent(event) : undefined}
+        onRequestDuplicate={canDuplicate ? () => openDuplicateEvent(event) : undefined}
         onRequestDelete={() => deleteFlow.setIsAlertOverlayOpen(true)}
+        moveTargets={moveEvent.targets}
+        onMoveToCalendar={moveEvent.move}
       />
 
       <EventCardInfoRows
@@ -184,7 +194,6 @@ const mapStateToProps = (state) => {
   return {
     currentYear: state.calendar.year,
     currentMonth: state.calendar.month,
-    userSelectedFullDate: getUserSelectedDate(state),
   };
 };
 

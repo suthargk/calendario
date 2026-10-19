@@ -7,7 +7,6 @@ import React, {
 } from "react";
 import SettingIcon from "../../assets/icons/SettingIcon";
 import FullCalendarIcon from "../../assets/icons/FullCalendarIcon";
-import { fetchEventsAPI, fetchHolidayAPI } from "../../store/services/utils";
 import { connect } from "react-redux";
 import { RESET_CURRENT_TIME } from "../../store/actions";
 import dayjs from "dayjs";
@@ -37,7 +36,6 @@ const CalendarHeader = ({
 }) => {
   const { t } = useTranslation();
   const { accentColor } = useContext(AccentColorContext);
-  const { month: currentMonth, year: currentYear } = currentFullDate;
   const [isFullCalendar, setIsFullCalendar] = useState(false);
   const [onFullCalendarMoveOver, setOnFullCalendarMoveOver] = useState(false);
   const [onSettingMouseOver, setOnSettingMouseOver] = useState(false);
@@ -77,13 +75,6 @@ const CalendarHeader = ({
   const handleToday = () => {
     setReset(Math.random());
     dispatch({ type: RESET_CURRENT_TIME });
-
-    const todaysMonth = dayjs().month();
-    const todaysYear = dayjs().year();
-    if (!(currentMonth === todaysMonth && currentYear === todaysYear)) {
-      fetchEventsAPI(todaysYear, todaysMonth, setIsEventSectionLoading);
-      fetchHolidayAPI(todaysYear, todaysMonth, setIsHolidaySectionLoading);
-    }
   };
 
   return (

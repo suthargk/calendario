@@ -13,7 +13,7 @@ import EventCardCalendarAttendeesRow from "./parts/EventCardCalendarAttendeesRow
 import EventCardHeaderRow from "./parts/EventCardHeaderRow";
 import EventCardOngoingBanner from "./parts/EventCardOngoingBanner";
 import EventCardRsvpPrompt from "./parts/EventCardRsvpPrompt";
-import { PopupHeader } from "./parts/PopupParts";
+import { PopupHeader, SelectedEventFrame } from "./parts/PopupParts";
 import useEventCardRsvp from "./parts/useEventCardRsvp";
 import useEventCardTiming from "./parts/useEventCardTiming";
 import RsvpOverlay from "./RsvpOverlay";
@@ -26,9 +26,12 @@ const CalendarEventCard = ({
   isNextUpcoming,
   onEventDetailOverlayClose,
   // "popup" is the event shown on its own inside an overlay: no card frame or
-  // chevron, plus whatever `extraSections` adds.
+  // chevron, plus whatever `extraSections` adds. `isGrouped`: other events
+  // share its time (listed by the popup), so its own cards get framed as the
+  // selected one.
   layout = "card",
   extraSections = null,
+  isGrouped = false,
   currentYear,
   currentMonth,
   dispatch,
@@ -91,15 +94,8 @@ const CalendarEventCard = ({
   );
 
   if (layout === "popup") {
-    return (
-      <div className="space-y-3">
-        <PopupHeader
-          provider={provider}
-          summary={summary}
-          start={start}
-          startTimeFormat={timing.startTimeFormat}
-          endTimeFormat={timing.endTimeFormat}
-        />
+    const popupCards = (
+      <>
         <CalendarInfoSection event={event} />
         <EventCardDetail
           event={event}
@@ -120,6 +116,23 @@ const CalendarEventCard = ({
           setIsEventSectionLoading={setIsEventSectionLoading}
           rsvpSection={rsvpSection}
         />
+      </>
+    );
+
+    return (
+      <div className="space-y-3">
+        <PopupHeader
+          provider={provider}
+          summary={summary}
+          start={start}
+          startTimeFormat={timing.startTimeFormat}
+          endTimeFormat={timing.endTimeFormat}
+        />
+        {isGrouped ? (
+          <SelectedEventFrame>{popupCards}</SelectedEventFrame>
+        ) : (
+          popupCards
+        )}
         {extraSections}
         {rsvpOverlay}
       </div>

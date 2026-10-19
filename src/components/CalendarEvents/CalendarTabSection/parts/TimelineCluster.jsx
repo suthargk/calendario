@@ -1,18 +1,19 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 
 import CheckedIcon from "../../../../assets/icons/CheckedIcon";
 import CloseSolidIcon from "../../../../assets/icons/CloseSolidIcon";
-import AttendeeOutlineIcon from "../../../../assets/icons/AttendeeOutlineIcon";
 import NextChevron from "../../../../assets/icons/NextChevron";
 import VideoCameraIcon from "../../../../assets/icons/VideoCameraIcon";
-import { getEventLeftBorderColorClass } from "../../../../color";
+import useCalendarInfo, { getCalendarDisplayName } from "../../../../hooks/useCalendarInfo";
 import useTimeFormat from "../../../../hooks/useTimeFormat";
 import { useTranslation } from "../../../../i18n";
 import { formatEventDateTime } from "../../../../utils/timeFormat";
-import { POPUP_CARD_CLASS } from "../CalendarEventCard/parts/PopupParts";
+import BackButton from "../../../common/BackButton";
+import useAccentClasses from "../../../common/useAccentClasses";
+import { fill } from "../../../CreateEvent/repeatLabels";
 import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 import { HATCH_CLASS, isJoinable, useEventLook } from "./timelineEventLook";
 import { COLUMN_GAP } from "./timelineLayout";
@@ -511,59 +512,141 @@ export const TimelineCluster = ({
   );
 };
 
-const ListRow = ({ index, event, onClick }) => {
+const PROVIDER_CALENDAR_NAMES = {
+  google: "Google Calendar",
+  outlook: "Outlook Calendar",
+  zoom: "Zoom",
+};
+
+// One event in the overlapping-events sheet: its calendar's color down the
+// edge, the provider's logo, title, time and which calendar it's on.
+const ListRow = ({ event, onClick }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
-  const { color, summary, provider } = event;
+  const calendar = useCalendarInfo(event.calendarId, event.provider, event.accountId);
+  const color = event.calendarColor || calendar?.backgroundColor || "#4285F4";
+  const calendarName = calendar ? getCalendarDisplayName(calendar, t) : null;
+  const source = [PROVIDER_CALENDAR_NAMES[event.provider] || PROVIDER_CALENDAR_NAMES.google, calendarName]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <motion.button whileTap={PRESS}
+    <motion.button
+      whileTap={PRESS}
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-xl border border-l-4 border-gray-200 bg-gray-50 p-3 text-left transition-colors hover:bg-gray-100 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-slate-900 ${getEventLeftBorderColorClass(color, false)}`}
+      style={{ borderLeftColor: color }}
+      className="flex w-full items-center gap-3 rounded-xl border border-l-4 border-gray-200 bg-white p-2.5 text-left transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:bg-slate-900"
     >
-      <span className="w-3 shrink-0 text-center text-[11px] text-gray-500 dark:text-slate-400">
-        {index + 1}
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-slate-800">
+        <ProviderIcon provider={event.provider} size={22} />
       </span>
-      <ProviderIcon provider={provider} size={16} />
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-xs font-medium leading-snug text-gray-900 dark:text-slate-50">
-          {summary || t("noTitle")}
+        <span className="block truncate text-[13px] font-semibold text-gray-900 dark:text-slate-50">
+          {event.summary || t("noTitle")}
         </span>
-        <span className="mt-0.5 block text-[11px] text-gray-500 dark:text-slate-400">
-          {formatRange(event, timeFormat)}
+        <span className="mt-0.5 block truncate text-[11px] text-gray-700 dark:text-slate-300">
+          {event.start.dateTime ? formatRange(event, timeFormat) : t("allDay")}
         </span>
+        <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">{source}</span>
       </span>
       <NextChevron className="h-2.5 w-2.5 shrink-0 text-gray-400 dark:text-slate-500" />
     </motion.button>
   );
 };
 
-// Last card of an event's popup: the way back to the rest of its group.
-const OverlapLinkCard = ({ label, onClick }) => {
+const StackedCalendarsIcon = () => (
+  <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+    <rect x="2" y="4" width="15" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" opacity="0.55" />
+    <path d="M6 2.5v3M13 2.5v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.55" />
+    <rect x="8" y="9" width="16" height="15" rx="3" fill="currentColor" />
+    <path d="M8 13.5h16" stroke="white" strokeOpacity="0.55" strokeWidth="1.4" />
+    <path d="M12 7.5v3M20 7.5v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
+const InfoIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.25" />
+    <path d="M12 11v5.5M12 7.75v.01" />
+  </svg>
+);
+
+// "Tue, Oct 20"
+const formatDay = (dateTime) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(
+    new Date(dateTime),
+  );
+
+// How many other events the popup's footer lists before "View all" takes
+// over — few enough that the footer never crowds out the event above it.
+const OTHER_EVENTS_LIMIT = 2;
+
+// One of the other events at the same time, on a single line: its calendar's
+// color, title and time. Picking it opens its own popup in place of this one.
+const OtherEventRow = ({ event, onClick }) => {
   const { t } = useTranslation();
+  const timeFormat = useTimeFormat();
+  const calendar = useCalendarInfo(event.calendarId, event.provider, event.accountId);
+  const color = event.calendarColor || calendar?.backgroundColor || "#4285F4";
+  const calendarName = calendar ? getCalendarDisplayName(calendar, t) : event.calendarName;
+  const time = event.start.dateTime ? formatRange(event, timeFormat) : t("allDay");
 
   return (
-    <motion.button whileTap={PRESS}
+    <motion.button
+      whileTap={PRESS}
       type="button"
       onClick={onClick}
-      className={`${POPUP_CARD_CLASS} flex w-[calc(100%+1rem)] items-center gap-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-600/60`}
+      title={[event.summary || t("noTitle"), time, calendarName].filter(Boolean).join(" · ")}
+      className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500 dark:border-slate-600/70 dark:bg-slate-700/60 dark:hover:bg-slate-700"
     >
-      <AttendeeOutlineIcon
-        width={20}
-        height={20}
-        className="shrink-0 text-gray-500 dark:text-slate-300"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold text-gray-900 dark:text-slate-50">
-          {label}
-        </span>
-        <span className="block text-xs font-light text-gray-500 dark:text-slate-400">
-          {t("viewAllEventsAtThisTime")}
-        </span>
+      <span aria-hidden="true" style={{ backgroundColor: color }} className="h-2 w-2 shrink-0 rounded-full" />
+      <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
+        {event.summary || t("noTitle")}
       </span>
-      <NextChevron className="h-2.5 w-2.5 shrink-0 text-gray-400 dark:text-slate-500" />
+      <span className="shrink-0 text-[10px] tabular-nums text-gray-500 dark:text-slate-400">{time}</span>
+      <NextChevron className="h-2 w-2 shrink-0 text-gray-400 dark:text-slate-500" />
     </motion.button>
+  );
+};
+
+// Pinned under the opened event's popup (outside its scrolling body, so it's
+// always in view): the other events that share its time, each a tap away,
+// and the whole group's list behind "View all".
+const OtherEventsFooter = ({ events, totalCount, onSelectEvent, onShowList }) => {
+  const { t } = useTranslation();
+  const accent = useAccentClasses();
+
+  return (
+    <section
+      aria-labelledby="other-events-heading"
+      className="shrink-0 border-t border-gray-200 bg-gray-50 px-4 pb-3 pt-2.5 dark:border-slate-700 dark:bg-slate-900/50"
+    >
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <h3
+          id="other-events-heading"
+          className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-gray-600 dark:text-slate-300"
+        >
+          <span className="truncate">{t("otherEventsAtThisTime")}</span>
+          <span className="shrink-0 rounded-full bg-gray-200 px-1.5 text-[10px] tabular-nums text-gray-700 dark:bg-slate-700 dark:text-slate-200">
+            {events.length}
+          </span>
+        </h3>
+        <button
+          type="button"
+          onClick={onShowList}
+          className={`flex shrink-0 items-center gap-1 rounded-md px-1 text-[11px] font-semibold transition-opacity hover:opacity-80 ${accent.text} ${accent.focus}`}
+        >
+          {fill(t("viewAllCount"), { n: totalCount })}
+          <NextChevron className="h-1.5 w-1.5" />
+        </button>
+      </div>
+      <div className="space-y-1">
+        {events.slice(0, OTHER_EVENTS_LIMIT).map((event) => (
+          <OtherEventRow key={event.id} event={event} onClick={() => onSelectEvent(event.id)} />
+        ))}
+      </div>
+    </section>
   );
 };
 
@@ -576,9 +659,88 @@ const viewVariants = {
 };
 const VIEW_TRANSITION = { duration: 0.18, ease: "easeOut" };
 
+// A scrolling body between a fixed header and footer.
+const ScrollPane = ({ header, footer, bodyClassName = "", scrollRef, children }) => (
+  <>
+    {header && <div className="shrink-0">{header}</div>}
+    <div ref={scrollRef} className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}>
+      {children}
+    </div>
+    {footer && <div className="shrink-0">{footer}</div>}
+  </>
+);
+
+// Below this share of the event's title block still in view, its title
+// moves up into the sheet's header.
+const TITLE_VISIBLE_RATIO = 0.35;
+
+// One event of a group, inside the sheet: Back and close above its card and
+// the other events pinned below. Once the card's own title and time scroll
+// out of view, a compact copy of them glides into the header between Back
+// and close, and back out when the title returns.
+const EventSheetView = ({ event, onBack, closeButton, footer, children }) => {
+  const { t } = useTranslation();
+  const timeFormat = useTimeFormat();
+  const scrollRef = useRef(null);
+  const [isTitleHidden, setIsTitleHidden] = useState(false);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const title = scroller?.querySelector("[data-popup-title]");
+    if (!title) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsTitleHidden(entry.intersectionRatio < TITLE_VISIBLE_RATIO),
+      { root: scroller, threshold: [0, TITLE_VISIBLE_RATIO, 1] },
+    );
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [event.id]);
+
+  return (
+    <ScrollPane
+      scrollRef={scrollRef}
+      bodyClassName="px-6 pb-5 pt-3"
+      header={
+        <div className="grid h-10 grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-1 px-3 pb-1">
+          <BackButton onClick={onBack} className="justify-self-start" />
+          <div className="min-w-0 overflow-hidden text-center" aria-hidden={!isTitleHidden}>
+            <AnimatePresence initial={false}>
+              {isTitleHidden && (
+                <motion.div
+                  key="title"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ duration: 0.18, ease: "easeOut" }}
+                >
+                  <p className="truncate text-[13px] font-semibold leading-tight text-gray-900 dark:text-slate-50">
+                    {event.summary || t("noTitle")}
+                  </p>
+                  <p className="truncate text-[11px] leading-tight text-gray-500 dark:text-slate-400">
+                    {event.start.dateTime ? formatRange(event, timeFormat) : t("allDay")}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          <span className="justify-self-end">{closeButton()}</span>
+        </div>
+      }
+      footer={footer}
+    >
+      {children}
+    </ScrollPane>
+  );
+};
+
+// Pulled down past this many px, the sheet closes.
+const DISMISS_DRAG_PX = 90;
+
 // The list of everything in a cluster — and, once one is picked, that event's
-// full card (timeline cells are too small to expand in place). A lone event
-// opens straight to its card, with no list to go back to.
+// full card (timeline cells are too small to expand in place). A group opens
+// as a bottom sheet: the list, and each event's card in its place, with Back
+// (or Escape) returning to the list and the other events a tap away below the
+// card. A lone event opens straight to its card, centered, with no list.
 export const ClusterOverlay = ({
   events,
   openEventId,
@@ -589,6 +751,8 @@ export const ClusterOverlay = ({
 }) => {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
+  const accent = useAccentClasses();
+  const dragControls = useDragControls();
   const isOpen = events.length > 0;
 
   // The parent empties `events` the moment it closes; keep showing the last
@@ -598,14 +762,21 @@ export const ClusterOverlay = ({
   const shown = lastShown.current;
 
   const selected = shown.events.find((event) => event.id === shown.openEventId);
+  const isGroup = shown.events.length > 1;
   const direction = selected ? 1 : -1;
 
+  // Escape steps back the way the user came: from an event of the group to
+  // the list, from the list (or a lone event) out.
   useEffect(() => {
     if (!isOpen) return undefined;
-    const onKeyDown = (e) => e.key === "Escape" && onClose();
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (selected && isGroup) onShowList();
+      else onClose();
+    };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, selected, isGroup, onShowList, onClose]);
 
   const rangeStart = shown.events[0]?.start.dateTime;
   const rangeEnd = shown.events.reduce(
@@ -614,20 +785,100 @@ export const ClusterOverlay = ({
     shown.events[0]?.end?.dateTime,
   );
 
-  const overlapCountLabel = t("overlappingEventsTitle").replace(
-    "{n}",
-    shown.events.length,
-  );
-
-  const closeButton = (className) => (
+  const closeButton = (className = "") => (
     <button
       type="button"
       aria-label={t("close")}
       onClick={onClose}
-      className={`rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300 ${className}`}
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200 ${className}`}
     >
       <CloseSolidIcon width={16} height={16} />
     </button>
+  );
+
+  const listView = (
+    <ScrollPane
+      bodyClassName="px-4 pb-3 pt-1"
+      header={
+        <div className="flex items-start gap-3 px-4 pb-3 pt-1">
+          <span className={`mt-0.5 shrink-0 ${accent.text}`}>
+            <StackedCalendarsIcon />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-[15px] font-semibold text-gray-900 dark:text-slate-50">
+                {t("overlappingEvents")}
+              </h3>
+              <span className="shrink-0 rounded-full border border-gray-200 bg-gray-50 px-2 py-px text-[11px] text-gray-600 dark:border-slate-600 dark:bg-slate-700/60 dark:text-slate-300">
+                {fill(t("eventsCountPill"), { n: shown.events.length })}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[12px] text-gray-700 dark:text-slate-200">
+              {rangeStart &&
+                `${formatDay(rangeStart)} · ${formatEventDateTime(rangeStart, timeFormat).time} – ${
+                  formatEventDateTime(rangeEnd, timeFormat).time
+                }`}
+            </p>
+            <p className={`mt-0.5 text-[11px] ${accent.text}`}>{t("chooseEventToViewDetails")}</p>
+          </div>
+          {closeButton("-mr-1")}
+        </div>
+      }
+      footer={
+        <p className="mx-4 flex items-center gap-2 border-t border-gray-200 py-3 text-[11px] text-gray-500 dark:border-slate-700 dark:text-slate-400">
+          <InfoIcon />
+          {t("selectEventToOpenDetails")}
+        </p>
+      }
+    >
+      <div className="space-y-2">
+        {shown.events.map((event) => (
+          <ListRow key={event.id} event={event} onClick={() => onSelectEvent(event.id)} />
+        ))}
+      </div>
+    </ScrollPane>
+  );
+
+  const eventView =
+    selected &&
+    (isGroup ? (
+      <EventSheetView
+        event={selected}
+        onBack={onShowList}
+        closeButton={closeButton}
+        footer={
+          <OtherEventsFooter
+            events={shown.events.filter((event) => event.id !== selected.id)}
+            totalCount={shown.events.length}
+            onSelectEvent={onSelectEvent}
+            onShowList={onShowList}
+          />
+        }
+      >
+        {renderDetail(selected, null, { isGrouped: true })}
+      </EventSheetView>
+    ) : (
+      <>
+        {closeButton("absolute right-3 top-3 z-10")}
+        <ScrollPane bodyClassName="p-6">{renderDetail(selected, null)}</ScrollPane>
+      </>
+    ));
+
+  const views = (
+    <AnimatePresence mode="wait" initial={false} custom={direction}>
+      <motion.div
+        key={selected ? selected.id : "list"}
+        custom={direction}
+        variants={viewVariants}
+        initial="enter"
+        animate="center"
+        exit="exit"
+        transition={VIEW_TRANSITION}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {selected ? eventView : listView}
+      </motion.div>
+    </AnimatePresence>
   );
 
   return createPortal(
@@ -639,74 +890,50 @@ export const ClusterOverlay = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onClick={onClose}
-          className="absolute inset-0 z-40 flex items-center justify-center bg-black/30"
+          className={`absolute inset-0 z-40 flex bg-black/40 ${
+            isGroup ? "items-end" : "items-center justify-center"
+          }`}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[90%] w-[340px] flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
-          >
-            <AnimatePresence mode="wait" initial={false} custom={direction}>
-              <motion.div
-                key={selected ? selected.id : "list"}
-                custom={direction}
-                variants={viewVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={VIEW_TRANSITION}
-                className="flex min-h-0 flex-1 flex-col"
+          {isGroup ? (
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={selected ? selected.summary || t("noTitle") : t("overlappingEvents")}
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 34, stiffness: 380 }}
+              drag="y"
+              dragControls={dragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.5 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > DISMISS_DRAG_PX) onClose();
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[88%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-gray-200 bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:border-slate-600/70 dark:bg-slate-800 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)]"
+            >
+              <div
+                onPointerDown={(e) => dragControls.start(e)}
+                className="flex h-5 shrink-0 cursor-grab touch-none items-center justify-center"
               >
-                {selected ? (
-                  <>
-                    {closeButton("absolute right-3 top-3 z-10")}
-                    <div className="min-h-0 flex-1 overflow-y-auto p-6">
-                      {renderDetail(
-                        selected,
-                        shown.events.length > 1 && (
-                          <OverlapLinkCard
-                            label={overlapCountLabel}
-                            onClick={onShowList}
-                          />
-                        ),
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-start justify-between gap-2 border-b border-gray-200 p-4 dark:border-slate-700">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-50">
-                          {overlapCountLabel}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-gray-700 dark:text-slate-300">
-                          {formatEventDateTime(rangeStart, timeFormat).time} –{" "}
-                          {formatEventDateTime(rangeEnd, timeFormat).time}
-                        </p>
-                        <p className="mt-1 text-[11px] text-gray-500 dark:text-slate-400">
-                          {t("overlappingEventsSubtitle")}
-                        </p>
-                      </div>
-                      {closeButton("shrink-0")}
-                    </div>
-                    <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-4">
-                      {shown.events.map((event, index) => (
-                        <ListRow
-                          key={event.id}
-                          index={index}
-                          event={event}
-                          onClick={() => onSelectEvent(event.id)}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </motion.div>
+                <span className="h-1 w-9 rounded-full bg-gray-300 dark:bg-slate-600" />
+              </div>
+              {views}
+            </motion.div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[90%] w-[340px] flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+            >
+              {views}
+            </motion.div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>,

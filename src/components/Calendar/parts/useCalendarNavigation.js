@@ -3,7 +3,6 @@ import { useState } from "react";
 import dayjs from "dayjs";
 
 import { SET_CALENDAR_DATE } from "../../../store/actions";
-import { fetchEventsAPI, fetchHolidayAPI } from "../../../store/services/utils";
 import { getNextMonthDate, getPrevMonthDate } from "../../../utils";
 
 // Browsing months/years here is purely local state — nothing is dispatched
@@ -17,8 +16,6 @@ export default function useCalendarNavigation({
   currentFullDate,
   dispatch,
   onClose,
-  setIsEventSectionLoading,
-  setIsHolidaySectionLoading,
   language,
 }) {
   const [mode, setMode] = useState("month"); // "month" | "year"
@@ -53,15 +50,9 @@ export default function useCalendarNavigation({
 
   const handleSelectDay = ({ date, month, year }) => {
     const target = dayjs(new Date(year, month, date));
+    // Jumping straight to another month loads just that month (and then
+    // its neighbours), never the ones in between — see monthEvents.js.
     dispatch({ type: SET_CALENDAR_DATE, payload: target });
-
-    // The store only holds the currently displayed month, same as the
-    // "go to date" flow in Search — jumping to another month needs a
-    // dedicated refetch.
-    if (month !== currentFullDate.month || year !== currentFullDate.year) {
-      fetchEventsAPI(year, month, setIsEventSectionLoading);
-      fetchHolidayAPI(year, month, setIsHolidaySectionLoading);
-    }
 
     onClose();
   };

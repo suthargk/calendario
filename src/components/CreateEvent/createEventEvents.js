@@ -21,3 +21,17 @@ export const OPEN_EDIT_EVENT = "calendario:open-edit-event";
 // stored — see CreateEventHost, which loads the rest of it).
 export const openEditEvent = (event) =>
   window.dispatchEvent(new CustomEvent(OPEN_EDIT_EVENT, { detail: { event } }));
+
+export const OPEN_DUPLICATE_EVENT = "calendario:open-duplicate-event";
+
+// Opens the sheet as a new event pre-filled from an existing one (its title,
+// times, place, notes, guests and reminders) — created only once saved.
+export const openDuplicateEvent = (event) =>
+  window.dispatchEvent(new CustomEvent(OPEN_DUPLICATE_EVENT, { detail: { event } }));
+
+export const SHOW_APP_TOAST = "calendario:show-app-toast";
+
+// A short confirmation (or, with tone "error", a failure) in the same pill
+// the sheet shows after saving — for actions taken outside the sheet.
+export const showAppToast = (text, tone = "success") =>
+  window.dispatchEvent(new CustomEvent(SHOW_APP_TOAST, { detail: { text, tone } }));

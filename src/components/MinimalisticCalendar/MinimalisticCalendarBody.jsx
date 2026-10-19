@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { connect } from 'react-redux';
@@ -12,6 +12,11 @@ import DayCell from './parts/DayCell';
 import DayStripNavButton from './parts/DayStripNavButton';
 import useTimelineView from '../../hooks/useTimelineView';
 import { STEP_DAY_EVENT } from '../CalendarEvents/CalendarTabSection/parts/useTimelineKeyboard';
+import {
+  getCachedMonthEvents,
+  getMonthCacheRevision,
+  subscribeMonthCache,
+} from '../../store/services/monthEvents';
 import { getEventSortByTime, getSelectedDateEvents } from '../../utils';
 import {
   CELL_HEIGHT,
@@ -75,18 +80,40 @@ const MinimalisticCalendarBody = ({
     return () => window.removeEventListener(STEP_DAY_EVENT, onStep);
   }, []);
 
+  // Bumped whenever the month cache's data changes — a neighbouring month
+  // being prefetched, say.
+  const cacheRevision = useSyncExternalStore(subscribeMonthCache, getMonthCacheRevision);
+
   // Under each date in Timeline view: a dot for a single event, two for
   // several, none for an empty day. Coloured like the event (the first two by
-  // start time). Only the loaded month has events to show, so days spilling
-  // into a neighboring month stay bare until that month is loaded.
+  // start time). Days spilling into a neighbouring month take their events
+  // from the month cache (neighbours are prefetched), so they stay bare only
+  // until that month has been fetched.
   const dotsByIndex = useMemo(() => {
     if (!isTimelineView) return null;
+
+    const neighbours = new Map();
+    const eventsOfMonth = (offset) => {
+      if (offset === 0) return { confirmed: confirmedEventList, cancelled: cancelledEventList };
+      if (!neighbours.has(offset)) {
+        const neighbour = new Date(currentYear, currentMonth + offset, 1);
+        neighbours.set(
+          offset,
+          getCachedMonthEvents(neighbour.getFullYear(), neighbour.getMonth()) || {
+            confirmed: [],
+            cancelled: [],
+          },
+        );
+      }
+      return neighbours.get(offset);
+    };
 
     return prevNextFiveDates.map((dateObj) => {
       const monthOffset = dateObj.isPrevMonthDate ? -1 : dateObj.isNextMonthDate ? 1 : 0;
       const day = new Date(currentYear, currentMonth + monthOffset, dateObj.date);
+      const { confirmed, cancelled } = eventsOfMonth(monthOffset);
       const events = getEventSortByTime(
-        getSelectedDateEvents(confirmedEventList, cancelledEventList, {
+        getSelectedDateEvents(confirmed, cancelled, {
           year: day.getFullYear(),
           month: day.getMonth(),
           date: day.getDate(),
@@ -102,6 +129,7 @@ const MinimalisticCalendarBody = ({
     isTimelineView,
     confirmedEventList,
     cancelledEventList,
+    cacheRevision,
     currentDate,
     currentDay,
     currentMonth,

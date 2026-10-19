@@ -1,7 +1,6 @@
 import dayjs from "dayjs";
 
 import { SET_CALENDAR_DATE } from "../../../store/actions";
-import { fetchEventsAPI, fetchHolidayAPI } from "../../../store/services/utils";
 import SearchResultRow from "../SearchResultRow";
 import { getEventStart, isSearchResultPast, saveRecentSearch } from "../searchUtils";
 
@@ -14,10 +13,7 @@ export default function useSearchPageActions({
   setQuery,
   setRecentSearches,
   dispatch,
-  currentMonth,
-  currentYear,
   setIsEventSectionLoading,
-  setIsHolidaySectionLoading,
   onClose,
   inputRef,
   openEventKey,
@@ -40,10 +36,6 @@ export default function useSearchPageActions({
     if (trimmedQuery) setRecentSearches(saveRecentSearch(trimmedQuery));
     const target = dayjs(getEventStart(event));
     dispatch({ type: SET_CALENDAR_DATE, payload: target });
-    if (target.month() !== currentMonth || target.year() !== currentYear) {
-      fetchEventsAPI(target.year(), target.month(), setIsEventSectionLoading);
-      fetchHolidayAPI(target.year(), target.month(), setIsHolidaySectionLoading);
-    }
     onClose(event.id);
   };
 

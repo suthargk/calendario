@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   OPEN_CREATE_EVENT,
+  OPEN_DUPLICATE_EVENT,
   OPEN_EDIT_EVENT,
 } from "../../../CreateEvent/createEventEvents";
 
@@ -104,9 +105,11 @@ export default function useEventSelection({ eventList, dayKey, scopeRef }) {
   useEffect(() => {
     window.addEventListener(OPEN_CREATE_EVENT, clear);
     window.addEventListener(OPEN_EDIT_EVENT, clear);
+    window.addEventListener(OPEN_DUPLICATE_EVENT, clear);
     return () => {
       window.removeEventListener(OPEN_CREATE_EVENT, clear);
       window.removeEventListener(OPEN_EDIT_EVENT, clear);
+      window.removeEventListener(OPEN_DUPLICATE_EVENT, clear);
     };
   }, [clear]);
 

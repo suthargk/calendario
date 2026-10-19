@@ -11,6 +11,7 @@ import { getEventSortByTime, getSelectedDateEvents } from "../../../../utils";
 import { formatDurationShort, formatEventDateTime } from "../../../../utils/timeFormat";
 import { buildCalendarAccounts, canEditEvent } from "../../../CreateEvent/calendarAccounts";
 import {
+  OPEN_DUPLICATE_EVENT,
   OPEN_EDIT_EVENT,
   openCreateEventWithRange,
   openEditEvent,
@@ -351,12 +352,16 @@ export const TimelineDay = ({
   // Without a clusterId, the one holding eventId.
   const [overlay, setOverlay] = useState(null);
 
-  // Editing an event from its popup: the edit sheet opens underneath it, so
-  // the popup gets out of the way.
+  // Editing (or duplicating) an event from its popup: the sheet opens
+  // underneath it, so the popup gets out of the way.
   useEffect(() => {
     const closeOverlay = () => setOverlay(null);
     window.addEventListener(OPEN_EDIT_EVENT, closeOverlay);
-    return () => window.removeEventListener(OPEN_EDIT_EVENT, closeOverlay);
+    window.addEventListener(OPEN_DUPLICATE_EVENT, closeOverlay);
+    return () => {
+      window.removeEventListener(OPEN_EDIT_EVENT, closeOverlay);
+      window.removeEventListener(OPEN_DUPLICATE_EVENT, closeOverlay);
+    };
   }, []);
 
   // An event opened from outside (picked in search) shows in the popup, as
@@ -972,7 +977,6 @@ export const TimelineDay = ({
           events={selection.selectedEvents}
           isOpen={selection.isConfirmOpen}
           setIsOpen={selection.setIsConfirmOpen}
-          selectedDate={dayKey}
           dateLabel={formatEventDateTime(viewedDay.toDate(), timeFormat).shortDate}
           onDeleted={selection.clear}
         />

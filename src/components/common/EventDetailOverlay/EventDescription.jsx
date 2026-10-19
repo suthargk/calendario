@@ -1,28 +1,16 @@
-import React from "react";
-import FileIcon from "../../../assets/icons/FileIcon";
 import { useTranslation } from "../../../i18n";
+import { CARD, DetailSection } from "./detailUi";
 
 const EventDescription = ({ description }) => {
   const { t } = useTranslation();
-  const htmlFormatDescription = { __html: description };
 
   return (
-    <div className="">
-      <h2 className="font-medium text-xs flex items-center gap-1.5">
-        <FileIcon width={13} height={13} className="text-gray-500 dark:text-slate-400" />
-        {t("description")}
-      </h2>
+    <DetailSection title={t("description")}>
       <div
-        className={`mt-2 bg-gray-50 rounded-lg dark:bg-slate-700 dark:border dark:border-slate-600  ${
-          description.length > 100 ? "overflow-auto max-h-[150px]" : ""
-        }`}
-      >
-        <p
-          className="text-xs text-gray-700 p-2 break-words dark:text-slate-300"
-          dangerouslySetInnerHTML={htmlFormatDescription}
-        />
-      </div>
-    </div>
+        className={`${CARD} px-3 py-2.5 text-[13px] leading-relaxed text-gray-700 [overflow-wrap:anywhere] dark:text-slate-300 [&_a]:text-blue-600 [&_a]:underline [&_a]:underline-offset-2 dark:[&_a]:text-blue-400 [&_b]:font-semibold [&_b]:text-gray-900 dark:[&_b]:text-slate-50 [&_strong]:font-semibold [&_strong]:text-gray-900 dark:[&_strong]:text-slate-50 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5`}
+        dangerouslySetInnerHTML={{ __html: description }}
+      />
+    </DetailSection>
   );
 };
 

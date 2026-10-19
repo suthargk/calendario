@@ -12,7 +12,7 @@ import EventCardDetailItem from "../EventCardDetailItem";
 // invite can reach Google Calendar, with neither API exposing a structured
 // field for that foreign link — so it's identified from the URL itself
 // rather than assumed from `event.provider`.
-const getMeetingProviderLabel = (hangoutLink, provider) =>
+export const getMeetingProviderLabel = (hangoutLink, provider) =>
   hangoutLink?.includes("meet.google.com")
     ? "Google Meet"
     : hangoutLink?.includes("teams.microsoft.com") || hangoutLink?.includes("teams.live.com")

@@ -48,11 +48,12 @@ const CalendarEventCardsList = ({
 
   // Timeline cells are sized to their time slot, so an event's full card opens
   // in an overlay instead of expanding in place.
-  const renderDetail = (event, extraSections) => (
+  const renderDetail = (event, extraSections, { isGrouped = false } = {}) => (
     <CalendarEventCard
       event={event}
       layout="popup"
       extraSections={extraSections}
+      isGrouped={isGrouped}
       handleEventOpen={() => {}}
       isOpen
       isNextUpcoming={false}

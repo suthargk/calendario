@@ -4,6 +4,7 @@ import store from '../reducers';
 import { DEFAULT_ACCOUNT_ID, getAccountEnabledCalendarIds, selectAccount } from '../selectors/accounts';
 import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFailed } from './accountAuth';
 import { extractTeamsMeetingLink, extractZoomMeetingLink } from './meetingLinks';
+import { collectPages } from './pagination';
 
 // Google's Calendar API only ever populates `conferenceData`/`hangoutLink`
 // for its own Meet integration — a Teams invite that lands on a Google
@@ -44,6 +45,7 @@ const buildGoogleEventParams = ({
   maxResults,
   eventTypes,
   expandRecurring,
+  pageToken,
 }) => {
   const params = new URLSearchParams();
 
@@ -63,6 +65,7 @@ const buildGoogleEventParams = ({
   if (q) params.set("q", q);
   if (maxResults) params.set("maxResults", maxResults);
   (eventTypes || []).forEach((type) => params.append("eventTypes", type));
+  if (pageToken) params.set("pageToken", pageToken);
 
   return params;
 };
@@ -90,7 +93,7 @@ export const fetchGoogleEventItems = async ({
     const matchingCalendar = (account?.calendars || []).find((cal) => cal.id === calendarId);
     const calendarColor = matchingCalendar?.backgroundColor || null;
     const calendarName = matchingCalendar?.summary || null;
-    const request = () =>
+    const request = (pageToken) =>
       axios.get(
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/`,
         {
@@ -102,21 +105,28 @@ export const fetchGoogleEventItems = async ({
             maxResults,
             eventTypes,
             expandRecurring,
+            pageToken,
           }),
           signal,
         }
       );
 
     try {
-      let res;
-      try {
-        res = await request();
-      } catch (error) {
-        if (!isUnauthorizedError(error)) throw error;
-        await refreshOnce();
-        res = await request();
-      }
-      const items = (res.data.items || []).map((item) =>
+      // A caller passing `maxResults` wants at most that many; anyone else
+      // wants the whole range, however many pages (250 events each) it
+      // takes — a busy month used to stop silently at the first page.
+      const rawItems = await collectPages(async (pageToken) => {
+        let res;
+        try {
+          res = await request(pageToken);
+        } catch (error) {
+          if (!isUnauthorizedError(error)) throw error;
+          await refreshOnce();
+          res = await request(pageToken);
+        }
+        return { items: res.data.items || [], next: maxResults ? null : res.data.nextPageToken };
+      });
+      const items = rawItems.map((item) =>
         normalizeGoogleEvent(item, calendarId, calendarColor, calendarName, accountId)
       );
       // Google always includes cancelled/deleted tombstones in a

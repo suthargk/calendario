@@ -8,7 +8,7 @@ dayjs.extend(utc);
 // `from ".../store/services"` import keeps working unchanged.
 export { fetchCalendarList, setCalendarEnabled } from './calendarList';
 export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEvent } from './eventMutations';
-export { fetchEvents } from './eventFetch';
+export { fetchEvents, fetchHolidays } from './monthEvents';
 export { createGoogleEvent } from './googleEventCreate';
 export { createOutlookEvent } from './outlookEventCreate';
 export { deleteOutlookEventAttachments, fetchEventForEdit, updateGoogleEvent, updateOutlookEvent } from './eventUpdate';
@@ -21,6 +21,5 @@ export { searchEventItems, searchEventOccurrenceItems } from './eventSearch';
 export { normalizeGoogleEvent, fetchGoogleEventItems } from './googleEventFetch';
 export { dedupeSearchResults, GOOGLE_SEARCH_EVENT_TYPES, searchGoogleEvents, SEARCH_OCCURRENCE_WINDOW_MONTHS } from './googleEventSearch';
 export { isRateLimitError, isUnauthorizedError, sleep, withRateLimitRetry } from './serviceHelpers';
-export { fetchHolidays } from './userProfileAndHolidays';
 export { fetchAccountProfile } from './accountProfiles';
 export { connectAccount, disconnectAccount, ensureAccountToken, loadAccountData, reconnectAccount, restoreProviderAccounts } from './accountConnect';

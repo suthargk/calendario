@@ -128,3 +128,19 @@ export const deleteOutlookEventAttachments = async (eventId, attachmentIds, acco
     );
   }
 };
+
+// events.move: the event leaves `calendarId` for `destination` (another
+// calendar of the same account), keeping its id. Only one-off events the
+// account organizes can move; a recurring event's single occurrence can't.
+// Resolves with the moved event.
+export const moveGoogleEvent = ({ calendarId, eventId, destination, accountId = DEFAULT_ACCOUNT_ID }) =>
+  withAuthRetry(
+    "google",
+    accountId,
+    () =>
+      axios.post(`${googleEventUrl(calendarId, eventId)}/move`, null, {
+        headers: getAuthHeaders("google", accountId),
+        params: { destination, sendUpdates: "none" },
+      }),
+    "event-move-refresh-failed",
+  );
