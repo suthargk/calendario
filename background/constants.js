@@ -6,7 +6,7 @@
 /* exported ACCESS_TOKEN_KEY, ENABLED_CALENDAR_IDS_KEY, OUTLOOK_ACCESS_TOKEN_KEY,
    OUTLOOK_REFRESH_TOKEN_KEY, OUTLOOK_TOKEN_EXPIRES_AT_KEY,
    OUTLOOK_ENABLED_CALENDAR_IDS_KEY, OUTLOOK_LOGIN_HINT_KEY, TIME_FORMAT_KEY,
-   OPEN_MODE_KEY, OUTLOOK_AUTHORIZE_ENDPOINT, OUTLOOK_TOKEN_ENDPOINT,
+   OPEN_MODE_KEY, DEFAULT_OPEN_MODE, OUTLOOK_AUTHORIZE_ENDPOINT, OUTLOOK_TOKEN_ENDPOINT,
    OUTLOOK_SCOPES, ZOOM_ACCESS_TOKEN_KEY, ZOOM_REFRESH_TOKEN_KEY,
    ZOOM_TOKEN_EXPIRES_AT_KEY, ZOOM_USER_ID_KEY, ZOOM_AUTHORIZE_ENDPOINT,
    ZOOM_TOKEN_ENDPOINT, ZOOM_SCOPES, POLL_TICK_MESSAGE_TYPE, BADGE_ALARM_NAME,
@@ -41,6 +41,7 @@ const OUTLOOK_LOGIN_HINT_KEY = "outlook_login_hint";
 const TIME_FORMAT_KEY = "time_format"; // "12" | "24" — mirrors src/utils/timeFormat.js
 const LANGUAGE_KEY = "language"; // mirrors LANGUAGE_STORAGE_KEY in src/i18n/index.jsx (copied over by useTranslation)
 const OPEN_MODE_KEY = "open_mode"; // "popup" | "sidepanel" — mirrors src/components/Setting/Appearance/OpenMode.jsx
+const DEFAULT_OPEN_MODE = "sidepanel"; // used until the user picks one in Settings
 const OUTLOOK_AUTHORIZE_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const OUTLOOK_TOKEN_ENDPOINT =

@@ -10,7 +10,7 @@ const applyOpenMode = async () => {
   // chrome.sidePanel requires Chrome 114+; on older versions stay a popup.
   if (!chrome.sidePanel) return;
 
-  const mode = await getStorageValue(OPEN_MODE_KEY, "popup");
+  const mode = await getStorageValue(OPEN_MODE_KEY, DEFAULT_OPEN_MODE);
 
   // The manifest is the single source of truth for where index.html lives:
   // "./dist/index.html" when the repo root is loaded unpacked during dev,

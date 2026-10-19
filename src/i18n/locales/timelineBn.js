@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "এই খালি সময়ে একটি ইভেন্ট তৈরি করুন",
   noBreakBefore: "এই ইভেন্টের আগে কোনো বিরতি নেই",
   calendarsLegend: "ক্যালেন্ডার",
+  timelineLoadingEvents: "ইভেন্ট লোড হচ্ছে…",
 };

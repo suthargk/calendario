@@ -19,6 +19,8 @@ const EXTEND_FAST_AFTER_MS = 1000;
 const MAX_EXTEND_MINUTES = 24 * 60;
 // A double click creates a slot this long, starting where you clicked.
 const DOUBLE_CLICK_MINUTES = 30;
+// How long the released range settles into place before the sheet opens.
+const RELEASE_SETTLE_MS = 180;
 // How long the finished selection stays on screen while the sheet opens.
 const SELECTED_LINGER_MS = 700;
 
@@ -47,8 +49,9 @@ const toRange = (from, to, { min, max }) => {
 // A range can run past midnight (or before 12 AM) — minutes are then beyond
 // the day's 0..1440 — so the caller must handle values outside `bounds`.
 //
-// state: idle (selection === null) → dragging → selected (briefly) → idle,
-// or → cancelled (Escape, pointer leaving the list sideways, browser cancel) → idle.
+// state: idle (selection === null) → pressed → dragging → selected (briefly) → idle,
+// or → cancelled (a plain click, Escape, pointer leaving the list sideways,
+// browser cancel) → idle.
 const isSameSelection = (a, b) =>
   a === b ||
   (a &&
@@ -99,6 +102,8 @@ export default function useDragToCreate({
   const drag = useRef(null);
   const frame = useRef(0);
   const lingerTimer = useRef(0);
+  // The commit waiting out the release's settle (see RELEASE_SETTLE_MS).
+  const pendingCommit = useRef(null);
   // Read by the (non-React) touchmove listener below.
   const isDraggingRef = useRef(false);
 
@@ -115,6 +120,35 @@ export default function useDragToCreate({
     return clampSnap(latest.current.minuteAt(clientY - rect.top));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gridRef]);
+
+  // Shows the released range as "selected", lets it settle, then hands it to
+  // `onCommit` and keeps it up a little longer while the sheet opens.
+  const finish = (start, end, anchor, pointerY) => {
+    clearTimeout(lingerTimer.current);
+    clearTimeout(pendingCommit.current?.timer);
+    setSelection({ phase: "selected", start, end, anchor, edge: 0, pointerY });
+    const { onCommit: commit } = latest.current;
+    const run = () => {
+      pendingCommit.current = null;
+      commit(start, end);
+    };
+    pendingCommit.current = {
+      run,
+      timer: setTimeout(() => {
+        run();
+        lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
+      }, RELEASE_SETTLE_MS),
+    };
+  };
+
+  // A new press while the last range is still settling: open that one now
+  // rather than dropping it.
+  const flushPendingCommit = () => {
+    const pending = pendingCommit.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.run();
+  };
 
   const stopAutoscroll = () => {
     cancelAnimationFrame(frame.current);
@@ -261,6 +295,8 @@ export default function useDragToCreate({
   const onPointerDown = (event) => {
     if (!isOnEmptySpace(event)) return;
     cancel();
+    flushPendingCommit();
+    clearTimeout(lingerTimer.current);
 
     const isTouch = event.pointerType !== "mouse";
     drag.current = {
@@ -279,6 +315,18 @@ export default function useDragToCreate({
       holdMs: 0,
       lastTick: null,
     };
+
+    // A faint marker at the time pressed, until the drag starts (or the press
+    // turns out to be a click or a scroll).
+    const { startMinute } = drag.current;
+    setSelection({
+      phase: "pressed",
+      start: startMinute,
+      end: startMinute,
+      anchor: startMinute,
+      edge: 0,
+      pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
+    });
 
     if (isTouch) {
       const current = drag.current;
@@ -304,19 +352,12 @@ export default function useDragToCreate({
 
     const { max } = latest.current.bounds;
     const start = Math.min(minuteFromPointer(event.clientY), max - SNAP_MINUTES);
-    const end = start + DOUBLE_CLICK_MINUTES;
-
-    clearTimeout(lingerTimer.current);
-    setSelection({
-      phase: "selected",
+    finish(
       start,
-      end,
-      anchor: start,
-      edge: 0,
-      pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
-    });
-    latest.current.onCommit(start, end);
-    lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
+      start + DOUBLE_CLICK_MINUTES,
+      start,
+      Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
+    );
   };
 
   const onPointerMove = (event) => {
@@ -366,7 +407,6 @@ export default function useDragToCreate({
 
     const end = resolveEnd(current, event.clientY);
     const range = toRange(current.startMinute, end, latest.current.bounds);
-    const { onCommit: commit } = latest.current;
 
     clearTimeout(current.holdTimer);
     stopAutoscroll();
@@ -377,21 +417,21 @@ export default function useDragToCreate({
     isDraggingRef.current = false;
     setDraggingStyle(false);
 
-    setSelection({
-      phase: "selected",
-      ...range,
-      anchor: current.startMinute,
-      edge: 0,
-      pointerY: Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
-    });
-    commit(range.start, range.end);
-    lingerTimer.current = setTimeout(() => setSelection(null), SELECTED_LINGER_MS);
+    finish(
+      range.start,
+      range.end,
+      current.startMinute,
+      Math.round(event.clientY - gridRef.current.getBoundingClientRect().top),
+    );
   };
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || !store.get()) return;
       clearTimeout(lingerTimer.current);
+      // Still settling: it never reached the sheet, so Escape drops it.
+      clearTimeout(pendingCommit.current?.timer);
+      pendingCommit.current = null;
       cancel();
       // After release there's no drag left to cancel, only the lingering box.
       setSelection(null);
@@ -417,6 +457,7 @@ export default function useDragToCreate({
     () => () => {
       gridRef.current?.closest(".overflow-auto")?.removeAttribute("data-dragging");
       clearTimeout(lingerTimer.current);
+      clearTimeout(pendingCommit.current?.timer);
       clearTimeout(drag.current?.holdTimer);
       stopAutoscroll();
     },

@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "ఈ ఖాళీ సమయంలో ఈవెంట్ సృష్టించండి",
   noBreakBefore: "ఈ ఈవెంట్‌కు ముందు విరామం లేదు",
   calendarsLegend: "క్యాలెండర్‌లు",
+  timelineLoadingEvents: "ఈవెంట్‌లు లోడ్ అవుతున్నాయి…",
 };

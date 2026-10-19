@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "Bu boş zamanda etkinlik oluştur",
   noBreakBefore: "Bu etkinlikten önce ara yok",
   calendarsLegend: "Takvimler",
+  timelineLoadingEvents: "Etkinlikler yükleniyor…",
 };

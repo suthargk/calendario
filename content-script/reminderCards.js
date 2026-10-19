@@ -122,13 +122,13 @@
   // its user gesture, which opening the side panel requires. Updated live
   // (not just read once) so switching the setting takes effect on pages that
   // are already open.
-  let openMode = "popup";
+  let openMode = DEFAULT_OPEN_MODE;
   chrome.storage.local.get(OPEN_MODE_KEY, (result) => {
-    openMode = result?.[OPEN_MODE_KEY] ?? "popup";
+    openMode = result?.[OPEN_MODE_KEY] ?? DEFAULT_OPEN_MODE;
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local" && OPEN_MODE_KEY in changes) {
-      openMode = changes[OPEN_MODE_KEY].newValue ?? "popup";
+      openMode = changes[OPEN_MODE_KEY].newValue ?? DEFAULT_OPEN_MODE;
     }
   });
 

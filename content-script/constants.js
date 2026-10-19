@@ -5,13 +5,14 @@
  * content_scripts entry so they share one global scope, same reasoning as
  * background.js's importScripts split.
  */
-/* exported STORAGE_KEY, OPEN_MODE_KEY, PAGE_LAUNCHER_ENABLED_KEY,
+/* exported STORAGE_KEY, OPEN_MODE_KEY, DEFAULT_OPEN_MODE, PAGE_LAUNCHER_ENABLED_KEY,
    EXCLUDED_DOMAINS_KEY, INTRO_SEEN_KEY, DEFAULT_EXCLUDED_DOMAINS, ICON_SIZE,
    GRIP_WIDTH, HIT_WIDTH, EDGE_MARGIN, TILT_SENSITIVITY, TILT_MAX_DEG,
    REMINDER_CARDS_KEY, THEME_PREFERENCE_KEY */
 
 const STORAGE_KEY = "calendario_launcher_top_ratio";
 const OPEN_MODE_KEY = "open_mode"; // mirrors background.js / OpenMode.jsx
+const DEFAULT_OPEN_MODE = "sidepanel"; // mirrors background/constants.js
 const PAGE_LAUNCHER_ENABLED_KEY = "page_launcher_enabled"; // mirrors PageLauncher.jsx
 const EXCLUDED_DOMAINS_KEY = "page_launcher_excluded_domains"; // mirrors PageLauncherExcludeSites.jsx
 const INTRO_SEEN_KEY = "calendario_launcher_intro_seen";

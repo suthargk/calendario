@@ -75,7 +75,10 @@ export const LabelPill = ({ range, duration, dates, hint, surface }) => {
         <p className="text-[11px] font-medium leading-tight">
           {range}
           <span className="mx-1.5 opacity-50">·</span>
-          <span className="opacity-60">{duration}</span>
+          {/* keyed, so each new value eases in instead of swapping */}
+          <span key={duration} className="inline-block animate-tick-in opacity-60 motion-reduce:animate-none">
+            {duration}
+          </span>
         </p>
         {dates && (
           <p className="mt-0.5 text-[9px] text-gray-500 dark:text-slate-300">{dates}</p>
@@ -126,22 +129,55 @@ const LaneLabel = ({ top, left, right, className = "", children }) => {
   );
 };
 
+// How everything here follows the snapped range: a soft spring-like ease-out,
+// so the edges settle onto the 15-minute grid while the pointer moves freely.
+const SETTLE = "duration-[180ms] ease-settle motion-reduce:transition-none";
+
+// Fill strength (light, dark) for a block this tall: a faint wash that
+// deepens a little as the range grows.
+const FILL_FULL_PX = 240;
+const fillFor = (height) => {
+  const grow = Math.min(Math.max(height / FILL_FULL_PX, 0), 1);
+  return { "--fill-light": 0.07 + grow * 0.07, "--fill-dark": 0.14 + grow * 0.12 };
+};
+
+const DOT_SIZE = { small: "h-3 w-3", normal: "h-3.5 w-3.5", active: "h-4 w-4" };
+
+const HandleDot = ({ y, left, size, accentBorder }) => (
+  <span
+    style={{ top: y, left }}
+    className={`absolute z-[7] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-white transition-[top,width,height] ${SETTLE} ${accentBorder} ${DOT_SIZE[size]}`}
+  />
+);
+
 // A draggable-looking handle at one end of the range, with its time beside it.
 const Handle = ({ handle, left, accentBorder, surface }) => (
   <>
-    <span
-      style={{ top: handle.y, left }}
-      className={`absolute z-[7] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-white transition-[top] duration-100 ease-out motion-reduce:transition-none ${accentBorder} ${
-        handle.active ? "h-4 w-4" : "h-3.5 w-3.5"
-      }`}
+    <HandleDot
+      y={handle.y}
+      left={left}
+      size={handle.active ? "active" : "normal"}
+      accentBorder={accentBorder}
     />
     <span
       style={{ top: handle.y, left: left + 14 }}
-      className={`${surface} absolute z-[7] -translate-y-1/2 rounded-lg px-2 py-1 text-[10px] font-medium leading-none tabular-nums shadow-md transition-[top] duration-100 ease-out motion-reduce:transition-none`}
+      className={`${surface} absolute z-[7] -translate-y-1/2 rounded-lg px-2 py-1 text-[10px] font-medium leading-none tabular-nums shadow-md transition-[top] ${SETTLE}`}
     >
       {handle.label}
     </span>
   </>
+);
+
+// Before the drag starts: a faint line across the lane at the time pressed,
+// and the handle the range will grow from.
+const PressMarker = ({ y, left, right, accent }) => (
+  <div className="animate-press-in motion-reduce:animate-none">
+    <div
+      style={{ top: y, left, right }}
+      className={`absolute z-[5] h-[2px] -translate-y-1/2 rounded-full opacity-30 dark:opacity-40 ${accent.fill}`}
+    />
+    <HandleDot y={y} left={left} size="small" accentBorder={accent.border} />
+  </div>
 );
 
 // The range being dragged out (and, for a moment after release, previewed as
@@ -149,15 +185,47 @@ const Handle = ({ handle, left, accentBorder, surface }) => (
 // time at each end, a dashed guide with an arrow toward where the pointer is,
 // one label with the range and its duration, and — at the top or bottom of the
 // day — what to do to run into the next one.
-// top/height ease over 100 ms so the 15-minute snapping glides after the
-// pointer instead of jumping. `left`/`right`: the lane it's drawn in (px from
+// top/height settle over 180 ms (see SETTLE) so the 15-minute snapping glides
+// after the pointer instead of jumping; on release the block and its card pop
+// into place. `left`/`right`: the lane it's drawn in (px from
 // the grid's edges) — the day's column when several days are shown.
 const SelectionView = ({ shape, left, right }) => {
   const accent = useAccentClasses();
   const surface = useSurface();
+  const { top, height, phase } = shape;
+
+  const isPressed = phase === "pressed";
+  const isSelected = phase === "selected";
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none">
+      {/* Mounted (invisible, flat) while pressed too, so the drag grows it
+          out of the press line instead of popping it in. */}
+      <div
+        style={{ top, height: isPressed ? 0 : Math.max(height, 18), left, right }}
+        className={`absolute z-[5] overflow-hidden rounded-xl border-[1.5px] border-dashed transition-[top,height,opacity] ${SETTLE} ${accent.border} ${
+          isPressed ? "opacity-0" : ""
+        } ${isSelected ? "animate-settle motion-reduce:animate-none" : ""}`}
+      >
+        <div
+          style={fillFor(height)}
+          className={`absolute inset-0 opacity-[var(--fill-light)] transition-opacity ${SETTLE} dark:opacity-[var(--fill-dark)] ${accent.fill}`}
+        />
+      </div>
+
+      {isPressed ? (
+        <PressMarker y={top} left={left} right={right} accent={accent} />
+      ) : (
+        <SelectionDetails shape={shape} left={left} right={right} accent={accent} surface={surface} />
+      )}
+    </div>
+  );
+};
+
+// Everything drawn over the block once it's an actual range.
+const SelectionDetails = ({ shape, left, right, accent, surface }) => {
   const {
     top,
-    height,
     phase,
     topHandle,
     bottomHandle,
@@ -174,11 +242,7 @@ const SelectionView = ({ shape, left, right }) => {
   } = shape;
 
   return (
-    <div aria-hidden="true" className="pointer-events-none">
-      <div
-        style={{ top, height: Math.max(height, 18), left, right }}
-        className={`absolute z-[5] rounded-xl border-[1.5px] border-dashed transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border} ${accent.fill} bg-opacity-10 dark:bg-opacity-20`}
-      />
+    <>
 
       {/* dashed guide between the handles, arrowed toward the pointer */}
       <div
@@ -187,7 +251,7 @@ const SelectionView = ({ shape, left, right }) => {
           height: Math.abs(lineTo - lineFrom),
           left: left + 14,
         }}
-        className={`absolute z-[6] border-l-2 border-dashed transition-[top,height] duration-100 ease-out motion-reduce:transition-none ${accent.border}`}
+        className={`absolute z-[6] border-l-2 border-dashed transition-[top,height] ${SETTLE} ${accent.border}`}
       />
       <div
         style={{ top: arrowY, left: left + 14 }}
@@ -202,7 +266,7 @@ const SelectionView = ({ shape, left, right }) => {
       {phase === "selected" ? (
         <div
           style={{ top: top + 26, left: left + 30, right: right + 12 }}
-          className={`${surface} absolute z-[6] flex items-start gap-2 rounded-xl p-2.5`}
+          className={`${surface} absolute z-[6] flex origin-top-left animate-pop items-start gap-2 rounded-xl p-2.5 motion-reduce:animate-none`}
         >
           <ProviderIcon provider="google" size={16} />
           <div className="min-w-0">
@@ -216,13 +280,12 @@ const SelectionView = ({ shape, left, right }) => {
           top={labelY}
           left={left}
           right={right}
-          className="z-[6] -translate-y-1/2 transition-[top] duration-100 ease-out motion-reduce:transition-none"
+          className={`z-[6] -translate-y-1/2 transition-[top] ${SETTLE}`}
         >
           <LabelPill range={range} duration={duration} dates={dates} hint={hint} surface={surface} />
         </LaneLabel>
       )}
-
-    </div>
+    </>
   );
 };
 

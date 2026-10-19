@@ -17,7 +17,7 @@ const updateVisibility = () => {
   chrome.storage.local.get(
     [OPEN_MODE_KEY, PAGE_LAUNCHER_ENABLED_KEY, EXCLUDED_DOMAINS_KEY],
     (result) => {
-      const openMode = result?.[OPEN_MODE_KEY] ?? "popup";
+      const openMode = result?.[OPEN_MODE_KEY] ?? DEFAULT_OPEN_MODE;
       const isEnabled = result?.[PAGE_LAUNCHER_ENABLED_KEY] ?? true;
       const excludedDomains = Array.isArray(result?.[EXCLUDED_DOMAINS_KEY])
         ? result[EXCLUDED_DOMAINS_KEY]

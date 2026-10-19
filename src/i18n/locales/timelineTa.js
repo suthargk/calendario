@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "இந்த காலி நேரத்தில் ஒரு நிகழ்வை உருவாக்கு",
   noBreakBefore: "இந்த நிகழ்வுக்கு முன் இடைவெளி இல்லை",
   calendarsLegend: "காலெண்டர்கள்",
+  timelineLoadingEvents: "நிகழ்வுகள் ஏற்றப்படுகின்றன…",
 };

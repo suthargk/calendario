@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "この空き時間に予定を作成",
   noBreakBefore: "この予定の前に休憩がありません",
   calendarsLegend: "カレンダー",
+  timelineLoadingEvents: "予定を読み込み中…",
 };

@@ -457,7 +457,7 @@ const openReminderEvent = (notificationId) => {
   // may not have loaded yet.
   Promise.all([
     chrome.windows.getLastFocused().catch(() => null),
-    getStorageValue(OPEN_MODE_KEY, "popup"),
+    getStorageValue(OPEN_MODE_KEY, DEFAULT_OPEN_MODE),
   ])
     .then(([focused, openMode]) =>
       openEventInApp({ ...target, openMode, windowId: focused?.id }),

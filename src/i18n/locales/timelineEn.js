@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "Create an event in this free time",
   noBreakBefore: "No break before this event",
   calendarsLegend: "Calendars",
+  timelineLoadingEvents: "Loading events…",
 };

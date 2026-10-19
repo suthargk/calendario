@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "在此空闲时间创建活动",
   noBreakBefore: "此活动前没有休息时间",
   calendarsLegend: "日历",
+  timelineLoadingEvents: "正在加载日程…",
 };

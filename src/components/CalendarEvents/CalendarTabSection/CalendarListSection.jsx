@@ -32,6 +32,12 @@ const CalendarListSection = ({
   const isTimelineView = useTimelineView();
   const listRef = useRef(null);
   const eventRefs = useRef({});
+  // The month whose events last finished loading. Events are fetched a month
+  // at a time, so while that same month re-loads (a sync), an empty day is
+  // already known to be empty.
+  const loadedMonthRef = useRef(null);
+  const monthKey = `${currentFullDate.year}-${currentFullDate.month}`;
+  if (!isEventSectionLoading) loadedMonthRef.current = monthKey;
 
   const nextUpcomingEventId = useNextUpcomingEventId(selectedDateEventList);
 
@@ -60,7 +66,13 @@ const CalendarListSection = ({
   if (isEventSectionLoading || isHolidaySectionLoading) {
     // Timeline view loads as the timeline itself (the Holidays tab is a plain
     // list either way).
-    if (isTimelineView && tabActive === "Meetings") return <TimelineSkeleton />;
+    if (isTimelineView && tabActive === "Meetings") {
+      return (
+        <TimelineSkeleton
+          isKnownEmpty={loadedMonthRef.current === monthKey && !selectedDateEventList.length}
+        />
+      );
+    }
 
     return (
       <div className="space-y-1 overflow-hidden flex-1 min-h-0">

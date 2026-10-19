@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "In dieser freien Zeit einen Termin erstellen",
   noBreakBefore: "Keine Pause vor diesem Termin",
   calendarsLegend: "Kalender",
+  timelineLoadingEvents: "Termine werden geladen…",
 };

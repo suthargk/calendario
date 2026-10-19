@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "이 빈 시간에 일정 만들기",
   noBreakBefore: "이 일정 전에 쉬는 시간이 없습니다",
   calendarsLegend: "캘린더",
+  timelineLoadingEvents: "일정을 불러오는 중…",
 };

@@ -2,7 +2,11 @@ import React, { useEffect, useState } from "react";
 
 import { useTranslation } from "../../../i18n";
 import useAccentClasses from "../../common/useAccentClasses";
-import { OPEN_MODE_CHANGE_EVENT, OPEN_MODE_STORAGE_KEY } from "./OpenMode";
+import {
+  DEFAULT_OPEN_MODE,
+  OPEN_MODE_CHANGE_EVENT,
+  OPEN_MODE_STORAGE_KEY,
+} from "./OpenMode";
 
 const BAR = "rounded-full bg-gray-200 dark:bg-slate-600/70";
 
@@ -20,7 +24,7 @@ const OpenModePreview = () => {
   const { t } = useTranslation();
   const accent = useAccentClasses();
   const [mode, setMode] = useState(
-    () => localStorage.getItem(OPEN_MODE_STORAGE_KEY) || "popup",
+    () => localStorage.getItem(OPEN_MODE_STORAGE_KEY) || DEFAULT_OPEN_MODE,
   );
 
   useEffect(() => {

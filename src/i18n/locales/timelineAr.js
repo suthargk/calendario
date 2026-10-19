@@ -33,4 +33,5 @@ export default {
   freeTimeCreate: "إنشاء حدث في هذا الوقت المتاح",
   noBreakBefore: "لا توجد استراحة قبل هذا الحدث",
   calendarsLegend: "التقويمات",
+  timelineLoadingEvents: "جارٍ تحميل الأحداث…",
 };

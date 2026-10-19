@@ -5,6 +5,8 @@ import { setStorageValue } from "../../../store/services/storage";
 import Select from "../../common/Select";
 
 export const OPEN_MODE_STORAGE_KEY = "open_mode";
+// Used until the user picks one — mirrors DEFAULT_OPEN_MODE in background/constants.js.
+export const DEFAULT_OPEN_MODE = "sidepanel";
 // Lets the preview under Extension behavior follow this dropdown.
 export const OPEN_MODE_CHANGE_EVENT = "open-mode-change";
 
@@ -22,7 +24,7 @@ const OpenMode = () => {
   const { t } = useTranslation();
   const openModeOptions = useMemo(() => buildOpenModeOptions(t), [t]);
   const [openMode, setOpenMode] = useState(
-    () => localStorage.getItem(OPEN_MODE_STORAGE_KEY) || "popup",
+    () => localStorage.getItem(OPEN_MODE_STORAGE_KEY) || DEFAULT_OPEN_MODE,
   );
 
   // The API only exists on Chrome 114+; hide the setting where it can't work

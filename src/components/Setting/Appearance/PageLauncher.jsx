@@ -5,7 +5,7 @@ import { textColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
 import { getStorageValue, setStorageValue } from "../../../store/services/storage";
 import Switch from "../../common/Switch";
-import { OPEN_MODE_STORAGE_KEY } from "./OpenMode";
+import { DEFAULT_OPEN_MODE, OPEN_MODE_STORAGE_KEY } from "./OpenMode";
 import PageLauncherExcludeSites from "./PageLauncherExcludeSites";
 
 export const PAGE_LAUNCHER_ENABLED_KEY = "page_launcher_enabled";
@@ -29,7 +29,7 @@ const PageLauncher = () => {
     (async () => {
       const [storedEnabled, openMode] = await Promise.all([
         getStorageValue(PAGE_LAUNCHER_ENABLED_KEY, true),
-        getStorageValue(OPEN_MODE_STORAGE_KEY, "popup"),
+        getStorageValue(OPEN_MODE_STORAGE_KEY, DEFAULT_OPEN_MODE),
       ]);
       if (cancelled) return;
       setEnabled(storedEnabled);
