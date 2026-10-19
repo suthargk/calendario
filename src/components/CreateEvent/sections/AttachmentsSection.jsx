@@ -27,15 +27,54 @@ const getHint = (t) =>
     size: formatFileSize(MAX_ATTACHMENT_BYTES),
   });
 
-const getFolded = (attachments, t) => {
-  if (!attachments.length) return getHint(t);
-  return attachments.length === 1
-    ? attachments[0].file.name
-    : fill(t("attachmentsCount"), { n: attachments.length });
+// Every file the event will have: the ones already on it (when editing),
+// then the new ones.
+const getFolded = (names, t) => {
+  if (!names.length) return getHint(t);
+  return names.length === 1 ? names[0] : fill(t("attachmentsCount"), { n: names.length });
 };
 
+const FileRow = ({ name, size, url, onRemove, removeLabel, accent }) => (
+  <li className="flex items-center gap-2.5 rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-slate-700/40">
+    <span className={`shrink-0 ${accent.text}`}>
+      <FileIcon width={16} height={16} />
+    </span>
+    <span className="min-w-0 flex-1">
+      {url ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`block truncate text-[12px] font-medium text-gray-900 hover:underline dark:text-slate-50 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
+        >
+          {name}
+        </a>
+      ) : (
+        <span className="block truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
+          {name}
+        </span>
+      )}
+      {size != null && (
+        <span className="block text-[11px] text-gray-500 dark:text-slate-400">
+          {formatFileSize(size)}
+        </span>
+      )}
+    </span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={removeLabel}
+      className={`rounded-full text-gray-400 hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
+    >
+      <CloseSolidIcon width={16} height={16} />
+    </button>
+  </li>
+);
+
 // Files picked from disk. They're only held here; they're uploaded (to Drive
-// for Google, straight onto the event for Outlook) when the event is created.
+// for Google, straight onto the event for Outlook) when the event is saved.
+// An event being edited lists its own files above them; those can only be
+// removed, which takes effect on save too.
 const AttachmentsSection = ({ spacerRef }) => {
   const accent = useAccentClasses();
   const { form, setField, t } = useCreateEvent();
@@ -67,70 +106,81 @@ const AttachmentsSection = ({ spacerRef }) => {
     setField({ attachments: form.attachments.filter((item) => item.id !== id) });
   };
 
-  // An added Google account can't upload to Drive (see supportsAttachments).
-  if (!supportsAttachments(form)) return null;
+  const removeExisting = (id) => {
+    setErrors([]);
+    setField({ existingAttachments: form.existingAttachments.filter((item) => item.id !== id) });
+  };
+
+  // An added Google account can't upload to Drive (see supportsAttachments),
+  // though it can still take files off an event it's editing.
+  const canUpload = supportsAttachments(form);
+  if (!canUpload && !form.existingAttachments.length) return null;
+
+  const fileNames = [
+    ...form.existingAttachments.map(({ name }) => name),
+    ...form.attachments.map(({ file }) => file.name),
+  ];
 
   return (
     <CollapsibleCard
       icon={<PaperclipIcon width={20} height={20} />}
       title={t("addAttachments")}
       subtitle={getHint(t)}
-      foldedSubtitle={getFolded(form.attachments, t)}
+      foldedSubtitle={getFolded(fileNames, t)}
       spacerRef={spacerRef}
     >
-      {form.attachments.length > 0 && (
+      {fileNames.length > 0 && (
         <ul className="space-y-1.5">
+          {form.existingAttachments.map(({ id, name, size, url }) => (
+            <FileRow
+              key={`existing-${id}`}
+              name={name}
+              size={size}
+              url={url}
+              onRemove={() => removeExisting(id)}
+              removeLabel={`${t("remove")} ${name}`}
+              accent={accent}
+            />
+          ))}
           {form.attachments.map(({ id, file }) => (
-            <li
+            <FileRow
               key={id}
-              className="flex items-center gap-2.5 rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-slate-700/40"
-            >
-              <span className={`shrink-0 ${accent.text}`}>
-                <FileIcon width={16} height={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
-                  {file.name}
-                </span>
-                <span className="block text-[11px] text-gray-500 dark:text-slate-400">
-                  {formatFileSize(file.size)}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => remove(id)}
-                aria-label={`${t("remove")} ${file.name}`}
-                className={`rounded-full text-gray-400 hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 focus-visible:outline focus-visible:outline-2 ${accent.focus}`}
-              >
-                <CloseSolidIcon width={16} height={16} />
-              </button>
-            </li>
+              name={file.name}
+              size={file.size}
+              onRemove={() => remove(id)}
+              removeLabel={`${t("remove")} ${file.name}`}
+              accent={accent}
+            />
           ))}
         </ul>
       )}
 
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        hidden
-        aria-label={t("uploadFiles")}
-        onChange={(e) => {
-          const picked = [...e.target.files];
-          // Cleared so choosing the same file again still fires.
-          e.target.value = "";
-          if (picked.length) addFiles(picked);
-        }}
-      />
-      <div>
-        <LinkButton
-          icon={<UploadIcon />}
-          disabled={form.attachments.length >= MAX_ATTACHMENTS}
-          onClick={() => fileRef.current?.click()}
-        >
-          {t("uploadFiles")}
-        </LinkButton>
-      </div>
+      {canUpload && (
+        <>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            hidden
+            aria-label={t("uploadFiles")}
+            onChange={(e) => {
+              const picked = [...e.target.files];
+              // Cleared so choosing the same file again still fires.
+              e.target.value = "";
+              if (picked.length) addFiles(picked);
+            }}
+          />
+          <div>
+            <LinkButton
+              icon={<UploadIcon />}
+              disabled={form.attachments.length >= MAX_ATTACHMENTS}
+              onClick={() => fileRef.current?.click()}
+            >
+              {t("uploadFiles")}
+            </LinkButton>
+          </div>
+        </>
+      )}
 
       {errors.map((error) => (
         <p key={error} role="alert" className="text-[11px] text-red-600 dark:text-red-400">
@@ -138,9 +188,11 @@ const AttachmentsSection = ({ spacerRef }) => {
         </p>
       ))}
 
-      <p className="text-[11px] text-gray-500 dark:text-slate-400">
-        {t(form.provider === "outlook" ? "attachmentsOutlookNote" : "attachmentsDriveNote")}
-      </p>
+      {canUpload && (
+        <p className="text-[11px] text-gray-500 dark:text-slate-400">
+          {t(form.provider === "outlook" ? "attachmentsOutlookNote" : "attachmentsDriveNote")}
+        </p>
+      )}
     </CollapsibleCard>
   );
 };

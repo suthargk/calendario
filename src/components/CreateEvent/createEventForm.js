@@ -53,6 +53,8 @@ export const createInitialForm = ({
     guests: [],
     // Files chosen from disk, as { id, file }; uploaded when the event is created.
     attachments: [],
+    // Files already on an event being edited (see editEventForm.js).
+    existingAttachments: [],
     // null = the calendar's own default reminders; an array (even an empty
     // one) is an explicit override.
     reminders: null,

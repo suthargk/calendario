@@ -11,7 +11,7 @@ export { deleteEvent, deleteFollowingEvents, fetchGoogleEventById, respondToEven
 export { fetchEvents } from './eventFetch';
 export { createGoogleEvent } from './googleEventCreate';
 export { createOutlookEvent } from './outlookEventCreate';
-export { fetchEventForEdit, updateGoogleEvent, updateOutlookEvent } from './eventUpdate';
+export { deleteOutlookEventAttachments, fetchEventForEdit, updateGoogleEvent, updateOutlookEvent } from './eventUpdate';
 export { uploadFilesToDrive } from './googleDriveUpload';
 export { addOutlookEventAttachments } from './outlookAttachments';
 export { isPlacesConfigured, reportPlacesNotConfigured, searchPlaces } from './googlePlaces';

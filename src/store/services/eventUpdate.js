@@ -30,9 +30,25 @@ const withAuthRetry = async (provider, accountId, send, reason) => {
 // The event exactly as the provider stores it. The list's copy isn't enough
 // to edit from: Outlook's carries only a plain-text preview of the body, and
 // neither has the fields the edit form needs (attendee types, time zones…).
-export const fetchEventForEdit = ({ provider, eventId, calendarId, accountId = DEFAULT_ACCOUNT_ID }) => {
+// An Outlook event's attachments, without their contents: Graph only flags
+// `hasAttachments` on the event, and the list (with every file's bytes, if
+// left unselected) is a resource of its own. Set on the event record as
+// `attachments`, where Google keeps its own.
+const fetchOutlookAttachmentList = (eventId, accountId) =>
+  withAuthRetry(
+    "outlook",
+    accountId,
+    () =>
+      axios.get(`${outlookEventUrl(eventId)}/attachments`, {
+        headers: getAuthHeaders("outlook", accountId),
+        params: { $select: "id,name,size,contentType" },
+      }),
+    "event-edit-attachments-refresh-rejected",
+  ).then((data) => data.value || []);
+
+export const fetchEventForEdit = async ({ provider, eventId, calendarId, accountId = DEFAULT_ACCOUNT_ID }) => {
   if (provider === "outlook") {
-    return withAuthRetry(
+    const full = await withAuthRetry(
       "outlook",
       accountId,
       () =>
@@ -46,6 +62,15 @@ export const fetchEventForEdit = ({ provider, eventId, calendarId, accountId = D
         }),
       "event-edit-fetch-refresh-rejected",
     );
+    // Not being able to list them shouldn't keep the event from opening —
+    // the form then just has none to show (or remove).
+    const attachments = full.hasAttachments
+      ? await fetchOutlookAttachmentList(eventId, accountId).catch((error) => {
+          console.log("Unable to list Outlook event attachments:", error);
+          return [];
+        })
+      : [];
+    return { ...full, attachments };
   }
 
   return withAuthRetry(
@@ -87,3 +112,19 @@ export const updateOutlookEvent = ({ eventId, body, accountId = DEFAULT_ACCOUNT_
     () => axios.patch(outlookEventUrl(eventId), body, { headers: getAuthHeaders("outlook", accountId) }),
     "event-update-refresh-rejected",
   );
+
+// DELETE /me/events/{id}/attachments/{attachmentId}, one by one. Stops at
+// the first failure.
+export const deleteOutlookEventAttachments = async (eventId, attachmentIds, accountId = DEFAULT_ACCOUNT_ID) => {
+  for (const attachmentId of attachmentIds) {
+    await withAuthRetry(
+      "outlook",
+      accountId,
+      () =>
+        axios.delete(`${outlookEventUrl(eventId)}/attachments/${encodeURIComponent(attachmentId)}`, {
+          headers: getAuthHeaders("outlook", accountId),
+        }),
+      "event-attachment-delete-refresh-rejected",
+    );
+  }
+};

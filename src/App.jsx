@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useLayoutEffect, useState } from "react";
 
 import { connect } from "react-redux";
 
@@ -33,6 +33,14 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
 
   usePollTickRefresh({ isUserSignedIn, isGoogleSignedIn, currentFullDate });
 
+  // Popovers, toasts and overlays portal into `.app` (this div), looked up
+  // during their own render — so it has to be in the DOM before they are.
+  // That used to come for free from the loader rendering first; now the
+  // calendar can render straight away from the store snapshot. A layout
+  // effect re-renders before the browser paints, so nothing flashes.
+  const [isShellMounted, setIsShellMounted] = useState(false);
+  useLayoutEffect(() => setIsShellMounted(true), []);
+
   return (
     <div
       ref={isSidePanelView ? sidePanelRootRef : undefined}
@@ -46,7 +54,7 @@ function App({ isUserSignedIn, isGoogleSignedIn, currentFullDate, dispatch }) {
       <CalendarNetworkPopup />
 
       <div className="flex-1 min-h-0 flex flex-col">
-        {isAppLoading ? (
+        {!isShellMounted ? null : isAppLoading ? (
           <AppLoader
             title={t("settingThingsUp")}
             description={t("checkingSignInStatus")}

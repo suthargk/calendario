@@ -3,6 +3,7 @@ import calendarReducer from "./calendar";
 import accountsReducer from "./accounts";
 import { createLogger } from "redux-logger";
 import eventsReducer from "./events";
+import { getPreloadedState, persistSnapshot } from "../snapshot";
 
 const rootReducer = combineReducers({
   calendar: calendarReducer,
@@ -16,7 +17,8 @@ const rootReducer = combineReducers({
 // development.
 const middleware = import.meta.env.DEV ? [createLogger()] : [];
 
-const store = createStore(rootReducer, undefined, applyMiddleware(...middleware));
+const store = createStore(rootReducer, getPreloadedState(), applyMiddleware(...middleware));
+persistSnapshot(store);
 
 export { calendarReducer };
 export default store;

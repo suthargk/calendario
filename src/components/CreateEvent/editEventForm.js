@@ -137,6 +137,21 @@ const readReminders = (provider, full) => {
   }));
 };
 
+// The files already on the event, as the attachments section lists them.
+// A Google attachment is a Drive link (fileUrl is its one required, unique
+// field); an Outlook one is the file itself, with no link to open it by.
+const readAttachments = (provider, full) =>
+  provider === "outlook"
+    ? (full.attachments || []).map(({ id, name, size }) => ({
+        id,
+        name,
+        size: typeof size === "number" ? size : null,
+        url: null,
+      }))
+    : (full.attachments || [])
+        .filter(({ fileUrl }) => fileUrl)
+        .map(({ fileUrl, title }) => ({ id: fileUrl, name: title || fileUrl, size: null, url: fileUrl }));
+
 const hasGoogleMeet = (full) =>
   full.conferenceData?.conferenceSolution?.key?.type === "hangoutsMeet" ||
   /meet\.google\.com/.test(full.hangoutLink || "");
@@ -164,8 +179,10 @@ export const createFormFromEvent = (event, full) => {
     addMeet: provider === "google" && hasGoogleMeet(full),
     addTeamsMeeting: provider === "outlook" && Boolean(full.isOnlineMeeting),
     guests: readGuests(provider, full),
-    // New files only; the event's existing attachments are kept as they are.
+    // New files to upload; the ones already on the event are listed apart,
+    // and only ever removed.
     attachments: [],
+    existingAttachments: readAttachments(provider, full),
     reminders: readReminders(provider, full),
   };
 };
@@ -188,6 +205,12 @@ const getSeriesTimes = (initial, form, seriesTimes) => {
     endDate: dayjs(startDate).add(spanDays, "day").format(DATE_FORMAT),
   };
 };
+
+// The event's own attachments the user took off in the form.
+export const getRemovedAttachments = (initial, form) =>
+  (initial.existingAttachments || []).filter(
+    ({ id }) => !form.existingAttachments.some((kept) => kept.id === id),
+  );
 
 const isNewSeries = (form) => form.repeat.type !== REPEAT_TYPES.NONE;
 
@@ -239,7 +262,15 @@ export const buildGoogleEventPatch = (initial, form, { full, series = null, atta
       : null;
   }
 
-  if (attachments.length) body.attachments = [...(full.attachments || []), ...attachments];
+  // Removed files are dropped by what the form opened with, so anything
+  // only the series master has (when saving "all events") is kept.
+  const removedUrls = getRemovedAttachments(initial, form).map(({ id }) => id);
+  if (attachments.length || removedUrls.length) {
+    body.attachments = [
+      ...(full.attachments || []).filter(({ fileUrl }) => !removedUrls.includes(fileUrl)),
+      ...attachments,
+    ];
+  }
 
   const hasGuests =
     form.guests.length > 0 ||
@@ -248,7 +279,7 @@ export const buildGoogleEventPatch = (initial, form, { full, series = null, atta
   return {
     body,
     conferenceDataVersion: isMeetChanged ? 1 : 0,
-    supportsAttachments: attachments.length ? true : undefined,
+    supportsAttachments: body.attachments ? true : undefined,
     // Guests hear about the change; an event with nobody else on it sends nothing.
     sendUpdates: hasGuests ? "all" : "none",
   };

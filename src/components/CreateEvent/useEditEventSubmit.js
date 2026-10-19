@@ -2,13 +2,19 @@ import { useState } from "react";
 
 import {
   addOutlookEventAttachments,
+  deleteOutlookEventAttachments,
   fetchEventForEdit,
   updateGoogleEvent,
   updateOutlookEvent,
   uploadFilesToDrive,
 } from "../../store/services";
 import { supportsAttachments } from "./calendarAccounts";
-import { buildGoogleEventPatch, buildOutlookEventPatch, readEventTimes } from "./editEventForm";
+import {
+  buildGoogleEventPatch,
+  buildOutlookEventPatch,
+  getRemovedAttachments,
+  readEventTimes,
+} from "./editEventForm";
 import { getSubmitError } from "./useCreateEventSubmit";
 
 // Saves the edit form. `scope` is "this" (just this occurrence, or the
@@ -47,15 +53,22 @@ export default function useEditEventSubmit({ form, editing, currentAccount, onSa
           ),
         });
         if (Object.keys(body).length) await updateOutlookEvent({ eventId, body, accountId });
-        // As when creating: the changes are saved by now, so a failed upload
-        // is reported rather than retried.
-        if (files.length) {
-          try {
-            await addOutlookEventAttachments(eventId, files, accountId);
-          } catch (attachError) {
-            console.log("Unable to attach files to Outlook event:", attachError);
-            attachmentsFailed = true;
-          }
+        // As when creating: the changes are saved by now, so a failed
+        // upload or removal is reported rather than retried.
+        try {
+          // An occurrence's attachment ids are its own, so "all events"
+          // removes the master's files of the same name instead.
+          const removed = getRemovedAttachments(initialForm, form);
+          const removedIds = master
+            ? (master.attachments || [])
+                .filter(({ name }) => removed.some((file) => file.name === name))
+                .map(({ id }) => id)
+            : removed.map(({ id }) => id);
+          if (removedIds.length) await deleteOutlookEventAttachments(eventId, removedIds, accountId);
+          if (files.length) await addOutlookEventAttachments(eventId, files, accountId);
+        } catch (attachError) {
+          console.log("Unable to update Outlook event attachments:", attachError);
+          attachmentsFailed = true;
         }
       } else {
         // Uploaded first, so a failed upload leaves the event untouched.

@@ -118,6 +118,16 @@ export const restoreProviderAccounts = async (provider) => {
     await Promise.all([restoreDefault(), ...registered.map(restoreAdded)])
   ).filter(Boolean);
 
+  // The store may have started from the last popup's snapshot (see
+  // store/snapshot.js): drop any account in it that's gone since — signed
+  // out elsewhere, or a default account whose token is no longer there.
+  const knownIds = new Set([...restoredIds, ...registered.map((entry) => entry.id)]);
+  selectProviderAccounts(store.getState(), provider)
+    .filter((account) => !knownIds.has(account.id))
+    .forEach((account) =>
+      store.dispatch({ type: REMOVE_ACCOUNT, payload: { provider, id: account.id } }),
+    );
+
   await Promise.all(restoredIds.map((id) => loadAccountData(provider, id, { isRestore: true })));
   return restoredIds.length > 0;
 };
