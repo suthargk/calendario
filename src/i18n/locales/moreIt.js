@@ -328,4 +328,11 @@ export default {
   wholeSeries: "Intera serie",
   thisOccurrenceOnly: "Solo questa data",
   zoomMeetingCantBeDeleted: "Le riunioni Zoom non si possono eliminare qui. Eliminale in Zoom.",
+  reviewPromptTitle: "Ti piace Calendario?",
+  reviewPromptBody: "Una valutazione veloce sul Chrome Web Store aiuta altre persone a trovarlo.",
+  reviewPromptRate: "Valuta",
+  reviewPromptLater: "Forse più tardi",
+  reviewPromptNever: "No, grazie",
+  rateCalendario: "Valuta Calendario",
+  rateCalendarioDescription: "Lascia una recensione sul Chrome Web Store",
 };

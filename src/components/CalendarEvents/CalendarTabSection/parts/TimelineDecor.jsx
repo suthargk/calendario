@@ -1,10 +1,11 @@
 import useAccentClasses from "../../../common/useAccentClasses";
+import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 import { getCalendarDisplayName } from "../../../../hooks/useCalendarInfo";
 import { useTranslation } from "../../../../i18n";
 import { formatDurationShort } from "../../../../utils/timeFormat";
 import { fill } from "../../../CreateEvent/repeatLabels";
 import { getSelectionKey } from "./useEventSelection";
-import { getCalendarColor, useEventLook } from "./timelineEventLook";
+import { getCalendarColor, HATCH_CLASS, useEventLook } from "./timelineEventLook";
 import { RAIL_LEFT } from "./timelineLayout";
 
 // Everything drawn on the timeline besides the events themselves. Each piece
@@ -62,7 +63,10 @@ export const DayHeaders = ({ columns, geo, now, onSelectDay }) => {
   );
 };
 
-const AllDayChip = ({ event, now, onOpen }) => {
+// An all-day event in the timeline: a slim block drawn like the timed ones
+// (same colors, title styling and RSVP looks), opening its card in the popup.
+// `showIcon` adds the provider icon wide cells carry, when there's room.
+export const AllDayChip = ({ event, now, onOpen, showIcon = false }) => {
   const { t } = useTranslation();
   const look = useEventLook(event, now);
 
@@ -71,9 +75,17 @@ const AllDayChip = ({ event, now, onOpen }) => {
       type="button"
       onClick={onOpen}
       style={look.style}
-      className={`block w-full truncate rounded-md border border-l-4 px-1.5 py-0.5 text-left ${look.className}`}
+      className={`relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-1.5 py-1 text-left ${look.className}`}
     >
-      <span className={`block truncate ${look.titleClassName}`}>{event.summary || t("noTitle")}</span>
+      {look.isHatched && <span className={HATCH_CLASS} />}
+      {showIcon && (
+        <span className="relative flex">
+          <ProviderIcon provider={event.provider} />
+        </span>
+      )}
+      <span className={`relative min-w-0 truncate ${look.titleClassName}`}>
+        {event.summary || t("noTitle")}
+      </span>
     </button>
   );
 };

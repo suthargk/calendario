@@ -248,4 +248,11 @@ export default {
   wholeSeries: "पूरी सीरीज़",
   thisOccurrenceOnly: "केवल यह तारीख",
   zoomMeetingCantBeDeleted: "Zoom मीटिंग यहाँ से हटाई नहीं जा सकतीं। उन्हें Zoom में हटाएँ।",
+  reviewPromptTitle: "Calendario पसंद आ रहा है?",
+  reviewPromptBody: "Chrome Web Store पर एक छोटी-सी रेटिंग दूसरों को इसे खोजने में मदद करती है।",
+  reviewPromptRate: "रेटिंग दें",
+  reviewPromptLater: "बाद में",
+  reviewPromptNever: "नहीं, धन्यवाद",
+  rateCalendario: "Calendario को रेटिंग दें",
+  rateCalendarioDescription: "Chrome Web Store पर समीक्षा लिखें",
 };

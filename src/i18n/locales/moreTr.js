@@ -275,4 +275,11 @@ export default {
   wholeSeries: "Tüm seri",
   thisOccurrenceOnly: "Yalnızca bu tarih",
   zoomMeetingCantBeDeleted: "Zoom toplantıları buradan silinemez. Onları Zoom'da silin.",
+  reviewPromptTitle: "Calendario'yu beğendiniz mi?",
+  reviewPromptBody: "Chrome Web Mağazası'nda kısa bir puan, başkalarının onu bulmasına yardımcı olur.",
+  reviewPromptRate: "Puan ver",
+  reviewPromptLater: "Belki sonra",
+  reviewPromptNever: "Hayır, teşekkürler",
+  rateCalendario: "Calendario'ya puan ver",
+  rateCalendarioDescription: "Chrome Web Mağazası'nda yorum bırakın",
 };

@@ -275,4 +275,11 @@ export default {
   wholeSeries: "シリーズ全体",
   thisOccurrenceOnly: "この日のみ",
   zoomMeetingCantBeDeleted: "Zoom ミーティングはここでは削除できません。Zoom で削除してください。",
+  reviewPromptTitle: "Calendario を気に入っていただけましたか？",
+  reviewPromptBody: "Chrome ウェブストアで評価していただくと、他の方が見つけやすくなります。",
+  reviewPromptRate: "評価する",
+  reviewPromptLater: "あとで",
+  reviewPromptNever: "結構です",
+  rateCalendario: "Calendario を評価",
+  rateCalendarioDescription: "Chrome ウェブストアでレビューを書く",
 };

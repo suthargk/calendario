@@ -248,4 +248,11 @@ export default {
   wholeSeries: "Ganze Serie",
   thisOccurrenceOnly: "Nur dieses Datum",
   zoomMeetingCantBeDeleted: "Zoom-Meetings können hier nicht gelöscht werden. Lösche sie in Zoom.",
+  reviewPromptTitle: "Gefällt dir Calendario?",
+  reviewPromptBody: "Eine kurze Bewertung im Chrome Web Store hilft anderen, es zu finden.",
+  reviewPromptRate: "Bewerten",
+  reviewPromptLater: "Vielleicht später",
+  reviewPromptNever: "Nein, danke",
+  rateCalendario: "Calendario bewerten",
+  rateCalendarioDescription: "Schreibe eine Rezension im Chrome Web Store",
 };

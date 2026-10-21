@@ -75,7 +75,6 @@ const CalendarEventCardsList = ({
             eventList={selectedDateEventList}
             currentFullDate={currentFullDate}
             isSortByAsc={isSortByAsc}
-            renderEvent={renderEvent}
             renderDetail={renderDetail}
             eventRefs={eventRefs}
             openEventIds={openEventIds}

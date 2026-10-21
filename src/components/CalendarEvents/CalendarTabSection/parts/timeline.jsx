@@ -23,6 +23,7 @@ import {
   TimelineCluster,
 } from "./TimelineCluster";
 import {
+  AllDayChip,
   AllDayColumns,
   BufferStrips,
   CalendarLegend,
@@ -290,12 +291,12 @@ const SelectableAllDayItem = ({ isSelected, onToggle, children }) => {
       className="relative"
     >
       {children}
-      {/* Drawn inside the card, over it: the card runs to the list's edge,
-          where an outer ring would be cut off. */}
+      {/* Drawn inside the chip, over it: the chip runs to the column's
+          edge, where an outer ring would be cut off. */}
       {isSelected && (
         <>
-          <span className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset ring-blue-500 dark:ring-blue-400" />
-          <SelectedBadge className="right-1.5 top-1.5" />
+          <span className="pointer-events-none absolute inset-0 rounded-md ring-2 ring-inset ring-blue-500 dark:ring-blue-400" />
+          <SelectedBadge className="-right-1 -top-1" />
         </>
       )}
     </div>
@@ -306,14 +307,14 @@ const AllDayRow = ({ children }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex pb-2">
+    <div className="flex pb-2 pt-1">
       <span
         style={{ width: RAIL_LEFT }}
-        className="shrink-0 truncate pr-2 pt-[18px] text-right text-[11px] leading-[14px] text-gray-500 dark:text-slate-400"
+        className="shrink-0 truncate pr-2 pt-0.5 text-right text-[11px] leading-[14px] text-gray-500 dark:text-slate-400"
       >
         {t("allDay")}
       </span>
-      <div className="min-w-0 flex-1 space-y-2 border-l border-gray-300 dark:border-slate-700">
+      <div className="min-w-0 flex-1 space-y-1 border-l border-gray-300 px-1 dark:border-slate-700">
         {children}
       </div>
     </div>
@@ -336,7 +337,6 @@ export const TimelineDay = ({
   eventList,
   currentFullDate,
   isSortByAsc,
-  renderEvent,
   renderDetail,
   eventRefs,
   openEventIds,
@@ -365,14 +365,12 @@ export const TimelineDay = ({
   }, []);
 
   // An event opened from outside (picked in search) shows in the popup, as
-  // timeline cells don't expand in place.
+  // timeline cells and all-day chips don't expand in place.
   const seenOpenIds = useRef(openEventIds);
   useEffect(() => {
     const added = openEventIds.filter((id) => !seenOpenIds.current.includes(id));
     seenOpenIds.current = openEventIds;
-    const eventId = added.find((id) =>
-      eventList.some((event) => event.id === id && event.start?.dateTime),
-    );
+    const eventId = added.find((id) => eventList.some((event) => event.id === id));
     if (eventId) setOverlay({ clusterId: null, eventId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openEventIds]);
@@ -894,7 +892,8 @@ export const TimelineDay = ({
     </div>
   );
 
-  // One day: all-day events as full cards; several: compact chips per day.
+  // All-day events as compact chips, like the timed events below them — per
+  // day column when several days are shown.
   const allDayRow = isMultiDay ? (
     <AllDayColumns
       columns={columns}
@@ -911,7 +910,12 @@ export const TimelineDay = ({
             isSelected={selection.isSelected(event)}
             onToggle={() => selection.toggle(event)}
           >
-            {renderEvent(event)}
+            <AllDayChip
+              event={event}
+              now={now}
+              showIcon
+              onOpen={() => setOverlay({ clusterId: null, eventId: event.id })}
+            />
           </SelectableAllDayItem>
         ))}
       </AllDayRow>

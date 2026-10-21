@@ -276,4 +276,11 @@ export default {
   wholeSeries: "整个系列",
   thisOccurrenceOnly: "仅此日期",
   zoomMeetingCantBeDeleted: "无法在此删除 Zoom 会议，请在 Zoom 中删除。",
+  reviewPromptTitle: "喜欢 Calendario 吗？",
+  reviewPromptBody: "在 Chrome 应用商店快速评个分，能帮助更多人发现它。",
+  reviewPromptRate: "去评分",
+  reviewPromptLater: "以后再说",
+  reviewPromptNever: "不用了",
+  rateCalendario: "为 Calendario 评分",
+  rateCalendarioDescription: "在 Chrome 应用商店留下评价",
 };

@@ -275,4 +275,11 @@ export default {
   wholeSeries: "السلسلة بالكامل",
   thisOccurrenceOnly: "هذا التاريخ فقط",
   zoomMeetingCantBeDeleted: "لا يمكن حذف اجتماعات Zoom من هنا. احذفها من Zoom.",
+  reviewPromptTitle: "هل يعجبك Calendario؟",
+  reviewPromptBody: "تقييم سريع على سوق Chrome الإلكتروني يساعد الآخرين على العثور عليه.",
+  reviewPromptRate: "قيّمه",
+  reviewPromptLater: "ربما لاحقًا",
+  reviewPromptNever: "لا، شكرًا",
+  rateCalendario: "قيّم Calendario",
+  rateCalendarioDescription: "اكتب مراجعة على سوق Chrome الإلكتروني",
 };

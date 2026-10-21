@@ -14,6 +14,7 @@ import Languages from "./Languages";
 import OpenMode from "./OpenMode";
 import OpenModePreview from "./OpenModePreview";
 import PageLauncher from "./PageLauncher";
+import RateCalendario from "./RateCalendario";
 import ReminderNotifications from "./ReminderNotifications";
 import ScrollWithTime from "./ScrollWithTime";
 import SettingsSection from "./SettingsSection";
@@ -90,6 +91,8 @@ const Appearance = ({ tabActive }) => {
       >
         <Languages />
       </SettingsSection>
+
+      <RateCalendario />
     </motion.div>
   );
 };

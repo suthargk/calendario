@@ -7,6 +7,7 @@ import useOpenEventRequest from '../appParts/useOpenEventRequest';
 import { SET_CALENDAR_DATE } from '../store/actions';
 
 import AppFooter from './common/AppFooter';
+import ReviewPromptCard from './common/ReviewPromptCard';
 import CalendarEvents from './CalendarEvents';
 import CalendarHeader from './CalendarHeader';
 import CreateEventHost from './CreateEvent/CreateEventHost';
@@ -110,6 +111,7 @@ const CalendarApp = ({
         pendingOpenEventId={pendingOpenEventId}
         onPendingEventOpened={() => setPendingOpenEventId(null)}
       />
+      <ReviewPromptCard ready={!isEventSectionLoading} />
       <AppFooter />
       <CreateEventHost
         setIsEventSectionLoading={setIsEventSectionLoading}

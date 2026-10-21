@@ -275,4 +275,11 @@ export default {
   wholeSeries: "முழுத் தொடர்",
   thisOccurrenceOnly: "இந்த தேதி மட்டும்",
   zoomMeetingCantBeDeleted: "Zoom கூட்டங்களை இங்கே நீக்க முடியாது. அவற்றை Zoom-இல் நீக்கவும்.",
+  reviewPromptTitle: "Calendario உங்களுக்குப் பிடித்திருக்கிறதா?",
+  reviewPromptBody: "Chrome Web Store-இல் ஒரு சிறிய மதிப்பீடு மற்றவர்கள் இதைக் கண்டறிய உதவும்.",
+  reviewPromptRate: "மதிப்பிடு",
+  reviewPromptLater: "பிறகு பார்க்கலாம்",
+  reviewPromptNever: "வேண்டாம், நன்றி",
+  rateCalendario: "Calendario-வை மதிப்பிடு",
+  rateCalendarioDescription: "Chrome Web Store-இல் மதிப்புரை எழுதுங்கள்",
 };

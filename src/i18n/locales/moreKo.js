@@ -275,4 +275,11 @@ export default {
   wholeSeries: "전체 반복 일정",
   thisOccurrenceOnly: "이 날짜만",
   zoomMeetingCantBeDeleted: "Zoom 회의는 여기서 삭제할 수 없습니다. Zoom에서 삭제하세요.",
+  reviewPromptTitle: "Calendario가 마음에 드시나요?",
+  reviewPromptBody: "Chrome 웹 스토어에 간단히 평점을 남겨 주시면 다른 사람들이 찾는 데 도움이 됩니다.",
+  reviewPromptRate: "평가하기",
+  reviewPromptLater: "나중에",
+  reviewPromptNever: "괜찮아요",
+  rateCalendario: "Calendario 평가하기",
+  rateCalendarioDescription: "Chrome 웹 스토어에 리뷰 남기기",
 };

@@ -328,4 +328,11 @@ export default {
   wholeSeries: "Série inteira",
   thisOccurrenceOnly: "Somente esta data",
   zoomMeetingCantBeDeleted: "Reuniões do Zoom não podem ser excluídas aqui. Exclua-as no Zoom.",
+  reviewPromptTitle: "Está gostando do Calendario?",
+  reviewPromptBody: "Uma avaliação rápida na Chrome Web Store ajuda outras pessoas a encontrá-lo.",
+  reviewPromptRate: "Avaliar",
+  reviewPromptLater: "Talvez depois",
+  reviewPromptNever: "Não, obrigado",
+  rateCalendario: "Avaliar o Calendario",
+  rateCalendarioDescription: "Deixe uma avaliação na Chrome Web Store",
 };

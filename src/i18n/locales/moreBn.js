@@ -275,4 +275,11 @@ export default {
   wholeSeries: "পুরো সিরিজ",
   thisOccurrenceOnly: "শুধু এই তারিখ",
   zoomMeetingCantBeDeleted: "Zoom মিটিং এখান থেকে মোছা যায় না। সেগুলি Zoom-এ মুছুন।",
+  reviewPromptTitle: "Calendario ভালো লাগছে?",
+  reviewPromptBody: "Chrome Web Store-এ একটি ছোট রেটিং অন্যদের এটি খুঁজে পেতে সাহায্য করে।",
+  reviewPromptRate: "রেটিং দিন",
+  reviewPromptLater: "পরে দেখব",
+  reviewPromptNever: "না, ধন্যবাদ",
+  rateCalendario: "Calendario-কে রেটিং দিন",
+  rateCalendarioDescription: "Chrome Web Store-এ একটি রিভিউ লিখুন",
 };

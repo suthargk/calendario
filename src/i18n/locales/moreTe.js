@@ -275,4 +275,11 @@ export default {
   wholeSeries: "మొత్తం సిరీస్",
   thisOccurrenceOnly: "ఈ తేదీ మాత్రమే",
   zoomMeetingCantBeDeleted: "Zoom మీటింగ్‌లను ఇక్కడ తొలగించలేరు. వాటిని Zoomలో తొలగించండి.",
+  reviewPromptTitle: "Calendario మీకు నచ్చిందా?",
+  reviewPromptBody: "Chrome Web Storeలో ఒక చిన్న రేటింగ్ ఇతరులు దీనిని కనుగొనడంలో సహాయపడుతుంది.",
+  reviewPromptRate: "రేటింగ్ ఇవ్వండి",
+  reviewPromptLater: "తర్వాత చూద్దాం",
+  reviewPromptNever: "వద్దు, ధన్యవాదాలు",
+  rateCalendario: "Calendarioకి రేటింగ్ ఇవ్వండి",
+  rateCalendarioDescription: "Chrome Web Storeలో సమీక్ష రాయండి",
 };
