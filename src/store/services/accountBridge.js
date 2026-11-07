@@ -67,3 +67,16 @@ export const requestAccountSignIn = ({ provider, accountId, existingEmails = [],
 // Clears an added account's tokens and registry entry in the worker.
 export const requestAccountSignOut = (provider, accountId) =>
   sendToBackground({ type: "CALENDARIO_ACCOUNT_SIGN_OUT", provider, accountId });
+
+// Tasks access (Google Tasks / Microsoft To Do) — a permission of its own,
+// apart from the calendar sign-in (see background/tasksAccess.js). Resolves
+// { accessToken, status }: "connected", "needsConsent", "signedOut" or
+// "unavailable".
+export const requestTasksToken = (provider, accountId = DEFAULT_ACCOUNT_ID, { forceRefresh = false } = {}) =>
+  sendToBackground({ type: "CALENDARIO_TASKS_GET_TOKEN", provider, accountId, forceRefresh });
+
+// Shows the provider's consent screen for one account's tasks. Rejects with
+// code "wrong_account" (and `email`, the account expected) when the user
+// picked a different account, or "declined".
+export const requestTasksConnect = (provider, accountId = DEFAULT_ACCOUNT_ID) =>
+  sendToBackground({ type: "CALENDARIO_TASKS_CONNECT", provider, accountId });

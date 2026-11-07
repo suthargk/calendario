@@ -42,7 +42,10 @@ const decodeJwtPayload = (jwt) => {
 // Doesn't store anything — resolves the token response plus the account's
 // login hint, and the caller decides which account slot it belongs to
 // (storeOutlookSession).
-const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
+//
+// `scope` defaults to the calendar scopes; connecting tasks passes them plus
+// Tasks.ReadWrite (see background/tasksAccess.js).
+const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint, scope = OUTLOOK_SCOPES }) => {
   const clientId = getOutlookClientId();
   if (!clientId || clientId === "YOUR_AZURE_CLIENT_ID") {
     throw new Error(
@@ -59,7 +62,7 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
     redirect_uri: redirectURI,
     response_type: "code",
     response_mode: "query",
-    scope: OUTLOOK_SCOPES,
+    scope,
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
     prompt,
@@ -103,10 +106,10 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
     // `oauthError` marks failures where Microsoft itself answered (e.g.
     // login_required, consent_required) — a definitive "no", as opposed to
     // a network problem where retrying later could still succeed.
-    const err = new Error(
-      `OAuth error: ${error} - ${url.searchParams.get("error_description") || ""}`,
-    );
+    const errorDescription = url.searchParams.get("error_description") || "";
+    const err = new Error(`OAuth error: ${error} - ${errorDescription}`);
     err.oauthError = error;
+    err.oauthErrorDescription = errorDescription;
     throw err;
   }
   if (!code) {
@@ -122,7 +125,7 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
       code,
       redirect_uri: redirectURI,
       code_verifier: codeVerifier,
-      scope: OUTLOOK_SCOPES,
+      scope,
     }).toString(),
   }).then((res) => res.json());
 
@@ -131,6 +134,7 @@ const runOutlookAuthCodeFlow = async ({ interactive, prompt, loginHint }) => {
       tokenResponse.error_description || tokenResponse.error,
     );
     err.oauthError = tokenResponse.error;
+    err.oauthErrorDescription = tokenResponse.error_description || "";
     throw err;
   }
 
@@ -172,9 +176,25 @@ const storeOutlookSession = async (accountId, { tokenResponse, loginHint }) => {
 
 // Re-runs the flow for an account that's already connected (silent re-auth
 // and interactive recovery), pre-selecting it with its stored login hint.
+// Asks for the same scopes the account's refreshes use, so a re-auth keeps
+// tasks access — unless that consent is what's missing now, in which case
+// it's dropped and the calendar scopes alone are tried (losing tasks must
+// never cost the calendar its session).
 const signInOutlookAccount = async (accountId, { interactive, prompt }) => {
   const loginHint = await getStorageValue(scopedKey(OUTLOOK_LOGIN_HINT_KEY, accountId), null);
-  const result = await runOutlookAuthCodeFlow({ interactive, prompt, loginHint });
+  const scope = await getOutlookScopes(accountId);
+  let result;
+  try {
+    result = await runOutlookAuthCodeFlow({ interactive, prompt, loginHint, scope });
+  } catch (error) {
+    const isConsentError = isOutlookConsentError({
+      error: error?.oauthError,
+      error_description: error?.oauthErrorDescription,
+    });
+    if (scope === OUTLOOK_SCOPES || !isConsentError) throw error;
+    await dropOutlookTasksGrant(accountId, "reauth-consent-missing");
+    result = await runOutlookAuthCodeFlow({ interactive, prompt, loginHint });
+  }
   await storeOutlookSession(accountId, result);
   return result.tokenResponse.access_token;
 };

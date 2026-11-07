@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { refreshVisibleMonth } from "../store/services/monthEvents";
+import { refreshTasksIfStale } from "../store/services/tasks/taskSync";
 
 // background.js polls the Calendar APIs every minute to keep the toolbar
 // badge fresh, but that's a completely separate fetch from the popup's own
@@ -25,6 +26,7 @@ export default function usePollTickRefresh({
       if (message?.type !== "CALENDARIO_POLL_TICK") return;
 
       refreshVisibleMonth();
+      refreshTasksIfStale();
     };
 
     chrome.runtime.onMessage.addListener(onMessage);

@@ -130,6 +130,8 @@ const MainView = () => {
     setIsScopeOpen,
     saveScope,
     setSaveScope,
+    canSwitchToTask,
+    switchToTask,
   } = useCreateEvent();
 
   const titleRef = useRef(null);
@@ -191,9 +193,9 @@ const MainView = () => {
       />
 
       <SheetBody className="space-y-2">
-        {/* The same tab strip Settings uses. Task is shown but disabled:
-            tasks are a separate Google API this extension has no access to.
-            Not while editing: an event stays an event. */}
+        {/* The same tab strip Settings uses. Task switches the sheet to a
+            new task (carrying the title over) — disabled until some account
+            has tasks connected. Not while editing: an event stays an event. */}
         {!isEditing && (
           <div
             role="tablist"
@@ -214,11 +216,11 @@ const MainView = () => {
               label={t("taskTab")}
               value="Task"
               className="px-5"
-              handleTab={() => {}}
+              handleTab={switchToTask}
               tabActive="Event"
               layoutId="create_event_type"
-              disabled
-              title={t("taskSoon")}
+              disabled={!canSwitchToTask}
+              title={canSwitchToTask ? undefined : t("taskConnectFirst")}
             />
           </div>
         )}

@@ -12,6 +12,7 @@ import {
   selectActiveAccounts,
   selectProviderAccounts,
 } from "../../store/selectors/accounts";
+import { syncAllTasks } from "../../store/services/tasks/taskSync";
 
 const noop = () => {};
 
@@ -80,8 +81,16 @@ export default function useCalendarSync(currentFullDate) {
           }),
         );
       }
-      const [outcomes = []] = await Promise.all(tasks);
-      return setStatus(outcomes.every(({ ok }) => ok) ? "done" : "error");
+      // Google Tasks / To Do sync alongside the calendars (an account without
+      // tasks access is skipped, not a failure).
+      if (provider === "google" || provider === "outlook") {
+        tasks.push(syncAllTasks({ provider }));
+      }
+      const [outcomes = [], ...rest] = await Promise.all(tasks);
+      const taskOutcomes = provider === "zoom" ? [] : rest.at(-1) || [];
+      return setStatus(
+        outcomes.every(({ ok }) => ok) && taskOutcomes.every(({ ok }) => ok) ? "done" : "error",
+      );
     } catch (error) {
       console.log(`Unable to sync ${provider}:`, error);
       return setStatus("error");

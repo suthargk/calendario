@@ -131,8 +131,16 @@ const performAccountSignIn = async ({ provider, accountId, existingEmails = [], 
 // Each provider's per-account keys, cleared when an added account is
 // disconnected (the default account is signed out by the popup itself).
 const ACCOUNT_KEYS = {
-  google: [ACCESS_TOKEN_KEY, GOOGLE_TOKEN_EXPIRES_AT_KEY, ENABLED_CALENDAR_IDS_KEY],
+  google: [
+    ACCESS_TOKEN_KEY,
+    GOOGLE_TOKEN_EXPIRES_AT_KEY,
+    ENABLED_CALENDAR_IDS_KEY,
+    GOOGLE_TASKS_TOKEN_KEY,
+    GOOGLE_TASKS_EXPIRES_AT_KEY,
+    GOOGLE_TASKS_GRANTED_KEY,
+  ],
   outlook: [
+    OUTLOOK_TASKS_GRANTED_KEY,
     OUTLOOK_ACCESS_TOKEN_KEY,
     OUTLOOK_REFRESH_TOKEN_KEY,
     OUTLOOK_TOKEN_EXPIRES_AT_KEY,
@@ -149,10 +157,14 @@ const performAccountSignOut = async ({ provider, accountId }) => {
   if (!accountId || accountId === DEFAULT_ACCOUNT_ID) return;
 
   if (provider === "google") {
-    const token = await getStorageValue(scopedKey(ACCESS_TOKEN_KEY, accountId), null);
-    if (token) {
+    const tokens = await Promise.all(
+      [ACCESS_TOKEN_KEY, GOOGLE_TASKS_TOKEN_KEY].map((key) =>
+        getStorageValue(scopedKey(key, accountId), null),
+      ),
+    );
+    tokens.filter(Boolean).forEach((token) => {
       fetch(`https://accounts.google.com/o/oauth2/revoke?token=${token}`).catch(() => {});
-    }
+    });
   }
   await removeStorageValues(ACCOUNT_KEYS[provider].map((key) => scopedKey(key, accountId)));
   await removeRegisteredAccount(provider, accountId);

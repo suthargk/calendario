@@ -1,4 +1,5 @@
-/* exported refreshOutlookTokenDeduped, setOutlookTokens, OutlookRefreshTokenInvalidError */
+/* exported refreshOutlookTokenDeduped, setOutlookTokens, OutlookRefreshTokenInvalidError,
+   getOutlookScopes, isOutlookConsentError, dropOutlookTasksGrant */
 
 // --- Outlook (Microsoft Graph) mirror of the Google token helpers. Written
 // by hand for the same reason as the rest of this worker: no bundler/import
@@ -30,6 +31,31 @@ const setOutlookTokens = (accountId, accessToken, refreshToken, expiresInSeconds
       : {}),
   });
 
+// The scopes an account's tokens are minted with: the calendar ones, plus
+// Tasks.ReadWrite once the user has connected tasks for it. Asking for a
+// scope that was never consented to would make Microsoft refuse the refresh
+// outright, so it's only added after a successful consent (see
+// background/tasksAccess.js).
+const getOutlookScopes = async (accountId = DEFAULT_ACCOUNT_ID) =>
+  (await getStorageValue(scopedKey(OUTLOOK_TASKS_GRANTED_KEY, accountId), false))
+    ? `${OUTLOOK_SCOPES} ${OUTLOOK_TASKS_SCOPE}`
+    : OUTLOOK_SCOPES;
+
+// AADSTS65001: "The user or administrator has not consented to use the
+// application" — what Microsoft answers when a requested scope's consent was
+// revoked (e.g. tasks access removed at account.live.com).
+const isOutlookConsentError = (body) =>
+  body?.error === "consent_required" ||
+  /AADSTS65001|consent_required/i.test(`${body?.error_description || ""} ${body?.message || ""}`);
+
+// Forgets an account's tasks consent, so its calendar keeps working on the
+// calendar scopes alone. Never the other way round: losing tasks access must
+// not sign the calendar out.
+const dropOutlookTasksGrant = async (accountId, reason) => {
+  await logOutlookDebug("tasks-grant-dropped", { accountId, reason });
+  await setStorageValues({ [scopedKey(OUTLOOK_TASKS_GRANTED_KEY, accountId)]: false });
+};
+
 // Thrown only when Microsoft has explicitly told us the refresh token is
 // dead (invalid_grant: revoked, expired, or superseded by a rotation we
 // lost). Every other failure — network error, timeout, 429, 5xx — is
@@ -42,6 +68,7 @@ const refreshOutlookToken = async (accountId) => {
   const refreshTokenKey = scopedKey(OUTLOOK_REFRESH_TOKEN_KEY, accountId);
   const refreshToken = await getStorageValue(refreshTokenKey, null);
   const clientId = getOutlookClientId();
+  const scope = await getOutlookScopes(accountId);
 
   if (!refreshToken || !clientId) {
     await logOutlookDebug("refresh-skipped", {
@@ -63,7 +90,7 @@ const refreshOutlookToken = async (accountId) => {
         client_id: clientId,
         grant_type: "refresh_token",
         refresh_token: refreshToken,
-        scope: OUTLOOK_SCOPES,
+        scope,
       }).toString(),
     });
   } catch (error) {
@@ -74,6 +101,12 @@ const refreshOutlookToken = async (accountId) => {
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null);
+    // Tasks consent revoked: drop it and refresh on the calendar scopes
+    // alone (getOutlookScopes no longer includes it, so this runs once).
+    if (scope !== OUTLOOK_SCOPES && isOutlookConsentError(errorBody)) {
+      await dropOutlookTasksGrant(accountId, "refresh-consent-missing");
+      return refreshOutlookToken(accountId);
+    }
     if (errorBody?.error === "invalid_grant") {
       // Microsoft rotates the refresh token on every use, and MV3 tears
       // down and respawns this service worker constantly (~30s idle

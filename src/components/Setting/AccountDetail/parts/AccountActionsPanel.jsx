@@ -4,6 +4,7 @@ import ShieldIcon from "../../../../assets/icons/ShieldIcon";
 import useAccentClasses from "../../../common/useAccentClasses";
 import { formatRelativeTime } from "../../accountUtils";
 import ConnectedCalendars from "../ConnectedCalendars";
+import TasksAccessCard from "./TasksAccessCard";
 
 const CARD = "rounded-xl border border-gray-200 dark:border-slate-700/60";
 
@@ -92,6 +93,8 @@ const AccountActionsPanel = ({ account, meta, actions, onRequestDisconnect, t })
           <ConnectedCalendars provider={account.provider} accountId={account.id} />
         </div>
       )}
+
+      {meta.hasCalendars && !needsReauth && <TasksAccessCard account={account} t={t} />}
 
       <button
         type="button"

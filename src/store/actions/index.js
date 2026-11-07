@@ -17,3 +17,11 @@ export const SET_ACCOUNT_PROFILE = "SET_ACCOUNT_PROFILE";
 export const SET_ACCOUNT_LAST_SYNCED = "SET_ACCOUNT_LAST_SYNCED";
 export const SET_ACCOUNT_CALENDARS = "SET_ACCOUNT_CALENDARS";
 export const SET_ACCOUNT_ENABLED_CALENDAR_IDS = "SET_ACCOUNT_ENABLED_CALENDAR_IDS";
+
+// Tasks (see reducers/tasks.js). Payloads name the account as { provider, id }
+// with the account's provider ("google" / "outlook").
+export const SET_TASKS_ACCESS = "SET_TASKS_ACCESS";
+export const SET_ACCOUNT_TASKS = "SET_ACCOUNT_TASKS";
+export const REMOVE_ACCOUNT_TASKS = "REMOVE_ACCOUNT_TASKS";
+export const SET_TASKS_SYNC = "SET_TASKS_SYNC";
+export const TASKS_HYDRATED = "TASKS_HYDRATED";

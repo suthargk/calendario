@@ -63,6 +63,21 @@ import moreTe from "./locales/moreTe";
 import moreTr from "./locales/moreTr";
 import moreZhCN from "./locales/moreZhCN";
 import zhCN from "./locales/zh-CN";
+import tasksEn from "./locales/tasksEn";
+import tasksHi from "./locales/tasksHi";
+import tasksEs from "./locales/tasksEs";
+import tasksFr from "./locales/tasksFr";
+import tasksDe from "./locales/tasksDe";
+import tasksPt from "./locales/tasksPt";
+import tasksIt from "./locales/tasksIt";
+import tasksTr from "./locales/tasksTr";
+import tasksTa from "./locales/tasksTa";
+import tasksTe from "./locales/tasksTe";
+import tasksBn from "./locales/tasksBn";
+import tasksJa from "./locales/tasksJa";
+import tasksKo from "./locales/tasksKo";
+import tasksZhCN from "./locales/tasksZhCN";
+import tasksAr from "./locales/tasksAr";
 import timelineEn from "./locales/timelineEn";
 import timelineHi from "./locales/timelineHi";
 import timelineEs from "./locales/timelineEs";
@@ -108,28 +123,29 @@ export const languageOptions = [
 // search strings added after the base was written) and createEvent<Lang>.js
 // (the create-event sheet), then accounts<Lang>.js (connecting multiple
 // accounts per provider) and timeline<Lang>.js (the day timeline's options
-// and extras). pt/it get their own rather than inheriting Spanish.
-const en = { ...enCore, ...enExtra, ...createEventEn, ...accountsEn, ...timelineEn };
-const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi, ...accountsHi, ...timelineHi };
-const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr, ...accountsFr, ...timelineFr };
-const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe, ...accountsDe, ...timelineDe };
+// and extras), then tasks<Lang>.js (the Tasks tab). pt/it get their own
+// rather than inheriting Spanish.
+const en = { ...enCore, ...enExtra, ...createEventEn, ...accountsEn, ...timelineEn, ...tasksEn };
+const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi, ...accountsHi, ...timelineHi, ...tasksHi };
+const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr, ...accountsFr, ...timelineFr, ...tasksFr };
+const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe, ...accountsDe, ...timelineDe, ...tasksDe };
 
 const translations = {
   en,
   hi,
-  es: { ...es, ...moreEs, ...createEventEs, ...accountsEs, ...timelineEs },
+  es: { ...es, ...moreEs, ...createEventEs, ...accountsEs, ...timelineEs, ...tasksEs },
   fr,
   de,
-  pt: { ...pt, ...morePt, ...createEventPt, ...accountsPt, ...timelinePt },
-  it: { ...it, ...moreIt, ...createEventIt, ...accountsIt, ...timelineIt },
-  tr: { ...tr, ...moreTr, ...createEventTr, ...accountsTr, ...timelineTr },
-  ta: { ...ta, ...moreTa, ...createEventTa, ...accountsTa, ...timelineTa },
-  te: { ...te, ...moreTe, ...createEventTe, ...accountsTe, ...timelineTe },
-  bn: { ...bn, ...moreBn, ...createEventBn, ...accountsBn, ...timelineBn },
-  ja: { ...ja, ...moreJa, ...createEventJa, ...accountsJa, ...timelineJa },
-  ko: { ...ko, ...moreKo, ...createEventKo, ...accountsKo, ...timelineKo },
-  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN, ...accountsZhCN, ...timelineZhCN },
-  ar: { ...ar, ...moreAr, ...createEventAr, ...accountsAr, ...timelineAr },
+  pt: { ...pt, ...morePt, ...createEventPt, ...accountsPt, ...timelinePt, ...tasksPt },
+  it: { ...it, ...moreIt, ...createEventIt, ...accountsIt, ...timelineIt, ...tasksIt },
+  tr: { ...tr, ...moreTr, ...createEventTr, ...accountsTr, ...timelineTr, ...tasksTr },
+  ta: { ...ta, ...moreTa, ...createEventTa, ...accountsTa, ...timelineTa, ...tasksTa },
+  te: { ...te, ...moreTe, ...createEventTe, ...accountsTe, ...timelineTe, ...tasksTe },
+  bn: { ...bn, ...moreBn, ...createEventBn, ...accountsBn, ...timelineBn, ...tasksBn },
+  ja: { ...ja, ...moreJa, ...createEventJa, ...accountsJa, ...timelineJa, ...tasksJa },
+  ko: { ...ko, ...moreKo, ...createEventKo, ...accountsKo, ...timelineKo, ...tasksKo },
+  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN, ...accountsZhCN, ...timelineZhCN, ...tasksZhCN },
+  ar: { ...ar, ...moreAr, ...createEventAr, ...accountsAr, ...timelineAr, ...tasksAr },
 };
 
 export const getCurrentLanguage = () => {

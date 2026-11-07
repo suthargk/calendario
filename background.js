@@ -44,6 +44,7 @@ importScripts(
   "background/zoomAuth.js",
   "background/zoomEvents.js",
   "background/accountSignIn.js",
+  "background/tasksAccess.js",
   "background/badge.js",
   "background/reminderSound.js",
   "background/notifications.js",
@@ -237,6 +238,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Google account's) through this message instead of talking to the token
 // endpoints directly — see the comment above refreshOutlookTokenDeduped for
 // why a second, independent refresher caused spurious logouts.
+// Tasks access (Google Tasks / Microsoft To Do) — a permission of its own,
+// separate from the calendar sign-in. See background/tasksAccess.js.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_TASKS_GET_TOKEN") return;
+
+  getTasksAccessToken(message)
+    .then((result) => sendResponse(result))
+    .catch((error) => sendResponse({ error: error.message }));
+  return true;
+});
+
+// Interactive, so it runs here for the same reason as account sign-in.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_TASKS_CONNECT") return;
+
+  connectTasksAccess(message)
+    .then((result) => sendResponse(result))
+    .catch((error) =>
+      sendResponse({
+        error: error.message,
+        ...(error instanceof TasksWrongAccountError && { code: "wrong_account", email: error.message }),
+        ...(error instanceof TasksDeclinedError && { code: "declined" }),
+        ...(error instanceof GoogleWebAuthNotConfiguredError && { code: "not_configured" }),
+      }),
+    );
+  return true;
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== "CALENDARIO_ACCOUNT_GET_TOKEN") return;
 

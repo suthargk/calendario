@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import dayjs from 'dayjs';
 import { useDispatch } from 'react-redux';
@@ -13,6 +13,8 @@ import CalendarHeader from './CalendarHeader';
 import CreateEventHost from './CreateEvent/CreateEventHost';
 import MinimalisticCalendar from './MinimalisticCalendar';
 import SearchPage from './Search';
+import TaskDetailHost from './Tasks/detail/TaskDetailHost';
+import { FOCUS_TASK_SEARCH } from './Tasks/TaskSearchBar';
 import Setting from './Setting';
 
 const CalendarApp = ({
@@ -35,6 +37,12 @@ const CalendarApp = ({
   // every time search closes (it's swapped out, not overlaid), so this can't
   // live as that component's own state.
   const [pendingOpenEventId, setPendingOpenEventId] = useState(null);
+  // Meetings / Tasks / Holidays — kept here rather than in CalendarEvents so
+  // it survives a trip to the search page, and the footer and Cmd/Ctrl+K
+  // can follow it.
+  const [tabActive, setTabActive] = useState("Meetings");
+  const tabActiveRef = useRef(tabActive);
+  tabActiveRef.current = tabActive;
 
   const dispatch = useDispatch();
 
@@ -62,6 +70,11 @@ const CalendarApp = ({
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.keyCode === 75)) {
         e.preventDefault();
+        // On the Tasks tab it searches the tasks, in place.
+        if (tabActiveRef.current === "Tasks") {
+          window.dispatchEvent(new CustomEvent(FOCUS_TASK_SEARCH));
+          return;
+        }
         setIsSearchPageOpen((prev) => {
           if (!prev) setSearchInitialQuery("");
           return !prev;
@@ -110,13 +123,16 @@ const CalendarApp = ({
         onOpenSearch={handleOpenSearch}
         pendingOpenEventId={pendingOpenEventId}
         onPendingEventOpened={() => setPendingOpenEventId(null)}
+        tabActive={tabActive}
+        setTabActive={setTabActive}
       />
       <ReviewPromptCard ready={!isEventSectionLoading} />
-      <AppFooter />
+      <AppFooter isTasksTab={tabActive === "Tasks"} />
       <CreateEventHost
         setIsEventSectionLoading={setIsEventSectionLoading}
         setIsHolidaySectionLoading={setIsHolidaySectionLoading}
       />
+      <TaskDetailHost />
     </div>
   );
 };

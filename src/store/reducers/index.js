@@ -3,6 +3,7 @@ import calendarReducer from "./calendar";
 import accountsReducer from "./accounts";
 import { createLogger } from "redux-logger";
 import eventsReducer from "./events";
+import tasksReducer from "./tasks";
 import { localEventChangeMiddleware } from "../localEventChanges";
 import { getPreloadedState, persistSnapshot } from "../snapshot";
 
@@ -10,6 +11,7 @@ const rootReducer = combineReducers({
   calendar: calendarReducer,
   accounts: accountsReducer,
   events: eventsReducer,
+  tasks: tasksReducer,
 });
 
 // redux-logger clones and diffs the full state tree synchronously on every

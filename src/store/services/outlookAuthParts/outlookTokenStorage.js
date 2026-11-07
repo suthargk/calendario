@@ -8,6 +8,8 @@ const EXPIRES_AT_KEY = "outlook_token_expires_at";
 // auto-launching an interactive recovery window for a session the user
 // deliberately disconnected.
 const WAS_CONNECTED_KEY = "outlook_was_connected";
+// Mirrors OUTLOOK_TASKS_GRANTED_KEY in background/constants.js.
+const TASKS_GRANTED_KEY = "outlook_tasks_granted";
 
 export const hasChromeIdentity = () =>
   typeof chrome !== "undefined" && chrome.identity;
@@ -39,5 +41,6 @@ export const clearStoredAuth = async (reason = "unspecified") => {
   await removeStoredValue(EXPIRES_AT_KEY);
   if (reason === "user-signed-out") {
     await removeStoredValue(WAS_CONNECTED_KEY);
+    await removeStoredValue(TASKS_GRANTED_KEY);
   }
 };

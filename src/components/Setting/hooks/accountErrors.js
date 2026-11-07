@@ -12,3 +12,13 @@ export const describeAccountError = (error, provider, t) => {
   if (CANCELLED_PATTERN.test(error?.message || "")) return null;
   return error?.message || t("accountActionFailed");
 };
+
+// The message for a failed Connect tasks, or null when the user closed the
+// consent window themselves.
+export const describeTasksConnectError = (error, provider, t) => {
+  if (error?.code === "wrong_account") return t("tasksWrongAccount").replace("{email}", error.email || "");
+  if (error?.code === "declined") {
+    return CANCELLED_PATTERN.test(error?.message || "") ? null : t("tasksNotAllowed");
+  }
+  return describeAccountError(error, provider, t);
+};

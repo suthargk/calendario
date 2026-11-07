@@ -53,13 +53,16 @@ const getAuthToken = ({ interactive = false } = {}) =>
 // prompt=none + login_hint, which works for as long as the browser stays
 // signed in to that Google account — once it doesn't, the account is
 // flagged for reconnecting in Settings.
-/* exported runGoogleWebAuthFlow, setGoogleAccountToken, getValidGoogleAccessToken */
+/* exported runGoogleWebAuthFlow, setGoogleAccountToken, getValidGoogleAccessToken,
+   GoogleWebAuthNotConfiguredError */
 
 const getGoogleWebClientId = () => chrome.runtime.getManifest().google_web?.client_id;
 
 class GoogleWebAuthNotConfiguredError extends Error {}
 
-const runGoogleWebAuthFlow = async ({ interactive, prompt, loginHint }) => {
+// `scope` defaults to the calendar sign-in's; connecting tasks asks for the
+// tasks scope on its own (include_granted_scopes folds earlier grants in).
+const runGoogleWebAuthFlow = async ({ interactive, prompt, loginHint, scope = GOOGLE_WEB_SCOPES }) => {
   const clientId = getGoogleWebClientId();
   if (!clientId || clientId.startsWith("YOUR_")) {
     throw new GoogleWebAuthNotConfiguredError(
@@ -71,9 +74,9 @@ const runGoogleWebAuthFlow = async ({ interactive, prompt, loginHint }) => {
     client_id: clientId,
     redirect_uri: chrome.identity.getRedirectURL(),
     response_type: "token",
-    scope: GOOGLE_WEB_SCOPES,
+    scope,
     include_granted_scopes: "true",
-    prompt,
+    ...(prompt ? { prompt } : {}),
     ...(loginHint ? { login_hint: loginHint } : {}),
   });
 

@@ -11,29 +11,34 @@ const DB_NAME = "calendario_month_cache";
 const DB_VERSION = 1;
 const WRITE_DELAY_MS = 500;
 
-let dbPromise = null;
+const dbPromises = new Map();
 
-const openDb = () => {
+// One promise per database. Every store the database holds is listed up
+// front, so the upgrade creates them all.
+const openDb = (dbName = DB_NAME, storeNames = ["events", "holidays"], version = DB_VERSION) => {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        ["events", "holidays"].forEach((name) => {
-          if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "key" });
-        });
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
-    });
+  if (!dbPromises.has(dbName)) {
+    dbPromises.set(
+      dbName,
+      new Promise((resolve) => {
+        const request = indexedDB.open(dbName, version);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          storeNames.forEach((name) => {
+            if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "key" });
+          });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+        request.onblocked = () => resolve(null);
+      }),
+    );
   }
-  return dbPromise;
+  return dbPromises.get(dbName);
 };
 
-const run = async (storeName, mode, work) => {
-  const db = await openDb();
+const run = async (database, storeName, mode, work) => {
+  const db = await openDb(...database);
   if (!db) return null;
   return new Promise((resolve) => {
     try {
@@ -48,7 +53,10 @@ const run = async (storeName, mode, work) => {
   });
 };
 
-export const createMonthCacheStorage = (storeName) => {
+// Batched, best-effort record storage for one object store. `database` is
+// [dbName, storeNames, version] — the month cache's own by default; the task
+// cache keeps a database of its own (see services/tasks/taskSync.js).
+export const createRecordStorage = (storeName, database = []) => {
   const pendingPuts = new Map();
   const pendingRemovals = new Set();
   let timer = null;
@@ -61,7 +69,7 @@ export const createMonthCacheStorage = (storeName) => {
     const removals = [...pendingRemovals];
     pendingPuts.clear();
     pendingRemovals.clear();
-    run(storeName, "readwrite", (store) => {
+    run(database, storeName, "readwrite", (store) => {
       removals.forEach((key) => store.delete(key));
       // Structured clone throws on anything uncloneable — skip that record
       // rather than lose the whole batch.
@@ -82,7 +90,8 @@ export const createMonthCacheStorage = (storeName) => {
   if (typeof window !== "undefined") window.addEventListener("pagehide", flush);
 
   return {
-    loadAll: () => run(storeName, "readonly", (store) => store.getAll()).then((records) => records || []),
+    loadAll: () =>
+      run(database, storeName, "readonly", (store) => store.getAll()).then((records) => records || []),
     put(record) {
       pendingRemovals.delete(record.key);
       pendingPuts.set(record.key, record);
@@ -97,3 +106,5 @@ export const createMonthCacheStorage = (storeName) => {
     },
   };
 };
+
+export const createMonthCacheStorage = (storeName) => createRecordStorage(storeName);

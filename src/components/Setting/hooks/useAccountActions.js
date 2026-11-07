@@ -8,6 +8,7 @@ import {
   fetchHolidays,
   reconnectAccount,
 } from "../../../store/services";
+import { syncAllTasks } from "../../../store/services/tasks/taskSync";
 import { describeAccountError } from "./accountErrors";
 
 const noop = () => {};
@@ -32,6 +33,9 @@ export default function useAccountActions(provider, accountId) {
       const tasks = [fetchEvents({ setIsEventSectionLoading: noop, provider, accountId })];
       if (provider === "google") {
         tasks.push(fetchHolidays({ setIsHolidaySectionLoading: noop }));
+      }
+      if (provider === "google" || provider === "outlook") {
+        tasks.push(syncAllTasks({ provider, accountId }));
       }
       await Promise.all(tasks);
     } catch (err) {

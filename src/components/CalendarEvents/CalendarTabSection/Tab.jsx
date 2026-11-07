@@ -3,7 +3,7 @@ import React, { useContext } from 'react';
 import { motion } from 'framer-motion';
 
 import { AccentColorContext } from '../../../App';
-import { outlineColor, textColor } from '../../../color';
+import { bgColor, outlineColor, textColor } from '../../../color';
 
 const Tab = ({
   icon,
@@ -19,6 +19,10 @@ const Tab = ({
   // A tab that's shown but can't be chosen yet (e.g. Task in Create Event).
   disabled = false,
   title,
+  // A count shown after the label (open tasks on the Tasks tab), and what a
+  // screen reader hears for it.
+  badge,
+  badgeLabel,
 }) => {
   const { accentColor } = useContext(AccentColorContext);
   const tabValue = value || label;
@@ -59,6 +63,14 @@ const Tab = ({
           </div>
         )}
         {label}
+        {badge > 0 && (
+          <span
+            aria-label={badgeLabel}
+            className={`ml-1.5 min-w-[18px] rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
+          >
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )}
       </span>
     </button>
   );

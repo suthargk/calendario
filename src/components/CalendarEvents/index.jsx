@@ -15,6 +15,9 @@ import {
   SCROLL_WITH_TIME_CHANGE_EVENT,
   SCROLL_WITH_TIME_STORAGE_KEY,
 } from '../Setting/Appearance/ScrollWithTime';
+import { selectHasCalendarAccount } from '../../store/selectors';
+import TaskSearchBar from '../Tasks/TaskSearchBar';
+import TasksTab from '../Tasks/TasksTab';
 import CalendarSearchBar from './CalendarSearchBar';
 import CalendarTabSection from './CalendarTabSection';
 import CalendarListSection from './CalendarTabSection/CalendarListSection';
@@ -34,8 +37,13 @@ const CalendarEvents = ({
   onOpenSearch,
   pendingOpenEventId,
   onPendingEventOpened,
+  tabActive: requestedTab,
+  setTabActive,
+  hasTaskAccounts,
 }) => {
-  const [tabActive, setTabActive] = useState("Meetings");
+  const [taskQuery, setTaskQuery] = useState("");
+  // Tasks needs a Google or Outlook account; without one it falls back.
+  const tabActive = requestedTab === "Tasks" && !hasTaskAccounts ? "Meetings" : requestedTab;
   const [isSortByAsc, setIsSortByAsc] = useState(true);
   const [shouldScrollWithTime, setShouldScrollWithTime] = useState(
     getScrollWithTimeValue
@@ -83,25 +91,35 @@ const CalendarEvents = ({
 
   return (
     <div className="space-y-3 flex flex-col flex-1 min-h-0">
-      <CalendarSearchBar
-        handleSortEvent={handleSortEvent}
-        isSortByAsc={isSortByAsc}
-        onOpenSearch={onOpenSearch}
-      />
-      <CalendarTabSection tabActive={tabActive} handleTab={handleTab} />
-      <MonthSyncStatus />
-      <CalendarListSection
-        tabActive={tabActive}
-        isEventSectionLoading={isEventSectionLoading}
-        isHolidaySectionLoading={isHolidaySectionLoading}
-        selectedDateEventList={selectedDateEventList}
-        currentFullDate={currentFullDate}
-        isSortByAsc={isSortByAsc}
-        shouldScrollWithTime={shouldScrollWithTime}
-        setIsEventSectionLoading={setIsEventSectionLoading}
-        pendingOpenEventId={pendingOpenEventId}
-        onPendingEventOpened={onPendingEventOpened}
-      />
+      {tabActive === "Tasks" ? (
+        <TaskSearchBar value={taskQuery} onChange={setTaskQuery} />
+      ) : (
+        <CalendarSearchBar
+          handleSortEvent={handleSortEvent}
+          isSortByAsc={isSortByAsc}
+          onOpenSearch={onOpenSearch}
+        />
+      )}
+      <CalendarTabSection tabActive={tabActive} handleTab={handleTab} showTasks={hasTaskAccounts} />
+      {tabActive === "Tasks" ? (
+        <TasksTab query={taskQuery} />
+      ) : (
+        <>
+          <MonthSyncStatus />
+          <CalendarListSection
+            tabActive={tabActive}
+            isEventSectionLoading={isEventSectionLoading}
+            isHolidaySectionLoading={isHolidaySectionLoading}
+            selectedDateEventList={selectedDateEventList}
+            currentFullDate={currentFullDate}
+            isSortByAsc={isSortByAsc}
+            shouldScrollWithTime={shouldScrollWithTime}
+            setIsEventSectionLoading={setIsEventSectionLoading}
+            pendingOpenEventId={pendingOpenEventId}
+            onPendingEventOpened={onPendingEventOpened}
+          />
+        </>
+      )}
     </div>
   );
 };
@@ -111,6 +129,7 @@ const mapStateToProps = (state) => {
     currentFullDate: state.calendar,
     confirmedEventList: state.events.confirmedEventList,
     cancelledEventList: state.events.cancelledEventList,
+    hasTaskAccounts: selectHasCalendarAccount(state),
   };
 };
 

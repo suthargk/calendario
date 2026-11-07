@@ -139,12 +139,17 @@ const TimeOptionsPopover = ({ anchorRef, value, label, language, timeFormat, onS
 // AM/PM to flip it; the chevron, or any empty part of the field, drops a list
 // of half-hour times for a quick pick. Edits apply straight to the form (moving the start carries the end
 // along, like every other start change).
-const TimeField = ({ field, ariaLabel, compact = false }) => {
+//
+// Pass `value` ("HH:mm") and `onChange` to use it for anything else (a task
+// reminder's time); otherwise it edits the event form's start or end.
+const TimeField = ({ field, ariaLabel, compact = false, value, onChange }) => {
   const accent = useAccentClasses();
   const { form, dispatch, setField, timeFormat, language, t } = useCreateEvent();
   const is24Hour = timeFormat === "24";
   const isStart = field === "start";
-  const parts = toParts(isStart ? form.startTime : form.endTime, is24Hour);
+  const isControlled = value !== undefined;
+  const currentTime = isControlled ? value : isStart ? form.startTime : form.endTime;
+  const parts = toParts(currentTime, is24Hour);
   const [isFocused, setIsFocused] = useState(false);
   const [isListOpen, setIsListOpen] = useState(false);
   const anchorRef = useRef(null);
@@ -153,7 +158,8 @@ const TimeField = ({ field, ariaLabel, compact = false }) => {
   const periodRef = useRef(null);
 
   const setTime = (time) => {
-    if (isStart) dispatch({ type: "setStart", patch: { startTime: time } });
+    if (isControlled) onChange(time);
+    else if (isStart) dispatch({ type: "setStart", patch: { startTime: time } });
     else setField({ endTime: time });
   };
   const update = (patch) => setTime(toTime({ ...parts, ...patch }, is24Hour));
@@ -236,7 +242,7 @@ const TimeField = ({ field, ariaLabel, compact = false }) => {
         {isListOpen && (
           <TimeOptionsPopover
             anchorRef={anchorRef}
-            value={isStart ? form.startTime : form.endTime}
+            value={currentTime}
             label={ariaLabel}
             language={language}
             timeFormat={timeFormat}

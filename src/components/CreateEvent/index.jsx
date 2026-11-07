@@ -15,12 +15,20 @@ import { createInitialForm, formReducer, getFormError } from "./createEventForm"
 import useCreateEventSubmit from "./useCreateEventSubmit";
 import useDayAgenda from "./useDayAgenda";
 import useEditEventSubmit from "./useEditEventSubmit";
+import {
+  DISMISS_DRAG_PX,
+  OverlaySheet,
+  PANEL_CLASS,
+  PANEL_ENTER,
+  PANEL_TRANSITION,
+} from "./parts/SheetFrame";
 import { PrimaryButton, SecondaryButton, SheetBody, SheetFooter, SheetHeader } from "./parts/ui";
 import CalendarAccountView from "./views/CalendarAccountView";
 import CalendarView from "./views/CalendarView";
 import CustomRepeatView from "./views/CustomRepeatView";
 import DescriptionView from "./views/DescriptionView";
 import MainView from "./views/MainView";
+import TaskSheetContent from "../Tasks/sheet/TaskSheet";
 import OutlookRepeatView from "./views/OutlookRepeatView";
 import RepeatView from "./views/RepeatView";
 import ScheduleView from "./views/ScheduleView";
@@ -62,7 +70,6 @@ const OVERLAY_LABEL_KEYS = {
   description: "description",
 };
 
-const DISMISS_DRAG_PX = 110;
 
 const getDefaultCalendarId = (calendars) =>
   (calendars.find((calendar) => calendar.primary) || calendars[0])?.id ?? null;
@@ -96,68 +103,7 @@ const getDefaultCalendarState = (calendarAccounts, preferred) => {
   };
 };
 
-// One sheet of the overlay stack (Repeat, then Custom over it): a dimming
-// backdrop and the sheet itself. Sheets under the top one stay mounted, so
-// they show through behind it instead of the form vanishing back to the
-// page below, but nothing in them takes focus or clicks.
-const OverlaySheet = ({ view, level, isTop, label, onDismiss, children }) => {
-  const dragControls = useDragControls();
-  const isCompact = COMPACT_OVERLAYS.has(view.name);
 
-  return (
-    <>
-      <motion.div
-        aria-hidden="true"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        onClick={onDismiss}
-        style={{ zIndex: 31 + level * 2 }}
-        className="absolute inset-0 bg-black/30"
-      />
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        initial={{ y: "100%" }}
-        animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 34, stiffness: 380 }}
-        drag="y"
-        dragControls={dragControls}
-        dragListener={false}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 0.5 }}
-        onDragEnd={(_, info) => {
-          if (info.offset.y > DISMISS_DRAG_PX) onDismiss();
-        }}
-        style={{ zIndex: 32 + level * 2 }}
-        className={`absolute inset-x-[13px] bottom-[13px] flex flex-col rounded-[22px] ${
-          isCompact ? "max-h-[calc(100%-20px)]" : "top-5"
-        } bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10`}
-      >
-        <div
-          onPointerDown={(e) => dragControls.start(e)}
-          className="flex h-5 shrink-0 cursor-grab touch-none items-center justify-center"
-        >
-          <span className="h-1 w-9 rounded-full bg-gray-300 dark:bg-slate-600" />
-        </div>
-        <div
-          inert={isTop ? undefined : ""}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {children}
-        </div>
-      </motion.div>
-    </>
-  );
-};
-
-const PANEL_CLASS =
-  "absolute inset-x-[13px] bottom-[13px] top-5 z-30 flex flex-col rounded-[22px] bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10";
-const PANEL_ENTER = { y: "100%" };
-const PANEL_TRANSITION = { type: "spring", damping: 34, stiffness: 380 };
 
 // The sheet while an event opened for editing loads, or if it couldn't be.
 // Same panel as the form, which then takes its place without sliding in
@@ -234,6 +180,12 @@ const SheetContent = ({
   editing,
   seedForm,
   onSaved,
+  // Switching over from the Task side: its title comes along, and the panel
+  // is already up.
+  initialTitle = "",
+  isSwitch = false,
+  onSwitchKind,
+  canSwitchToTask = false,
 }) => {
   const { t, language } = useTranslation();
   const timeFormat = useTimeFormat();
@@ -244,12 +196,14 @@ const SheetContent = ({
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
     editing
       ? editing.initialForm
-      : seedForm ||
-        createInitialForm({
-          selectedDate,
-          initialRange,
-          ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
-        }),
+      : seedForm || {
+          ...createInitialForm({
+            selectedDate,
+            initialRange,
+            ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
+          }),
+          title: initialTitle,
+        },
   );
   const initialSnapshot = useRef(JSON.stringify(form));
   const [stack, setStack] = useState([{ name: "main" }]);
@@ -390,6 +344,8 @@ const SheetContent = ({
       setIsScopeOpen,
       saveScope,
       setSaveScope,
+      canSwitchToTask,
+      switchToTask: () => onSwitchKind?.("task", form.title),
     }),
     // go/back/requestClose only close over stable setters and `isDirty`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -409,6 +365,7 @@ const SheetContent = ({
       isConfirmCreateOpen,
       isScopeOpen,
       saveScope,
+      canSwitchToTask,
     ],
   );
 
@@ -427,7 +384,7 @@ const SheetContent = ({
         aria-modal="true"
         aria-label={t(isEditing ? "editEvent" : "createEvent")}
         // An edit's (or a copy's) panel is already up (see EditLoadingContent).
-        initial={isEditing || seedForm ? false : PANEL_ENTER}
+        initial={isEditing || seedForm || isSwitch ? false : PANEL_ENTER}
         animate={{ y: 0 }}
         exit={PANEL_ENTER}
         transition={PANEL_TRANSITION}
@@ -469,8 +426,8 @@ const SheetContent = ({
           return (
             <OverlaySheet
               key={`${entry.name}-${baseIndex + 1 + level}`}
-              view={entry}
               level={level}
+              isCompact={COMPACT_OVERLAYS.has(entry.name)}
               isTop={level === overlayEntries.length - 1}
               label={t(OVERLAY_LABEL_KEYS[entry.name])}
               onDismiss={() => back()}
@@ -523,7 +480,10 @@ const SheetContent = ({
 //
 // A duplicate (`editState.mode === "duplicate"`) loads the same way but then
 // opens as a new event seeded from the original's form.
-const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentProps }) => {
+//
+// `kind` "task" shows the Task side instead (Tasks/sheet/TaskSheet.jsx) in
+// the same frame; `taskState` is { task (editing), initialTitle, isSwitch }.
+const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, kind = "event", taskState, eventSwitch, ...contentProps }) => {
   const { t } = useTranslation();
   const isEditLoading = editState && editState.status !== "ready";
   const isDuplicate = editState?.mode === "duplicate";
@@ -539,7 +499,17 @@ const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentP
           transition={{ duration: 0.2 }}
           className="absolute inset-0 z-30"
         >
-          {isEditLoading ? (
+          {kind === "task" ? (
+            <TaskSheetContent
+              key={taskState?.task ? `task-edit-${taskState.task.key}` : "task-create"}
+              task={taskState?.task || null}
+              initialTitle={taskState?.initialTitle}
+              isSwitch={taskState?.isSwitch}
+              selectedDate={contentProps.selectedDate}
+              onSwitchToEvent={(title) => contentProps.onSwitchKind?.("event", title)}
+              onClose={onClose}
+            />
+          ) : isEditLoading ? (
             <EditLoadingContent
               status={editState.status}
               title={t(isDuplicate ? "duplicateEvent" : "editEvent")}
@@ -552,6 +522,8 @@ const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, ...contentP
               {...contentProps}
               editing={isDuplicate ? null : editState}
               seedForm={isDuplicate ? editState.initialForm : null}
+              initialTitle={eventSwitch?.title}
+              isSwitch={!!eventSwitch}
               onClose={onClose}
             />
           )}

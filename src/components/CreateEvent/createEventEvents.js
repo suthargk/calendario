@@ -15,6 +15,23 @@ export const openCreateEventWithRange = (start, end) =>
     }),
   );
 
+// The same sheet, on its Task tab (the Tasks tab's New Task button).
+export const openCreateTask = () =>
+  window.dispatchEvent(new CustomEvent(OPEN_CREATE_EVENT, { detail: { kind: "task" } }));
+
+export const OPEN_EDIT_TASK = "calendario:open-edit-task";
+
+// The sheet's Task side, on an existing task (from its detail sheet).
+export const openEditTask = (task) =>
+  window.dispatchEvent(new CustomEvent(OPEN_EDIT_TASK, { detail: { task } }));
+
+export const OPEN_TASK_DETAIL = "calendario:open-task-detail";
+
+// A task's detail sheet (TaskDetailHost), by key — it follows the task as
+// it changes.
+export const openTaskDetail = (taskKey) =>
+  window.dispatchEvent(new CustomEvent(OPEN_TASK_DETAIL, { detail: { taskKey } }));
+
 export const OPEN_EDIT_EVENT = "calendario:open-edit-event";
 
 // Opens the same sheet on an existing event (one from the event list, as

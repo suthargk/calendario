@@ -15,7 +15,9 @@
    FIRED_REMINDERS_KEY, REMINDER_SYNC_ALARM_NAME, REMINDER_FIRE_ALARM_NAME,
    REMINDER_CARDS_KEY, REMINDER_NOTIFICATIONS_ENABLED_KEY,
    REMINDER_AUTO_CLOSE_KEY, NOTIFICATION_CLOSES_KEY, REMINDER_CLOSE_ALARM_NAME,
-   GOOGLE_TOKEN_EXPIRES_AT_KEY, GOOGLE_AUTHORIZE_ENDPOINT, GOOGLE_WEB_SCOPES */
+   GOOGLE_TOKEN_EXPIRES_AT_KEY, GOOGLE_AUTHORIZE_ENDPOINT, GOOGLE_WEB_SCOPES,
+   GOOGLE_TASKS_SCOPE, GOOGLE_TASKS_TOKEN_KEY, GOOGLE_TASKS_EXPIRES_AT_KEY,
+   GOOGLE_TASKS_GRANTED_KEY, OUTLOOK_TASKS_SCOPE, OUTLOOK_TASKS_GRANTED_KEY */
 
 const ACCESS_TOKEN_KEY = "google_access_token";
 const ENABLED_CALENDAR_IDS_KEY = "enabled_calendar_ids";
@@ -48,6 +50,20 @@ const OUTLOOK_TOKEN_ENDPOINT =
   "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const OUTLOOK_SCOPES =
   "openid profile email offline_access User.Read Calendars.ReadWrite";
+// Tasks (Google Tasks / Microsoft To Do) are a separate permission, asked for
+// only when the user connects tasks — never part of the calendar sign-in, so
+// adding them can't break a working calendar login. See background/tasksAccess.js.
+const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
+// Added Google accounts only: their tasks token comes from the web sign-in
+// and is kept apart from the calendar one (the default account's is cached
+// by Chrome's identity API, per scope set).
+const GOOGLE_TASKS_TOKEN_KEY = "google_tasks_token";
+const GOOGLE_TASKS_EXPIRES_AT_KEY = "google_tasks_token_expires_at";
+const GOOGLE_TASKS_GRANTED_KEY = "google_tasks_granted";
+const OUTLOOK_TASKS_SCOPE = "Tasks.ReadWrite";
+// Set once the user consented to Tasks.ReadWrite for an Outlook account; from
+// then on that account's refreshes ask for it too (see getOutlookScopes).
+const OUTLOOK_TASKS_GRANTED_KEY = "outlook_tasks_granted";
 const ZOOM_ACCESS_TOKEN_KEY = "zoom_access_token";
 const ZOOM_REFRESH_TOKEN_KEY = "zoom_refresh_token";
 const ZOOM_TOKEN_EXPIRES_AT_KEY = "zoom_token_expires_at";

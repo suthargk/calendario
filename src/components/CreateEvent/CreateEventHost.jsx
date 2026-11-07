@@ -21,6 +21,7 @@ import {
   OPEN_CREATE_EVENT,
   OPEN_DUPLICATE_EVENT,
   OPEN_EDIT_EVENT,
+  OPEN_EDIT_TASK,
   SHOW_APP_TOAST,
 } from "./createEventEvents";
 import { createFormFromEvent } from "./editEventForm";
@@ -101,6 +102,7 @@ const CreatedToast = ({ toast, onDone }) => {
 
 const CreateEventHost = ({
   hasCalendarAccount,
+  hasTaskTargets,
   googleAccounts,
   outlookAccounts,
   currentFullDate,
@@ -126,6 +128,12 @@ const CreateEventHost = ({
   // null when the sheet creates a new event.
   const [editState, setEditState] = useState(null);
   const [toast, setToast] = useState(null);
+  // "event" or "task" — which side of the sheet is showing — and, for a
+  // task, { task (when editing), initialTitle, isSwitch }; for an event
+  // switched to from the Task side, { title }.
+  const [kind, setKind] = useState("event");
+  const [taskState, setTaskState] = useState(null);
+  const [eventSwitch, setEventSwitch] = useState(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
   // Every connected Google and Outlook account with its calendars — the
@@ -146,11 +154,41 @@ const CreateEventHost = ({
       setOpenedOnDate(currentFullDate);
       setOpenedRange(range);
       setEditState(null);
+      setEventSwitch(null);
+      const isTask = event.detail?.kind === "task" && hasTaskTargets;
+      setKind(isTask ? "task" : "event");
+      setTaskState(isTask ? { task: null, initialTitle: "", isSwitch: false } : null);
       setIsOpen(true);
     };
     window.addEventListener(OPEN_CREATE_EVENT, handleOpen);
     return () => window.removeEventListener(OPEN_CREATE_EVENT, handleOpen);
-  }, [hasCalendarAccount, currentFullDate]);
+  }, [hasCalendarAccount, hasTaskTargets, currentFullDate]);
+
+  useEffect(() => {
+    const handleOpenEditTask = (e) => {
+      const task = e.detail?.task;
+      if (!task) return;
+      setOpenedOnDate(currentFullDate);
+      setEditState(null);
+      setKind("task");
+      setTaskState({ task, initialTitle: "", isSwitch: false });
+      setIsOpen(true);
+    };
+    window.addEventListener(OPEN_EDIT_TASK, handleOpenEditTask);
+    return () => window.removeEventListener(OPEN_EDIT_TASK, handleOpenEditTask);
+  }, [currentFullDate]);
+
+  // The sheet's Event / Task toggle: the other side takes over in place,
+  // with the title typed so far.
+  const handleSwitchKind = (nextKind, title) => {
+    if (nextKind === "task") {
+      setTaskState({ task: null, initialTitle: title, isSwitch: true });
+    } else {
+      setEventSwitch({ title });
+      setEditState(null);
+    }
+    setKind(nextKind);
+  };
 
   // The list's copy of an event is only a summary (an Outlook one has just a
   // preview of its body), so the sheet opens on a loading state while the
@@ -186,12 +224,14 @@ const CreateEventHost = ({
     const handleOpenEdit = (e) => {
       const event = e.detail?.event;
       if (!event || !findCalendarAccount(calendarAccounts, event.provider, event.accountId)) return;
+      setKind("event");
       setIsOpen(true);
       loadEditEvent(event);
     };
     const handleOpenDuplicate = (e) => {
       const event = e.detail?.event;
       if (!event || !findCalendarAccount(calendarAccounts, event.provider, event.accountId)) return;
+      setKind("event");
       setIsOpen(true);
       loadEditEvent(event, "duplicate");
     };
@@ -282,6 +322,11 @@ const CreateEventHost = ({
         confirmedEventList={confirmedEventList}
         cancelledEventList={cancelledEventList}
         contacts={contacts}
+        kind={kind}
+        taskState={taskState}
+        eventSwitch={eventSwitch}
+        onSwitchKind={handleSwitchKind}
+        canSwitchToTask={hasTaskTargets}
       />
       {createPortal(
         <AnimatePresence>
@@ -295,6 +340,7 @@ const CreateEventHost = ({
 
 const mapStateToProps = (state) => ({
   hasCalendarAccount: selectHasCalendarAccount(state),
+  hasTaskTargets: Object.values(state.tasks.access).includes("connected"),
   googleAccounts: state.accounts.google,
   outlookAccounts: state.accounts.outlook,
   currentFullDate: state.calendar,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { restoreProviderAccounts } from "../store/services";
 import { startMonthSync, subscribeMonthLoading } from "../store/services/monthEvents";
+import { startTaskSync } from "../store/services/tasks/taskSync";
 import { hydratedFromSnapshot } from "../store/snapshot";
 
 // Restores every connected Google/Outlook/Zoom account on mount, hydrates
@@ -37,6 +38,9 @@ export default function useAuthBootstrap() {
     // is on screen by now (the user may have moved on while this was
     // restoring), then its neighbours.
     startMonthSync();
+    // Tasks too: cached ones show at once, then each account with tasks
+    // access is brought up to date.
+    startTaskSync();
     setIsAppLoading(false);
   };
 

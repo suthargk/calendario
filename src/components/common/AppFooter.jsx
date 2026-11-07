@@ -8,6 +8,7 @@ import GmailIcon from "../../assets/icons/GmailIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
 import { useTranslation } from "../../i18n";
 import ToolTip from "./ToolTip";
+import TasksFooterStatus from "../Tasks/TasksFooterStatus";
 import { selectIsProviderConnected } from "../../store/selectors";
 
 const GOOGLE_CALENDAR_URL = "https://calendar.google.com/calendar/r";
@@ -49,7 +50,7 @@ const ProviderLink = ({ href, label, Icon, showLabel }) => {
   );
 };
 
-const AppFooter = ({ isUserSignedIn, isOutlookSignedIn }) => {
+const AppFooter = ({ isUserSignedIn, isOutlookSignedIn, isTasksTab = false }) => {
   const { t } = useTranslation();
   const [onNoticeMouseOver, setOnNoticeMouseOver] = useState(false);
 
@@ -72,6 +73,15 @@ const AppFooter = ({ isUserSignedIn, isOutlookSignedIn }) => {
   // calendar" text; with both, only icons fit the footer's width, so the
   // label moves into each link's tooltip instead.
   const showLabel = providerLinks.length <= 1;
+
+  // The Tasks tab's footer says where its tasks come from and how fresh they are.
+  if (isTasksTab) {
+    return (
+      <div className="shrink-0 flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-slate-700">
+        <TasksFooterStatus />
+      </div>
+    );
+  }
 
   return (
     <div className="shrink-0 flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-slate-700">
