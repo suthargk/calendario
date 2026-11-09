@@ -1,19 +1,14 @@
-import { AnimatePresence, motion } from "framer-motion";
-
 import CloseSolidIcon from "../../assets/icons/CloseSolidIcon";
 import FilterIcon from "../../assets/icons/FilterIcon";
 import SpinnerIcon from "../../assets/icons/SpinnerIcon";
 import { bgColor, borderColor, subtleBgColor, textColor } from "../../color";
 
-// Pinned to the search box's own top-right corner (not vertically centered
-// over its full height) so it stays put in the same spot regardless of how
-// many chip rows are wrapped below it — the alternative (a plain trailing
-// flex item) would let it drift down to whatever row the input currently
-// sits on, which is exactly the kind of "the close button moved" jump a
-// user reaching for it wouldn't expect.
+// The header's trailing controls: a spinner while the remote search runs
+// (or a clear button once there's typed text), then the Filters button.
 const SearchInputActionButtons = ({
   isRemoteLoading,
   query,
+  trimmedQuery,
   pushUndoSnapshot,
   setQuery,
   inputRef,
@@ -24,81 +19,52 @@ const SearchInputActionButtons = ({
   setIsFilterPanelOpen,
   activeFilterCount,
   accentColor,
-  onClose,
-}) => (
-  <div className="absolute right-1.5 top-[5px] flex items-center gap-1">
-    {isRemoteLoading ? (
-      <SpinnerIcon className="w-4 h-4 animate-spin text-gray-400 dark:text-slate-400" />
-    ) : query ? (
+}) => {
+  const isHighlighted = isFilterPanelOpen || activeFilterCount > 0;
+
+  return (
+    <div className="shrink-0 h-8 flex items-center gap-1">
+      {isRemoteLoading ? (
+        <SpinnerIcon className="w-3.5 h-3.5 mx-1 animate-spin text-gray-400 dark:text-slate-400" />
+      ) : query ? (
+        <button
+          type="button"
+          onClick={() => {
+            // Clears just the typed text; filters stay.
+            pushUndoSnapshot(trimmedQuery);
+            setQuery("");
+            inputRef.current?.focus();
+          }}
+          aria-label={t("clearSearch")}
+          className={`w-6 h-6 flex items-center justify-center rounded-full transition-colors bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700 dark:bg-[#1c2230] dark:text-[#a3abbd] dark:hover:bg-[#262d3b] dark:hover:text-white ${focusRingClass}`}
+        >
+          <CloseSolidIcon className="w-3 h-3" />
+        </button>
+      ) : null}
       <button
+        ref={filterButtonRef}
         type="button"
-        onClick={() => {
-          pushUndoSnapshot(query);
-          setQuery("");
-          inputRef.current?.focus();
-        }}
-        aria-label={t("clearSearch")}
-        className={`p-1 text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 rounded-full ${focusRingClass}`}
+        onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+        aria-expanded={isFilterPanelOpen}
+        aria-controls="search-filter-panel"
+        className={`h-7 flex items-center gap-1 pl-1.5 pr-2 rounded-lg border text-[11px] font-semibold transition-colors duration-150 ${focusRingClass} ${
+          isHighlighted
+            ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
+            : "border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:hover:bg-slate-800"
+        }`}
       >
-        <CloseSolidIcon className="w-4 h-4" />
-      </button>
-    ) : null}
-    <button
-      ref={filterButtonRef}
-      onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-      aria-label={t("filters")}
-      aria-expanded={isFilterPanelOpen}
-      className={`relative p-1 border rounded-lg duration-300 ${focusRingClass} ${
-        isFilterPanelOpen || activeFilterCount > 0
-          ? `${borderColor[accentColor].light} ${borderColor[accentColor].darkMode.dark} ${subtleBgColor[accentColor].light} ${subtleBgColor[accentColor].darkMode.dark} ${textColor[accentColor].dark} ${textColor[accentColor].darkMode.light}`
-          : "text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700"
-      }`}
-    >
-      <FilterIcon className="w-3.5 h-3.5" />
-      {activeFilterCount > 0 && (
-        <span
-          className={`absolute -top-1 -right-1 min-w-[13px] h-[13px] px-[3px] flex items-center justify-center rounded-full text-[9px] font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
-        >
-          {activeFilterCount}
-        </span>
-      )}
-    </button>
-    {/* Hidden while the filter panel is open — it sits directly above the
-        panel's own Done/Reset footer, and having two different "leave"
-        affordances stacked right on top of each other there read as visual
-        clutter more than a real choice. Escape and clicking outside the
-        panel still close it. Collapses its own width (rather than framer's
-        `layout` prop on the filter button, tried first) — `layout` FLIP-
-        animates via a transform, and it measured this button as already at
-        its final position within one frame, then spent the next ~450ms
-        spring-correcting a separate ~4px wobble on top of that, which read
-        as a snap-then-jitter rather than one clean move. Animating this
-        element's own width to/from 0 (the same overflow-hidden +
-        AnimatePresence pattern already used for the chip-summary card in
-        FilterPanel.jsx and the undo toast) drives a real synchronous layout
-        change every frame instead, so the filter button just reflows next
-        to it for free — no projection math involved. */}
-    <AnimatePresence initial={false}>
-      {!isFilterPanelOpen && (
-        <motion.div
-          key="close-search"
-          initial={{ width: 0, opacity: 0 }}
-          animate={{ width: "auto", opacity: 1 }}
-          exit={{ width: 0, opacity: 0 }}
-          transition={{ duration: 0.2, ease: "easeInOut" }}
-          className="overflow-hidden"
-        >
-          <button
-            onClick={onClose}
-            aria-label={t("close")}
-            className={`p-1 border border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 duration-300 rounded-lg ${focusRingClass}`}
+        <FilterIcon className="w-3.5 h-3.5 shrink-0" />
+        {t("filters")}
+        {activeFilterCount > 0 && (
+          <span
+            className={`min-w-[14px] h-3.5 px-1 flex items-center justify-center rounded-full text-[9px] leading-none font-semibold text-white ${bgColor[accentColor].light} ${bgColor[accentColor].darkMode}`}
           >
-            <CloseSolidIcon className="w-3.5 h-3.5" />
-          </button>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  </div>
-);
+            {activeFilterCount}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+};
 
 export default SearchInputActionButtons;

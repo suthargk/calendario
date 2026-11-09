@@ -1,15 +1,15 @@
 import { motion } from "framer-motion";
 
 import SearchEventRow from "./SearchEventRow";
-import SectionTitle from "./SectionTitle";
+import DayHeading from "./DayHeading";
 
-// The collapsed top-level results, date-sectioned (Today/Tomorrow first,
-// then month sections). A series entry renders as one clickable summary
+// The collapsed top-level results, day-sectioned (Today/Tomorrow first,
+// then one section per day). A series entry renders as one clickable summary
 // row (drilling into SeriesResultsView on activation); a one-off event
 // renders via renderEventRow, same as the browse page's upcoming list.
 const TopLevelResultsView = ({
   groupedTopLevelResults,
-  trimmedQuery,
+  trimmedText,
   activeIndex,
   activeRowRef,
   isSearchResultPast,
@@ -27,19 +27,14 @@ const TopLevelResultsView = ({
   >
     {groupedTopLevelResults.map((group) => (
       <div key={group.key} className="space-y-1">
-        <SectionTitle accent>
-          {group.labelKey ? t(group.labelKey) : group.label}
-          {group.labelKey === "today" && group.label
-            ? ` · ${group.label}`
-            : ""}
-        </SectionTitle>
+        <DayHeading group={group} t={t} />
         <div className="space-y-0.5">
           {group.items.map(({ item, index }) =>
             item.kind === "series" ? (
               <SearchEventRow
                 key={item.seriesKey}
                 event={item.event}
-                query={trimmedQuery}
+                query={trimmedText}
                 isActive={index === activeIndex}
                 isPast={isSearchResultPast(item.event)}
                 seriesCount={item.count}

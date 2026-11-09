@@ -10,7 +10,8 @@ import { getEventStart, isSearchResultPast, saveRecentSearch } from "../searchUt
 // browse list uses.
 export default function useSearchPageActions({
   trimmedQuery,
-  setQuery,
+  trimmedText,
+  setFullQuery,
   setRecentSearches,
   dispatch,
   setIsEventSectionLoading,
@@ -25,8 +26,10 @@ export default function useSearchPageActions({
   handleToggleEventDetail,
   t,
 }) {
+  // A recent search can carry filters as well as text, so it's split back
+  // into both rather than dropped into the box as-is.
   const applyQuickQuery = (value) => {
-    setQuery(value);
+    setFullQuery(value);
     inputRef.current?.focus();
   };
 
@@ -48,7 +51,7 @@ export default function useSearchPageActions({
       activeRowRef={activeRowRef}
       activeIndex={activeIndex}
       isSearching={isSearching}
-      trimmedQuery={trimmedQuery}
+      highlightQuery={trimmedText}
       focusRingClass={focusRingClass}
       handleSelectEvent={handleSelectEvent}
       handleToggleEventDetail={handleToggleEventDetail}

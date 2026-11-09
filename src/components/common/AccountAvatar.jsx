@@ -51,6 +51,7 @@ const SIZES = {
   sm: { box: "h-9 w-9 text-xs", badge: 12 },
   md: { box: "h-11 w-11 text-sm", badge: 14 },
   lg: { box: "h-12 w-12 text-base", badge: 16 },
+  xl: { box: "h-14 w-14 text-lg", badge: 0 },
 };
 
 // A connected account's photo — or colored initials when it has none (or

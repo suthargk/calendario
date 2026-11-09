@@ -139,8 +139,8 @@ export default function useKeyboardNav({
     }
   };
 
-  // Left/Right for a horizontally-wrapping chip row (quick filters,
-  // suggestions): moves native focus to the previous/next chip, wrapping at
+  // Left/Right for a horizontally-wrapping row of buttons (the quick-filter
+  // tabs): moves native focus to the previous/next chip, wrapping at
   // either end. Only acts while focus is already on one of the row's own
   // buttons, so it doesn't interfere with Up/Down list navigation bubbling
   // up from anywhere else on the page.

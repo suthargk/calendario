@@ -70,7 +70,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
 
   if (isLoading) {
     return (
-      <p className="text-xs text-gray-400 dark:text-slate-400">
+      <p className="px-1 text-[11px] text-gray-400 dark:text-slate-400">
         {t("loadingCalendars")}
       </p>
     );
@@ -78,7 +78,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
 
   if (!list.length) {
     return (
-      <p className="text-xs text-gray-400 dark:text-slate-400">
+      <p className="px-1 text-[11px] text-gray-400 dark:text-slate-400">
         {t("noCalendarsFound")}
       </p>
     );
@@ -99,7 +99,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
     return (
       <div
         key={calendar.id}
-        className={`flex items-center justify-between gap-2.5 px-2.5 py-2 ${
+        className={`flex items-center justify-between gap-2.5 px-3 py-2.5 ${
           hasTopRule
             ? "border-t border-gray-200 dark:border-slate-700/60"
             : ""
@@ -107,16 +107,16 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
             style={{
               backgroundColor: calendar.backgroundColor || "#4285F4",
             }}
           />
-          <span className="truncate text-sm text-gray-800 dark:text-slate-100">
+          <span className="truncate text-[13px] text-gray-800 dark:text-slate-100">
             {calendar.summary}
           </span>
           {calendar.primary && (
-            <span className="shrink-0 rounded-md bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-slate-700 dark:text-slate-300">
+            <span className="shrink-0 rounded px-1.5 py-px text-[10px] font-semibold bg-gray-100 text-gray-600 dark:bg-slate-700/70 dark:text-slate-300">
               {t("primaryBadge")}
             </span>
           )}
@@ -134,7 +134,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 dark:border-slate-700/60">
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-slate-700/60 dark:bg-slate-800/50">
       {alwaysVisible.map((calendar, index) => renderRow(calendar, index > 0))}
 
       <AnimatePresence initial={false}>
@@ -157,7 +157,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
           type="button"
           onClick={() => setIsExpanded((expanded) => !expanded)}
           aria-expanded={isExpanded}
-          className={`flex w-full items-center gap-2.5 border-t border-gray-200 px-2.5 py-2 text-left duration-300 hover:bg-gray-50 dark:border-slate-700/60 dark:hover:bg-slate-800/60 ${accent.focus}`}
+          className={`flex w-full items-center gap-2.5 border-t border-gray-200 px-3 py-2.5 text-left duration-300 hover:bg-gray-50 dark:border-slate-700/60 dark:hover:bg-slate-800/60 ${accent.focus}`}
         >
           <div
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${accent.text} ${accent.border} ${accent.tint}`}
@@ -168,7 +168,7 @@ const ConnectedCalendars = ({ provider, accountId, list, enabledIds }) => {
               className={`duration-200 ${isExpanded ? "rotate-45" : ""}`}
             />
           </div>
-          <span className="flex-1 text-sm text-gray-600 dark:text-slate-300">
+          <span className="flex-1 text-[13px] text-gray-600 dark:text-slate-300">
             {isExpanded
               ? t("showFewerCalendars")
               : t("showMoreCalendars").replace("{n}", hiddenCount)}

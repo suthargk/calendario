@@ -1,18 +1,15 @@
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentColorContext } from "../../../App";
 import { outlineColor } from "../../../color";
 import { useTranslation } from "../../../i18n";
-import { getRecentSearches } from "../searchUtils";
+import { getRecentSearches, parseSearchQuery } from "../searchUtils";
 import useCalendarFilterSources from "./useCalendarFilterSources";
-import useChipTypos from "./useChipTypos";
-import useFieldAutocomplete from "./useFieldAutocomplete";
 import useKeyboardNav from "./useKeyboardNav";
-import useNaturalLanguageConvert from "./useNaturalLanguageConvert";
 import usePageDismissEffects from "./usePageDismissEffects";
-import useQueryChips from "./useQueryChips";
 import useRemoteSearch from "./useRemoteSearch";
 import useResultGrouping from "./useResultGrouping";
+import useSearchFilters, { joinSearchQuery, splitSearchQuery } from "./useSearchFilters";
 import useSearchPageActions from "./useSearchPageActions";
 import useSearchResults from "./useSearchResults";
 import useUndoHistory from "./useUndoHistory";
@@ -25,6 +22,8 @@ import useUndoHistory from "./useUndoHistory";
 export default function useSearchPage(props) {
   const {
     onClose,
+    onOpenSettings,
+    restoreState,
     initialQuery,
     confirmedEventList,
     currentMonth,
@@ -38,10 +37,26 @@ export default function useSearchPage(props) {
   // Shared focus-ring classes for every focusable element on this page.
   const focusRingClass = `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark}`;
 
-  const [query, setQuery] = useState(initialQuery || "");
+  // The search box holds plain text only; filters (from the Filters panel
+  // and the date tabs) are kept apart as their own "field:value" string, and
+  // the search runs on both together. An opening query (e.g. a recent search
+  // picked from the main screen) can carry both, so it's split up front.
+  const [initialSearch] = useState(() => splitSearchQuery(initialQuery));
+  const [query, setQuery] = useState(initialSearch.text);
+  const [filterQuery, setFilterQuery] = useState(initialSearch.filters);
   const [recentSearches, setRecentSearches] = useState(getRecentSearches);
   const [openSeries, setOpenSeries] = useState(null);
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
+  // A search restored on the way back from Settings reopens its filter
+  // sheet on the tab it left from — that first time only.
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(
+    () => Boolean(restoreState?.filterTab),
+  );
+  const [initialFilterTab, setInitialFilterTab] = useState(
+    () => restoreState?.filterTab || null,
+  );
+  useEffect(() => {
+    if (!isFilterPanelOpen) setInitialFilterTab(null);
+  }, [isFilterPanelOpen]);
   const [openEventKey, setOpenEventKey] = useState(null);
   const inputRef = useRef(null);
   const activeRowRef = useRef(null);
@@ -50,41 +65,57 @@ export default function useSearchPage(props) {
   const searchBoxRef = useRef(null);
   const expandedCardRef = useRef(null);
 
-  const trimmedQuery = query.trim();
+  // Just the typed words — what result titles get highlighted with.
+  const trimmedText = query.trim();
+  // Filters and text together: what actually gets searched, saved as a
+  // recent search, and snapshotted for undo.
+  const trimmedQuery = joinSearchQuery(filterQuery, trimmedText);
   const isSearching = trimmedQuery.length > 0;
-  const isQueryTooLongForIcon = trimmedQuery.length > 20;
+
+  // Puts back a full query (a recent search, an undo snapshot), splitting it
+  // into the filters and the box's text.
+  const setFullQuery = (raw) => {
+    const { filters, text } = splitSearchQuery(raw);
+    setFilterQuery(filters);
+    setQuery(text);
+  };
 
   const calendarFilter = useCalendarFilterSources(props);
-  const undo = useUndoHistory(query, setQuery, inputRef);
-  const queryChips = useQueryChips(
-    query,
-    setQuery,
-    calendarFilter.selectedCalendarKeys,
-    inputRef,
-    undo.pushUndoSnapshot,
-  );
-  const autocomplete = useFieldAutocomplete({
-    leftoverText: queryChips.leftoverText,
-    commitLeftoverText: queryChips.commitLeftoverText,
-    confirmedChips: queryChips.confirmedChips,
-    handleRemoveQueryChip: queryChips.handleRemoveQueryChip,
-    isFilterPanelOpen,
-    inputRef,
-  });
-  const chipTypos = useChipTypos(
-    queryChips.queryChips,
-    autocomplete.isAutocompleteOpen,
-    setQuery,
-    inputRef,
-  );
-  useNaturalLanguageConvert({
-    leftoverText: queryChips.leftoverText,
-    isAutocompleteOpen: autocomplete.isAutocompleteOpen,
-    query,
+  const undo = useUndoHistory(trimmedQuery, setFullQuery, inputRef);
+  const filters = useSearchFilters({
+    filterQuery,
+    setFilterQuery,
+    selectedCalendarKeys: calendarFilter.selectedCalendarKeys,
+    trimmedQuery,
     pushUndoSnapshot: undo.pushUndoSnapshot,
-    isRestoringUndoRef: undo.isRestoringUndoRef,
-    commitLeftoverText: queryChips.commitLeftoverText,
   });
+  // Every operator in the full search — normally just the filters, but a
+  // hand-typed "when:today" still parses — so the results can tell a plain
+  // text search from one that needs filtering locally.
+  const queryChips = useMemo(
+    () => parseSearchQuery(trimmedQuery).chips,
+    [trimmedQuery],
+  );
+
+  // The filter sheet's "Connect another calendar": Settings, with enough
+  // of this search to come back to it as it is (see components/index.jsx).
+  const openSettingsFromFilters = onOpenSettings
+    ? () =>
+        onOpenSettings("Integrations", {
+          query: trimmedQuery,
+          selectedCalendarKeys: calendarFilter.selectedCalendarKeys,
+          filterTab: "calendars",
+        })
+    : undefined;
+
+  // Back to the browse page: empties the box and drops every filter.
+  const clearSearch = () => {
+    undo.pushUndoSnapshot(trimmedQuery);
+    setQuery("");
+    setFilterQuery("");
+    inputRef.current?.focus();
+  };
+
   const remoteSearch = useRemoteSearch({
     ...props,
     trimmedQuery,
@@ -97,7 +128,7 @@ export default function useSearchPage(props) {
     confirmedEventList,
     remoteResults: remoteSearch.remoteResults,
     trimmedQuery,
-    queryChips: queryChips.queryChips,
+    queryChips,
     selectedCalendarKeys: calendarFilter.selectedCalendarKeys,
   });
   const grouping = useResultGrouping({
@@ -126,9 +157,8 @@ export default function useSearchPage(props) {
     openSeries,
     setOpenSeries,
     isSearching,
-    query,
-    setQuery,
-    pushUndoSnapshot: undo.pushUndoSnapshot,
+    trimmedQuery,
+    clearSearch,
     onClose,
     inputRef,
     filterPanelRef,
@@ -136,7 +166,8 @@ export default function useSearchPage(props) {
   });
   const actions = useSearchPageActions({
     trimmedQuery,
-    setQuery,
+    trimmedText,
+    setFullQuery,
     setRecentSearches,
     dispatch,
     currentMonth,
@@ -157,43 +188,45 @@ export default function useSearchPage(props) {
 
   return {
     ...props,
-    ...queryChips,
-    ...autocomplete,
-    ...chipTypos,
     ...remoteSearch,
     ...results,
     ...grouping,
     ...nav,
     ...actions,
+    ...filters,
     t,
+    language,
     accentColor,
     focusRingClass,
     query,
     setQuery,
+    filterQuery,
+    trimmedText,
     trimmedQuery,
     isSearching,
-    isQueryTooLongForIcon,
+    clearSearch,
     isFilterPanelOpen,
     setIsFilterPanelOpen,
+    initialFilterTab,
+    openSettingsFromFilters,
     openSeries,
     setOpenSeries,
     recentSearches,
     setRecentSearches,
     inputRef,
     activeRowRef,
+    expandedCardRef,
     filterPanelRef,
     filterButtonRef,
     searchBoxRef,
-    onQueryChange: queryChips.handleFilterPanelQueryChange,
     filterableSources: calendarFilter.filterableSources,
     selectedCalendarKeys: calendarFilter.selectedCalendarKeys,
     onToggleCalendarKey: calendarFilter.handleToggleCalendarKey,
+    onOnlyCalendarKey: calendarFilter.handleOnlyCalendarKey,
     onClearCalendars: () => calendarFilter.setSelectedCalendarKeys(null),
     resultCount: results.topLevelResults.length,
     pushUndoSnapshot: undo.pushUndoSnapshot,
-    onDismiss: chipTypos.setDismissedChipTypoRaw,
     undoStack: undo.undoStack,
-    lastUndoReason: undo.lastUndoReason,
     handleUndoClear: undo.handleUndoClear,
   };
 }

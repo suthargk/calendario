@@ -1,11 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import dayjs from "dayjs";
 
 import { dedupeSearchResults } from "../../../store/services";
 import {
+  getCachedMonthEvents,
+  getMonthCacheRevision,
+  subscribeMonthCache,
+} from "../../../store/services/monthEvents";
+import {
   getEventStart,
-  getSearchSuggestions,
   getSmartFilter,
   getUpcomingEvents,
   mergeEventLists,
@@ -112,15 +116,19 @@ export default function useSearchResults({
     );
   }, [searchResults]);
 
-  const upcomingEvents = useMemo(
-    () => getUpcomingEvents(confirmedEventList),
-    [confirmedEventList],
-  );
+  // The month on screen plus this month and next from the month cache, so
+  // "upcoming" doesn't stop at a month boundary (or at whatever month the
+  // main calendar happens to be showing). `revision` stands for the cache.
+  const cacheRevision = useSyncExternalStore(subscribeMonthCache, getMonthCacheRevision);
+  const upcomingEvents = useMemo(() => {
+    const today = dayjs();
+    const cached = [0, 1].flatMap((offset) => {
+      const month = today.add(offset, "month");
+      return getCachedMonthEvents(month.year(), month.month())?.confirmed || [];
+    });
+    return getUpcomingEvents(mergeEventLists(confirmedEventList, cached));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmedEventList, cacheRevision]);
 
-  const suggestions = useMemo(
-    () => getSearchSuggestions(confirmedEventList),
-    [confirmedEventList],
-  );
-
-  return { searchResults, topLevelResults, upcomingEvents, suggestions };
+  return { searchResults, topLevelResults, upcomingEvents };
 }

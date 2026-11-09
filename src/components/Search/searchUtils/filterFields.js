@@ -4,7 +4,6 @@
 // keeps working unchanged.
 export * from "./filterFieldsParts/conflictsDescriptionFiletypeFilters";
 export * from "./filterFieldsParts/dateRangeFilters";
-export * from "./filterFieldsParts/fieldValueVocabulary";
 export * from "./filterFieldsParts/organizerExternalFilters";
 export * from "./filterFieldsParts/platformLocationFilters";
 export * from "./filterFieldsParts/propertyFilters";

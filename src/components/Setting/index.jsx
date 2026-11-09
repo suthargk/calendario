@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
@@ -27,9 +27,15 @@ const TABS = [
   },
 ];
 
-const Setting = ({ setIsSettingPageOpen }) => {
+// The page push's curve: quick to start, long gentle settle (iOS-like).
+const PUSH_EASE = [0.32, 0.72, 0, 1];
+
+// `onReturn`, when given, means Settings was opened from somewhere it should
+// return to (search's filter sheet): closing it — the close button on any
+// page, or Escape on the main screen — goes back there instead.
+const Setting = ({ setIsSettingPageOpen, initialTab = "Appearance", onReturn }) => {
   const { t } = useTranslation();
-  const [tabActive, setTabActive] = useState("Appearance");
+  const [tabActive, setTabActive] = useState(initialTab);
   // Where in the Integrations drill-down the user is: null for the
   // settings list itself, { provider } for a provider's accounts page, or
   // { provider, accountId } for one account's page.
@@ -39,6 +45,11 @@ const Setting = ({ setIsSettingPageOpen }) => {
   // deeper, from the left coming back.
   const [direction, setDirection] = useState(1);
 
+  const closeSettings = useCallback(
+    () => (onReturn ? onReturn() : setIsSettingPageOpen(false)),
+    [onReturn, setIsSettingPageOpen],
+  );
+
   const navigate = (next) => {
     const nextDepth = next ? (next.accountId ? 2 : 1) : 0;
     setDirection(nextDepth >= depth ? 1 : -1);
@@ -47,9 +58,9 @@ const Setting = ({ setIsSettingPageOpen }) => {
   const goBack = () => navigate(route?.accountId ? { provider: route.provider } : null);
 
   const tabSection = {
-    Appearance: <Appearance />,
+    Appearance: <Appearance key="Appearance" />,
     Integrations: (
-      <Integrations onOpenProvider={(provider) => navigate({ provider })} />
+      <Integrations key="Integrations" onOpenProvider={(provider) => navigate({ provider })} />
     ),
   };
 
@@ -67,7 +78,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
       if (route) {
         goBackRef.current();
       } else {
-        setIsSettingPageOpen(false);
+        closeSettings();
       }
     };
     window.addEventListener("keydown", onEscape);
@@ -75,11 +86,14 @@ const Setting = ({ setIsSettingPageOpen }) => {
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [route, setIsSettingPageOpen]);
+  }, [route, closeSettings]);
 
   const settingsList = (
-    <div className="w-full h-full">
-      <div className="relative">
+    // A column: the title and tabs, then the tab's scroll area taking exactly
+    // the space left (it used to be a fixed 92% of the whole page, which ran
+    // past the bottom of the window and clipped the end of a tab).
+    <div className="w-full h-full flex flex-col">
+      <div className="relative shrink-0">
         <h2 className="flex flex-col mb-3">
           <span className="text-lg tracking-wide font-semibold text-gray-800 dark:text-slate-50">
             {t("settings")}
@@ -89,10 +103,10 @@ const Setting = ({ setIsSettingPageOpen }) => {
           </span>
         </h2>
         <div
-          onClick={() => setIsSettingPageOpen(false)}
-          className="absolute top-0 right-0 p-[3px] cursor-pointer text-gray-400 dark:text-slate-400  border border-gray-200 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:border-slate-700 hover:bg-gray-50 duration-300 rounded-lg"
+          onClick={closeSettings}
+          className="absolute top-0 right-0 flex h-7 w-7 items-center justify-center rounded-full cursor-pointer transition-colors bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700 dark:bg-[#1c2230] dark:text-[#a3abbd] dark:hover:bg-[#262d3b] dark:hover:text-white"
         >
-          <CloseSolidIcon className="w-5 h-5 " />
+          <CloseSolidIcon className="w-4 h-4" />
         </div>
         <div className="w-full p-[3px]  h-8 bg-gray-50 mx-auto rounded-lg shadow-inner flex dark:bg-slate-700">
           {TABS.map((tab) => {
@@ -133,33 +147,44 @@ const Setting = ({ setIsSettingPageOpen }) => {
           for things like images loading in above the viewport) for scroll
           position staying exactly where the user left it. */}
       <div
-        className="h-[92%] overflow-y-auto pb-10 focus:outline-none [overflow-anchor:none]"
+        className="flex-1 min-h-0 overflow-y-auto pb-2 focus:outline-none [overflow-anchor:none]"
         tabIndex={-1}
       >
-        {tabSection[tabActive]}
+        {/* initial={false}: the list remounts on the way back from a
+            provider's page, and its tab content shouldn't replay its own
+            entrance on top of the page sliding in — that's only for
+            switching tabs. */}
+        <AnimatePresence initial={false} mode="wait">
+          {tabSection[tabActive]}
+        </AnimatePresence>
       </div>
     </div>
   );
 
-  // Going deeper slides the next page in from the right and going back
-  // slides the previous one in from the left. "wait" plays the outgoing
-  // page's exit first, so the two never overlap; initial={false} keeps the
-  // very first render (opening Settings itself) from animating here as well.
-  // Variants resolved against AnimatePresence's `custom`, so the page on
-  // its way out slides the same way as the one coming in (its own props are
-  // frozen from its last render, before `direction` changed).
+  // A native-style push: going deeper, the next page slides in over the
+  // current one from the right edge while that one drifts a little left and
+  // dims; going back reverses it, the top page sliding off to the right.
+  // Both pages move at once (no "wait"), so each is absolutely placed with
+  // an opaque background to cover the other mid-slide, and the one on top
+  // is the deeper page either way. initial={false} keeps the very first
+  // render (opening Settings itself) from animating here as well. Variants
+  // resolve against AnimatePresence's `custom`, so the page on its way out
+  // moves with the current direction (its own props are frozen from its
+  // last render, before `direction` changed).
   const pageMotion = {
     custom: direction,
     variants: {
-      enter: (dir) => ({ x: 32 * dir, opacity: 0 }),
-      center: { x: 0, opacity: 1 },
-      exit: (dir) => ({ x: -32 * dir, opacity: 0 }),
+      enter: (dir) =>
+        dir > 0 ? { x: "100%", opacity: 1, zIndex: 2 } : { x: "-25%", opacity: 0.6, zIndex: 0 },
+      center: { x: 0, opacity: 1, zIndex: 1 },
+      exit: (dir) =>
+        dir > 0 ? { x: "-25%", opacity: 0.6, zIndex: 0 } : { x: "100%", opacity: 1, zIndex: 2 },
     },
     initial: "enter",
     animate: "center",
     exit: "exit",
-    transition: { duration: 0.18, ease: "easeOut" },
-    className: "w-full h-full overflow-x-clip",
+    transition: { duration: 0.32, ease: PUSH_EASE },
+    className: "absolute inset-0 bg-white dark:bg-slate-900",
   };
 
   let page;
@@ -170,7 +195,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
           provider={route.provider}
           accountId={route.accountId}
           onBack={goBack}
-          onClose={() => setIsSettingPageOpen(false)}
+          onClose={closeSettings}
         />
       </motion.div>
     );
@@ -180,7 +205,7 @@ const Setting = ({ setIsSettingPageOpen }) => {
         <ProviderAccounts
           provider={route.provider}
           onBack={goBack}
-          onClose={() => setIsSettingPageOpen(false)}
+          onClose={closeSettings}
           onOpenAccount={(accountId) => navigate({ provider: route.provider, accountId })}
         />
       </motion.div>
@@ -202,9 +227,9 @@ const Setting = ({ setIsSettingPageOpen }) => {
         initial={{ x: 28, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
-        className="h-full w-full overflow-x-clip"
+        className="relative h-full w-full overflow-hidden"
       >
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
+        <AnimatePresence initial={false} custom={direction}>
           {page}
         </AnimatePresence>
       </motion.div>

@@ -98,17 +98,25 @@ export const buildChipPredicate = (chips) => {
         const end = dayjs(getEventEnd(event));
         return start.valueOf() <= to.valueOf() && end.valueOf() >= from.valueOf();
       }
-      if (field === "time") {
-        const test = TIME_OF_DAY_TESTS[needle];
-        return test ? test(event) : true;
-      }
-      if (field === "duration") {
-        const test = DURATION_TESTS[needle];
-        return test ? test(event) : true;
+      // time:/duration: can hold several buckets ("morning,evening" — the
+      // filter sheet's "pick any" rows); an event matching any one passes.
+      // Unknown values are ignored, and a chip with none known matches all.
+      if (field === "time" || field === "duration") {
+        const tests = field === "time" ? TIME_OF_DAY_TESTS : DURATION_TESTS;
+        const known = needle.split(",").map((v) => tests[v.trim()]).filter(Boolean);
+        return known.length ? known.some((test) => test(event)) : true;
       }
       if (field === "status") {
         const test = EVENT_STATUS_TESTS[needle];
         return test ? test(event) : true;
+      }
+      // The filter sheet's two switches. cancelled:include only lets
+      // cancelled events through at all (see wantsCancelledEvents below), so
+      // it never rejects anything here; declined:hide drops events you
+      // declined.
+      if (field === "cancelled") return true;
+      if (field === "declined") {
+        return needle === "hide" ? !RSVP_STATUS_TESTS.declined(event) : true;
       }
       if (field === "rsvp") {
         const test = RSVP_STATUS_TESTS[needle];
@@ -161,9 +169,14 @@ export const buildChipPredicate = (chips) => {
 };
 
 // Every search excludes cancelled events by default (same as the main
-// calendar view never showing them) — this is the one escape hatch, for a
-// query that explicitly opted into `status:cancelled` via buildChipPredicate
-// above, which otherwise has nothing to check against if cancelled events
-// never survive this far.
+// calendar view never showing them). Two escape hatches: a query asking for
+// `status:cancelled` (which otherwise has nothing to check against if
+// cancelled events never survive this far), and the filter sheet's "Show
+// cancelled events" switch (`cancelled:include`), which keeps them alongside
+// everything else.
 export const wantsCancelledEvents = (chips) =>
-  chips.some((chip) => chip.field === "status" && chip.value.toLowerCase() === "cancelled");
+  chips.some(
+    (chip) =>
+      (chip.field === "status" && chip.value.toLowerCase() === "cancelled") ||
+      (chip.field === "cancelled" && chip.value.toLowerCase() === "include"),
+  );

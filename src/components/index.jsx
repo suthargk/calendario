@@ -25,7 +25,15 @@ const CalendarApp = ({
 }) => {
   const [reset, setReset] = useState(Math.random());
   const [isSettingPageOpen, setIsSettingPageOpen] = useState(false);
+  // Which Settings tab to land on — Integrations when search's "Connect
+  // another calendar" opens it, Appearance otherwise.
+  const [settingsInitialTab, setSettingsInitialTab] = useState("Appearance");
   const [isSearchPageOpen, setIsSearchPageOpen] = useState(false);
+  // The search page as it was when its filter sheet sent the user to
+  // Settings ("Connect another calendar"): its query, calendar selection and
+  // open filter tab. While set, closing Settings reopens search exactly like
+  // that; any other way of opening search drops it.
+  const [searchSnapshot, setSearchSnapshot] = useState(null);
   // Seeds SearchPage's query on open — set whenever a caller opens search
   // with a specific query already in hand (e.g. picking a recent search
   // straight from CalendarSearchBar's dropdown instead of the full search
@@ -57,12 +65,14 @@ const CalendarApp = ({
   });
 
   const handleOpenSearch = (query) => {
+    setSearchSnapshot(null);
     setSearchInitialQuery(query || "");
     setIsSearchPageOpen(true);
   };
 
   const handleCloseSearch = (eventId) => {
     setIsSearchPageOpen(false);
+    setSearchSnapshot(null);
     if (eventId) setPendingOpenEventId(eventId);
   };
 
@@ -76,7 +86,10 @@ const CalendarApp = ({
           return;
         }
         setIsSearchPageOpen((prev) => {
-          if (!prev) setSearchInitialQuery("");
+          if (!prev) {
+            setSearchInitialQuery("");
+            setSearchSnapshot(null);
+          }
           return !prev;
         });
       }
@@ -92,7 +105,14 @@ const CalendarApp = ({
     return (
       <SearchPage
         onClose={handleCloseSearch}
-        initialQuery={searchInitialQuery}
+        onOpenSettings={(tab, snapshot) => {
+          setSettingsInitialTab(tab);
+          setSearchSnapshot(snapshot || null);
+          setIsSearchPageOpen(false);
+          setIsSettingPageOpen(true);
+        }}
+        initialQuery={searchSnapshot ? searchSnapshot.query : searchInitialQuery}
+        restoreState={searchSnapshot}
         setIsEventSectionLoading={setIsEventSectionLoading}
         setIsHolidaySectionLoading={setIsHolidaySectionLoading}
       />
@@ -100,7 +120,27 @@ const CalendarApp = ({
   }
 
   if (isSettingPageOpen) {
-    return <Setting setIsSettingPageOpen={setIsSettingPageOpen} />;
+    return (
+      <Setting
+        initialTab={settingsInitialTab}
+        setIsSettingPageOpen={(isOpen) => {
+          setIsSettingPageOpen(isOpen);
+          if (!isOpen) {
+            setSettingsInitialTab("Appearance");
+            setSearchSnapshot(null);
+          }
+        }}
+        onReturn={
+          searchSnapshot
+            ? () => {
+                setIsSettingPageOpen(false);
+                setSettingsInitialTab("Appearance");
+                setIsSearchPageOpen(true);
+              }
+            : undefined
+        }
+      />
+    );
   }
 
   return (

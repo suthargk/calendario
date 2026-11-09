@@ -1,10 +1,9 @@
 import { setSingleChip } from "./filterPanelConstants";
 
-// Meeting-tab chip actions: event type, recurring, conflicts/awaiting
-// toggles, platform, and location.
+// Type/People-tab chip actions: event type, recurring, the awaiting-
+// responses switch, platform, and location.
 export default function useMeetingActions({ query, onQueryChange, chipState }) {
-  const { hasChip, recurringChip, conflictsChip, awaitingChip, platformChip, locationChip } =
-    chipState;
+  const { hasChip, recurringChip, awaitingChip, platformChip, locationChip } = chipState;
 
   const applyEventType = (id) => {
     onQueryChange(
@@ -19,17 +18,6 @@ export default function useMeetingActions({ query, onQueryChange, chipState }) {
         "recurring",
         recurringChip?.value === id ? "" : id,
         recurringChip ? [recurringChip] : [],
-      ),
-    );
-  };
-
-  const toggleConflicts = () => {
-    onQueryChange(
-      setSingleChip(
-        query,
-        "conflicts",
-        conflictsChip ? "" : "true",
-        conflictsChip ? [conflictsChip] : [],
       ),
     );
   };
@@ -70,7 +58,6 @@ export default function useMeetingActions({ query, onQueryChange, chipState }) {
   return {
     applyEventType,
     applyRecurring,
-    toggleConflicts,
     toggleAwaitingResponses,
     applyPlatform,
     applyLocation,

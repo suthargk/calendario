@@ -1,7 +1,5 @@
 import dayjs from "dayjs";
 
-const MAX_SUGGESTIONS = 6;
-
 // All-day events carry `start.date` instead of `start.dateTime`. A cancelled
 // occurrence of a recurring series has no `start` at all — Google returns it
 // as a skeleton with only `originalStartTime` (+ recurringEventId/status), so
@@ -129,24 +127,4 @@ export const getUpcomingEvents = (events, limit = 5) => {
         dayjs(getEventStart(a)).valueOf() - dayjs(getEventStart(b)).valueOf()
     )
     .slice(0, limit);
-};
-
-// Each suggestion carries its source event's provider along with the title
-// so the browse page can show the matching Google Meet/Outlook icon on its chip.
-export const getSearchSuggestions = (events) => {
-  const orderedByRelevance = getUpcomingEvents(events, events.length).concat(
-    events
-  );
-
-  const suggestions = [];
-  const seen = new Set();
-  for (const event of orderedByRelevance) {
-    const title = event.summary?.trim();
-    if (!title || seen.has(title.toLowerCase())) continue;
-    seen.add(title.toLowerCase());
-    suggestions.push({ title, provider: event.provider });
-    if (suggestions.length >= MAX_SUGGESTIONS) break;
-  }
-
-  return suggestions;
 };

@@ -139,3 +139,10 @@ export const formatEventDateTime = (dateTime, timeFormat) => {
     period,
   };
 };
+
+// "9:00 AM" rather than formatEventDateTime's "09:00 AM": 12-hour times drop
+// the leading zero for compact lists; 24-hour times keep theirs ("09:00").
+export const formatCompactTime = (dateTime, timeFormat) => {
+  const { time, period } = formatEventDateTime(dateTime, timeFormat);
+  return period ? time.replace(/^0(\d)/, "$1") : time;
+};

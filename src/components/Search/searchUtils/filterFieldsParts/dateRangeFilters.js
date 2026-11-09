@@ -16,8 +16,9 @@ export const DATE_RANGE_KEYWORDS = {
     now.subtract(1, "week").startOf("week"),
     now.subtract(1, "week").endOf("week"),
   ],
-  // Rolling 30-calendar-day window ending today (inclusive), not a calendar-
-  // month boundary — 29 days back + today = 30 days total.
+  // Rolling windows ending today (inclusive), not calendar boundaries —
+  // 6 days back + today = 7 days total, 29 + today = 30.
+  "last 7 days": (now) => [now.subtract(6, "day").startOf("day"), now.endOf("day")],
   "last 30 days": (now) => [now.subtract(29, "day").startOf("day"), now.endOf("day")],
 };
 
@@ -38,6 +39,7 @@ export const DATE_FILTER_OPTIONS = [
 export const PAST_DATE_FILTER_OPTIONS = [
   { id: "yesterday", labelKey: "yesterday", dateRangeKey: "yesterday" },
   { id: "last-week", labelKey: "lastWeek", dateRangeKey: "last week" },
+  { id: "last-7-days", labelKey: "last7Days", dateRangeKey: "last 7 days" },
   { id: "last-30-days", labelKey: "last30Days", dateRangeKey: "last 30 days" },
 ];
 export const WHEN_TO_DATE_RANGE_KEY = Object.fromEntries(

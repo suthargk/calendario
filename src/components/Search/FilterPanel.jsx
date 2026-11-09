@@ -1,49 +1,48 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 
-import { AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
+import { AccentColorContext } from "../../App";
 import { useTranslation } from "../../i18n";
-import FilterChipsSummaryCard from "./filterPanel/FilterChipsSummaryCard";
-import FilterPanelFooter from "./filterPanel/FilterPanelFooter";
-import FilterTabBar from "./filterPanel/FilterTabBar";
-import MeetingTabContent from "./filterPanel/MeetingTabContent";
-import MoreTabContent from "./filterPanel/MoreTabContent";
-import PeopleTabContent from "./filterPanel/PeopleTabContent";
-import ReviewTabContent from "./filterPanel/ReviewTabContent";
-import StatusTabContent from "./filterPanel/StatusTabContent";
-import TimeTabContent from "./filterPanel/TimeTabContent";
+import { ACCENT_SOLID, ACCENT_TEXT, ACCENT_UNDERLINE, accentClass } from "../common/accentStyles";
+import CalendarsTab from "./filterPanel/CalendarsTab";
+import { FILTER_TABS } from "./filterPanel/filterPanelConstants";
+import PeopleTab from "./filterPanel/PeopleTab";
+import TypeTab from "./filterPanel/TypeTab";
 import useFilterPanelActions from "./filterPanel/useFilterPanelActions";
 import useFilterPanelChips from "./filterPanel/useFilterPanelChips";
 import useFilterPanelLocalInputs from "./filterPanel/useFilterPanelLocalInputs";
-import useReviewRows from "./filterPanel/useReviewRows";
-import useScrollShadows from "./filterPanel/useScrollShadows";
+import WhenTab from "./filterPanel/WhenTab";
+import { removeQueryToken } from "./searchUtils";
 
-// Filter UI on top of the same query string the search input already
-// understands: every control here just adds/replaces/removes one of the
-// when:/has:/attendee:/from: operator chips searchUtils.js recognizes, so
-// typed queries and panel-driven ones stay a single source of truth (the
-// chip row under the input, and the highlighted syntax inside it, reflect
-// panel picks exactly the same way they'd reflect hand-typed ones).
-// Calendar-source selection is the one exception — which calendars to
-// search isn't a text-searchable event property, so it's tracked as
-// separate state in the parent (selectedCalendarKeys) instead of a chip.
-//
-// Content is split across five tabs (Time/Meeting/People/Status/More) plus
-// an optional Review tab, instead of one long scrolling list, so the
-// popover stays a fixed height regardless of how many filters exist.
+// The filter sheet: header (count + Reset for the open tab), the When /
+// Type / People / Calendars tabs, and a footer with Clear all and a button
+// showing how many events the filters leave. Every control just adds,
+// replaces or removes one "field:value" chip in the page's filter string
+// (`query` here), so the date tabs above the list and this sheet always
+// agree. The calendar selection is the one exception — which calendars to
+// search isn't an event property, so it's separate state
+// (selectedCalendarKeys) rather than a chip.
 const FilterPanel = ({
   query,
   onQueryChange,
   sources,
   selectedCalendarKeys,
   onToggleCalendarKey,
+  onOnlyCalendarKey,
   onClearCalendars,
+  onConnectCalendar,
   focusRingClass,
   resultCount,
+  isSearching,
+  people,
+  initialTab,
+  onGrabStart,
   onClose,
 }) => {
-  const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState("time");
+  const { t, language } = useTranslation();
+  const { accentColor } = useContext(AccentColorContext);
+  const [activeTab, setActiveTab] = useState(initialTab || "when");
 
   const chipState = useFilterPanelChips(query);
   const localInputs = useFilterPanelLocalInputs(chipState);
@@ -54,96 +53,146 @@ const FilterPanel = ({
     chipState,
     localInputs,
   });
-  const review = useReviewRows({ chipState, selectedCalendarKeys, activeTab, setActiveTab, t });
-  const scrollShadows = useScrollShadows(activeTab);
 
-  const tabProps = { ...chipState, ...localInputs, ...actions, focusRingClass, t };
+  const isCalendarsNarrowed = selectedCalendarKeys !== null;
+  // Active filters per tab; the calendar selection counts as one on
+  // Calendars, alongside its two switches.
+  const countFor = (tab) =>
+    chipState.chips.filter((chip) => tab.fields.includes(chip.field)).length +
+    (tab.id === "calendars" ? Number(isCalendarsNarrowed) : 0);
+  // What a tab's badge shows: the count, except Calendars reads "3/4" while
+  // the selection is narrowed.
+  const badgeFor = (tab) =>
+    tab.id === "calendars" && isCalendarsNarrowed
+      ? `${selectedCalendarKeys.size}/${sources.length}`
+      : countFor(tab) || null;
+  const totalCount = FILTER_TABS.reduce((sum, tab) => sum + countFor(tab), 0);
+  const currentTab = FILTER_TABS.find((tab) => tab.id === activeTab) || FILTER_TABS[0];
+
+  // Reset clears just the open tab; Clear all (footer) clears everything.
+  const resetCurrentTab = () => {
+    if (currentTab.id === "calendars") onClearCalendars();
+    onQueryChange(
+      chipState.chips
+        .filter((chip) => currentTab.fields.includes(chip.field))
+        .reduce((next, chip) => removeQueryToken(next, chip.raw), query),
+    );
+  };
+
+  const tabProps = { ...chipState, ...localInputs, ...actions, people, language, focusRingClass, t };
+  const showLabel = !isSearching
+    ? t("filterDone")
+    : resultCount === 1
+      ? t("showOneEvent")
+      : t("showEventsCount").replace("{n}", resultCount);
 
   return (
-    // Renders as a floating popover (see SearchInputBar, which positions
-    // this absolutely below the search header) rather than pushing the
-    // page's own content down — so it needs an opaque background of its
-    // own. Square top corners and no top border, unlike every other edge —
-    // this always sits flush against the search box's own bottom edge, so
-    // the two read as one continuous card split by a single border line.
-    <div className="rounded-b-xl border border-t-0 border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg flex flex-col max-h-[65vh] overflow-hidden">
-      <FilterChipsSummaryCard
-        chipCount={chipState.chips.length}
-        onClearFilters={actions.handleClearFilters}
-        focusRingClass={focusRingClass}
-        t={t}
-      />
-
-      <FilterTabBar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        showReviewTab={review.showReviewTab}
-        focusRingClass={focusRingClass}
-        t={t}
-      />
-
-      {/* flex-1 min-h-0 lives directly on the scrolling element itself so it
-          participates correctly in the panel's own max-h-[65vh] shrink-to-
-          fit. Position: sticky on the shadow children pins them to the
-          current top/bottom of the *visible* scrolled area without needing
-          a separate non-scrolling wrapper. */}
+    <div
+      id="search-filter-panel"
+      role="dialog"
+      aria-label={t("filters")}
+      className="h-full flex flex-col rounded-t-2xl border-t border-gray-200 bg-white shadow-2xl dark:border-[#232a38] dark:bg-[#151a25]"
+    >
+      {/* The drag handle: pull the sheet down to close it (see FilterSheet). */}
       <div
-        ref={scrollShadows.scrollContentRef}
-        onScroll={scrollShadows.updateScrollShadows}
-        className="relative flex-1 min-h-0 overflow-y-auto"
+        onPointerDown={onGrabStart}
+        className="shrink-0 h-5 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
       >
-        {scrollShadows.showTopScrollShadow && (
-          <div className="sticky top-0 h-4 -mb-4 z-10 pointer-events-none bg-gradient-to-b from-white dark:from-slate-900 to-transparent" />
-        )}
-        <div className="px-3 py-3 space-y-3">
-          {/* mode="wait" so the outgoing tab's content finishes fading out
-              before the incoming one fades in. Each tab's block carries its
-              own key so AnimatePresence treats a tab switch as an
-              exit+enter instead of an in-place update. */}
-          <AnimatePresence mode="wait" initial={false}>
-            {activeTab === "time" && (
-              <TimeTabContent {...tabProps} />
-            )}
-            {activeTab === "meeting" && <MeetingTabContent {...tabProps} />}
-            {activeTab === "people" && <PeopleTabContent {...tabProps} />}
-            {activeTab === "status" && <StatusTabContent {...tabProps} />}
-            {activeTab === "more" && (
-              <MoreTabContent
-                {...tabProps}
-                sources={sources}
-                selectedCalendarKeys={selectedCalendarKeys}
-                onToggleCalendarKey={onToggleCalendarKey}
-              />
-            )}
-            {activeTab === "review" && (
-              <ReviewTabContent
-                visibleReviewRows={review.visibleReviewRows}
-                hiddenReviewRowCount={review.hiddenReviewRowCount}
-                reviewRows={review.reviewRows}
-                reviewExpanded={review.reviewExpanded}
-                setReviewExpanded={review.setReviewExpanded}
-                setActiveTab={setActiveTab}
-                resultCount={resultCount}
-                focusRingClass={focusRingClass}
-                t={t}
-              />
-            )}
-          </AnimatePresence>
+        <span className="w-9 h-1 rounded-full bg-gray-300 dark:bg-[#3a4256]" />
+      </div>
+
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h3 className="text-[13px] font-semibold text-gray-900 dark:text-[#edeff4]">
+            {t("filters")}
+          </h3>
+          {totalCount > 0 && (
+            <span className="text-[11px] text-gray-500 dark:text-[#8a93a6]">
+              {t("filtersActiveCount").replace("{n}", totalCount)}
+            </span>
+          )}
         </div>
-        {scrollShadows.showBottomScrollShadow && (
-          <div className="sticky bottom-0 h-4 -mt-4 z-10 pointer-events-none bg-gradient-to-t from-white dark:from-slate-900 to-transparent" />
+        <button
+          type="button"
+          onClick={resetCurrentTab}
+          disabled={countFor(currentTab) === 0}
+          className={`shrink-0 text-xs font-semibold rounded disabled:opacity-40 ${accentClass(ACCENT_TEXT, accentColor)} ${focusRingClass}`}
+        >
+          {t("filterReset")}
+        </button>
+      </div>
+
+      <div
+        role="tablist"
+        className="shrink-0 flex gap-4 px-4 mt-2 border-b border-gray-200 dark:border-[#232a38]"
+      >
+        {FILTER_TABS.map((tab) => {
+          const isActive = tab.id === currentTab.id;
+          const badge = badgeFor(tab);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative h-9 flex items-center gap-1 text-xs font-semibold whitespace-nowrap transition-colors ${focusRingClass} ${
+                isActive
+                  ? "text-gray-900 dark:text-[#edeff4]"
+                  : "text-gray-500 hover:text-gray-800 dark:text-[#8a93a6] dark:hover:text-[#edeff4]"
+              }`}
+            >
+              {t(tab.labelKey)}
+              {badge && (
+                <span className={`text-[11px] font-semibold ${accentClass(ACCENT_TEXT, accentColor)}`}>
+                  {badge}
+                </span>
+              )}
+              {isActive && (
+                <motion.span
+                  layoutId="filter-sheet-tab-underline"
+                  className={`absolute left-0 right-0 -bottom-px h-0.5 rounded-full ${accentClass(ACCENT_UNDERLINE, accentColor)}`}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+        {currentTab.id === "when" && <WhenTab {...tabProps} />}
+        {currentTab.id === "type" && <TypeTab {...tabProps} />}
+        {currentTab.id === "people" && <PeopleTab {...tabProps} />}
+        {currentTab.id === "calendars" && (
+          <CalendarsTab
+            {...tabProps}
+            sources={sources}
+            selectedCalendarKeys={selectedCalendarKeys}
+            onToggleCalendarKey={onToggleCalendarKey}
+            onOnlyCalendarKey={onOnlyCalendarKey}
+            onClearCalendars={onClearCalendars}
+            onConnectCalendar={onConnectCalendar}
+          />
         )}
       </div>
 
-      <FilterPanelFooter
-        activeTab={activeTab}
-        resultCount={resultCount}
-        hasActiveFilters={review.hasActiveFilters}
-        onClearFilters={actions.handleClearFilters}
-        onClose={onClose}
-        focusRingClass={focusRingClass}
-        t={t}
-      />
+      <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t border-gray-200 dark:border-[#232a38]">
+        <button
+          type="button"
+          onClick={actions.handleClearFilters}
+          disabled={totalCount === 0}
+          className={`shrink-0 px-1 text-xs font-medium rounded text-gray-500 hover:text-gray-800 disabled:opacity-40 dark:text-[#a3abbd] dark:hover:text-white ${focusRingClass}`}
+        >
+          {t("clearAll")}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className={`flex-1 h-10 rounded-xl text-xs font-semibold text-white transition-colors ${accentClass(ACCENT_SOLID, accentColor)} ${focusRingClass}`}
+        >
+          {showLabel}
+        </button>
+      </div>
     </div>
   );
 };

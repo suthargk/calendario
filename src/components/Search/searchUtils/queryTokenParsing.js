@@ -1,42 +1,9 @@
-// Field names OPERATOR_TOKEN_RE (below) recognizes — kept as its own list so
-// findTokenAtCaret can check a bare "field:" prefix the same way even before
-// enough of the value has been typed for that regex to match a full token
-// (it requires at least one value character).
-const OPERATOR_FIELD_NAMES = [
-  "attendee",
-  "attendees",
-  "from",
-  "calendar",
-  "has",
-  "when",
-  "time",
-  "duration",
-  "status",
-  "rsvp",
-  "awaiting",
-  "recurring",
-  "size",
-  "platform",
-  "location",
-  "conflicts",
-  "organizer",
-  "external",
-  "description",
-  "filetype",
-  "color",
-];
-
 // Recognizes "field:value" operator tokens anywhere in a query — e.g.
 // "attendee:alex has:meeting from:google standup" — alongside plain free
 // text. A value can be quoted to include spaces or a comma-separated list
-// ('attendee:"Alex Kim, Sam, Priya"' — see buildChipPredicate). Exported so
-// the natural-language translator (see ../naturalLanguageSearch) can mask
-// out already-valid operator tokens before scanning free text for phrases —
-// without that, converting a manually-typed-but-not-yet-confirmed
-// "time:morning" would collide with the NL rule that also recognizes the
-// bare word "morning".
+// ('attendee:"Alex Kim, Sam, Priya"' — see buildChipPredicate).
 export const OPERATOR_TOKEN_RE =
-  /\b(attendees?|from|calendar|has|when|time|duration|status|rsvp|awaiting|recurring|size|platform|location|conflicts|organizer|external|description|filetype|color):("[^"]*"|\S+)/gi;
+  /\b(attendees?|from|calendar|has|when|time|duration|status|rsvp|awaiting|recurring|size|platform|location|conflicts|organizer|external|description|filetype|color|cancelled|declined):("[^"]*"|\S+)/gi;
 
 export const stripQuotes = (value) =>
   value.length >= 2 && value.startsWith('"') && value.endsWith('"')
@@ -100,34 +67,3 @@ export const tokenizeQueryForHighlight = (query) => {
 // leaving any other instance of the same chip untouched.
 export const removeQueryToken = (query, raw) =>
   query.replace(raw, " ").replace(/\s+/g, " ").trim();
-
-// Swaps one previously-parsed chip's exact raw token for a new one (e.g.
-// "time:mornign" -> "time:morning") — the "apply this fix" half of the
-// did-you-mean flow, mirroring removeQueryToken's "just cut it out"
-// approach of operating on the exact substring rather than re-serializing
-// the whole query.
-export const replaceQueryToken = (query, raw, nextToken) =>
-  query.replace(raw, nextToken);
-
-// The whitespace-delimited token the caret currently sits inside (or at the
-// end of), split into its field/value halves if it looks like an operator
-// token being typed. Used to drive the field-value autocomplete dropdown
-// while the user is still mid-token — a bare "time:" (no value yet, or a
-// partial one like "time:mo") has nothing for OPERATOR_TOKEN_RE to match
-// (it requires at least one value character), so that regex alone can't
-// tell the dropdown what to show until the user has already finished typing.
-export const findTokenAtCaret = (query, caretIndex) => {
-  let start = caretIndex;
-  while (start > 0 && !/\s/.test(query[start - 1])) start -= 1;
-  let end = caretIndex;
-  while (end < query.length && !/\s/.test(query[end])) end += 1;
-
-  const token = query.slice(start, end);
-  const match = /^([a-zA-Z]+):(.*)$/.exec(token);
-  if (!match) return null;
-
-  const field = match[1].toLowerCase();
-  if (!OPERATOR_FIELD_NAMES.includes(field)) return null;
-
-  return { field, value: match[2], start, end };
-};

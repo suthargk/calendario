@@ -19,32 +19,30 @@ export const setSingleChip = (query, field, rawValue, chipsOfField) => {
   return next;
 };
 
-// The five groupings the panel's content is split into — replaces the old
-// single long-scrolling list of sections with a tab per topic so the panel
-// stays a fixed, compact height. `id` is tracked as the active tab directly
-// (rather than the translated label text), so switching language
-// mid-session can't desync it.
+// The sheet's tabs, and which chip fields each one owns — that's what
+// drives each tab's count badge and what its Reset clears. Calendars also
+// owns the calendar selection, which is separate state, not a chip (see
+// FilterPanel). `id`
+// is tracked as the active tab directly (rather than the translated label
+// text), so switching language mid-session can't desync it.
 export const FILTER_TABS = [
-  { id: "time", labelKey: "filterTabTime" },
-  { id: "meeting", labelKey: "filterTabMeeting" },
-  { id: "people", labelKey: "filterTabPeople" },
-  { id: "status", labelKey: "filterTabStatus" },
-  { id: "more", labelKey: "filterTabMore" },
+  { id: "when", labelKey: "filterTabWhen", fields: ["when", "time", "duration", "conflicts"] },
+  {
+    id: "type",
+    labelKey: "filterTabType",
+    fields: ["platform", "location", "has", "recurring", "status", "description", "filetype"],
+  },
+  {
+    id: "people",
+    labelKey: "filterTabPeople",
+    fields: ["organizer", "attendee", "attendees", "from", "size", "rsvp", "external", "awaiting"],
+  },
+  { id: "calendars", labelKey: "filterTabCalendars", fields: ["cancelled", "declined"] },
 ];
 
-// A 6th tab, only shown once there's enough active filters (see
-// REVIEW_TAB_THRESHOLD below) that reviewing them one-by-one across the
-// other five tabs would be tedious — a flat summary list is faster to scan
-// than re-visiting every tab, and each row jumps straight back to the tab
-// that owns it.
-export const REVIEW_TAB = { id: "review", labelKey: "filterTabReview" };
-export const REVIEW_TAB_THRESHOLD = 3;
-// How many rows show before the list collapses behind "+N more filters" —
-// matches the reference design's example (4 chips + 1 more visible, rest
-// hidden).
-export const REVIEW_VISIBLE_ROW_COUNT = 5;
-
-export const findOptionLabel = (options, id, t) => {
-  const match = options.find((option) => option.id === id);
-  return match ? t(match.labelKey) : id;
-};
+// The sheet's field look — the With and Organizer inputs, the custom range's
+// date chips and its Apply button — so they line up as one family.
+// SHEET_FIELD_SHAPE alone is for a field that swaps in its own colors (an
+// open date chip takes the accent).
+export const SHEET_FIELD_SHAPE = "h-8 rounded-lg border text-[11px]";
+export const SHEET_FIELD = `${SHEET_FIELD_SHAPE} border-gray-200 bg-white hover:bg-gray-50 dark:border-[#262d3b] dark:bg-[#171c28] dark:hover:bg-[#1c2230]`;

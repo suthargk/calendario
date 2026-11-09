@@ -9,8 +9,11 @@ import { buildSearchSources } from "../searchUtils";
 // only once the user unchecks at least one calendar in FilterPanel.
 // Collapsed back to null once every calendar is checked again, so "all
 // boxes checked" and "no filter applied" stay the same state.
-export default function useCalendarFilterSources({ searchAccounts }) {
-  const [selectedCalendarKeys, setSelectedCalendarKeys] = useState(null);
+export default function useCalendarFilterSources({ searchAccounts, restoreState }) {
+  // Seeded from a restored search (back from Settings), else every calendar.
+  const [selectedCalendarKeys, setSelectedCalendarKeys] = useState(
+    () => restoreState?.selectedCalendarKeys ?? null,
+  );
 
   const filterableSources = useMemo(
     () => buildSearchSources(searchAccounts),
@@ -34,10 +37,16 @@ export default function useCalendarFilterSources({ searchAccounts }) {
     });
   };
 
+  // "Only": narrows the search to just this one calendar.
+  const handleOnlyCalendarKey = (key) => {
+    setSelectedCalendarKeys(filterableSources.length === 1 ? null : new Set([key]));
+  };
+
   return {
     selectedCalendarKeys,
     setSelectedCalendarKeys,
     filterableSources,
     handleToggleCalendarKey,
+    handleOnlyCalendarKey,
   };
 }

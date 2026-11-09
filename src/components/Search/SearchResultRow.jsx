@@ -17,7 +17,7 @@ const SearchResultRow = ({
   activeRowRef,
   activeIndex,
   isSearching,
-  trimmedQuery,
+  highlightQuery,
   focusRingClass,
   handleSelectEvent,
   handleToggleEventDetail,
@@ -88,7 +88,7 @@ const SearchResultRow = ({
         >
           <SearchEventRow
             event={event}
-            query={isSearching ? trimmedQuery : ""}
+            query={isSearching ? highlightQuery : ""}
             isActive={index === activeIndex}
             isPast={isSearchResultPast(event)}
             onSelect={() => handleToggleEventDetail(event, index)}

@@ -7,6 +7,8 @@ export const PROVIDER_META = {
   google: {
     Icon: GoogleIcon,
     label: "Google",
+    // The Integrations tab's row name ("Google Calendar").
+    nameKey: "googleCalendarName",
     descriptionKey: "googleSyncDescription",
     pageTitleKey: "googleAccounts",
     pageDescriptionKey: "googleAccountsDescription",
@@ -19,6 +21,7 @@ export const PROVIDER_META = {
   outlook: {
     Icon: OutlookIcon,
     label: "Outlook",
+    nameKey: "outlookCalendarName",
     descriptionKey: "outlookSyncDescription",
     pageTitleKey: "outlookAccounts",
     pageDescriptionKey: "outlookAccountsDescription",
@@ -44,4 +47,3 @@ export const PROVIDER_META = {
   },
 };
 
-export const SETTINGS_PROVIDERS = ["google", "outlook", "zoom"];

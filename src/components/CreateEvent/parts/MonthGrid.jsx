@@ -38,7 +38,9 @@ const MonthGrid = ({
   bare = false,
 }) => {
   const accent = useAccentClasses();
-  const [cursor, setCursor] = useState(() => dayjs(value).startOf("month"));
+  // An empty value (nothing picked yet, e.g. search's custom range) opens
+  // on the current month.
+  const [cursor, setCursor] = useState(() => dayjs(value || undefined).startOf("month"));
   const selected = dayjs(value);
   const today = dayjs().format(DATE_FORMAT);
   const gridStart = cursor.subtract(cursor.day(), "day");

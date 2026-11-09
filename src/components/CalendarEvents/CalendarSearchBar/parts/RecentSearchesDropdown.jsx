@@ -25,13 +25,15 @@ const RecentSearchesDropdown = ({
   return (
     <AnimatePresence>
       {isDropdownOpen && (
+        // z-40: above the day timeline's sticky "Now" pill (z-20), which
+        // comes later in the page and would otherwise draw over this.
         <motion.div
           ref={dropdownRef}
           initial={{ opacity: 0, y: -6, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.98 }}
           transition={{ duration: 0.15 }}
-          className="absolute left-0 right-0 top-full mt-2 z-20 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden"
+          className="absolute left-0 right-0 top-full mt-2 z-40 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden"
         >
           <div className="flex items-center justify-between px-2.5 pt-2">
             <p className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-slate-400">

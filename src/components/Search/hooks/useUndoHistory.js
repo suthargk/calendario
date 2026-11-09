@@ -1,49 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 
-// A proper LIFO undo history for query *removals* — every explicit
-// removal (a single chip's ×, Backspace-removes-last-chip, Escape's
-// clear-to-browse-page shortcut, the × clear button) pushes the query as
-// it was right before that removal via pushUndoSnapshot (called at each
-// of those call sites, not inferred here). One Undo/Ctrl+Z pops exactly
-// one step — remove duration:under-30 then time:morning then when:today
-// one at a time, and three undos in a row bring each one back in reverse
-// order, the same way a text editor's undo stack would. A single-slot
-// "last removed" tracker can't do this: it would only ever be able to
-// restore whichever chip happened to be removed *last*.
+// A proper LIFO undo history for search *removals* — every explicit
+// removal (a filter turned off in the panel or tabs, Escape/Back's
+// clear-to-browse-page, the × clear button) pushes the full search (filters
+// and text) as it was right before that removal via pushUndoSnapshot
+// (called at each of those call sites, not inferred here). One Undo/Ctrl+Z
+// pops exactly one step, the same way a text editor's undo stack would.
 //
-// New content — typed fresh, an autocomplete pick, a quick filter/recent
-// search, a FilterPanel selection — invalidates the whole pending undo
-// history instead of just leaving it stale: handleUndoClear replaces the
-// *entire* query with a popped snapshot, so leaving stale entries around
-// would risk silently discarding content the user added after the
-// removal they're not even trying to undo. A removal never grows the
-// query, so comparing trimmed lengths is enough to tell "content was
-// added" apart from "content was removed" without needing to know which
-// specific call site was responsible — except undo's own restore, which
-// also grows the query and has to explicitly opt out via isRestoringUndoRef
-// (exposed here so useNaturalLanguageConvert's automatic rewrite, which
-// also grows the query, can exempt itself the same way).
-export default function useUndoHistory(query, setQuery, inputRef) {
+// New content — typed fresh, a quick filter/recent search, a FilterPanel
+// selection — invalidates the whole pending undo history instead of just
+// leaving it stale: handleUndoClear replaces the *entire* search with a
+// popped snapshot, so leaving stale entries around would risk silently
+// discarding content the user added after the removal they're not even
+// trying to undo. A removal never grows the query, so comparing trimmed
+// lengths is enough to tell "content was added" apart from "content was
+// removed" — except undo's own restore, which also grows the query and has
+// to explicitly opt out via isRestoringUndoRef.
+//
+// `restoreQuery` takes a full query string and puts it back (see
+// useSearchPage, which splits it into filters and text).
+export default function useUndoHistory(query, restoreQuery, inputRef) {
   const [undoStack, setUndoStack] = useState([]);
-  // Which of the two things that push onto undoStack most recently did so —
-  // a plain removal (chip ×, Backspace, Escape/Back's clear-to-browse-page,
-  // the × clear button) or an automatic natural-language conversion — so the
-  // toast that follows can show the right icon/copy for whichever one it
-  // actually was, while both still share the exact same stack/Undo
-  // button/6s dismiss.
-  const [lastUndoReason, setLastUndoReason] = useState("removal");
   const isRestoringUndoRef = useRef(false);
   const previousQueryForUndoRef = useRef(query);
   const undoDismissTimerRef = useRef(null);
 
-  const pushUndoSnapshot = (previousQuery, reason = "removal") => {
+  const pushUndoSnapshot = (previousQuery) => {
     if (!previousQuery.trim()) return;
     // Capped rather than unbounded — nothing past a handful of steps back
     // is a snapshot anyone's realistically trying to reach via undo, and an
     // unbounded array here would just be a slow memory leak for a session
     // with a lot of searching.
     setUndoStack((stack) => [...stack, previousQuery].slice(-10));
-    setLastUndoReason(reason);
     clearTimeout(undoDismissTimerRef.current);
     // Auto-dismiss the whole history rather than letting it linger forever
     // — long enough to register and act on, short enough that it doesn't
@@ -74,7 +62,7 @@ export default function useUndoHistory(query, setQuery, inputRef) {
     const previous = undoStack[undoStack.length - 1];
     isRestoringUndoRef.current = true;
     setUndoStack((stack) => stack.slice(0, -1));
-    setQuery(previous);
+    restoreQuery(previous);
     inputRef.current?.focus();
   };
 
@@ -105,9 +93,7 @@ export default function useUndoHistory(query, setQuery, inputRef) {
 
   return {
     undoStack,
-    lastUndoReason,
     pushUndoSnapshot,
     handleUndoClear,
-    isRestoringUndoRef,
   };
 }

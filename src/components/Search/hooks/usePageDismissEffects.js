@@ -13,9 +13,8 @@ export default function usePageDismissEffects({
   openSeries,
   setOpenSeries,
   isSearching,
-  query,
-  setQuery,
-  pushUndoSnapshot,
+  trimmedQuery,
+  clearSearch,
   onClose,
   inputRef,
   filterPanelRef,
@@ -29,11 +28,13 @@ export default function usePageDismissEffects({
   // Window-level so it works even when focus has moved off the wrapper
   // (e.g. after removing a recent search). Escape backs out one level at a
   // time, same as the Back button: the filter popover first (it floats
-  // above everything else), then an opened series, then a cleared query
+  // above everything else), then an opened series, then a cleared search (text and filters)
   // back to the browse page, and only then does it close the page.
   useEffect(() => {
     const onEscape = (e) => {
       if (e.key !== "Escape") return;
+      // A floating calendar is open: its own Escape closes just it.
+      if (document.querySelector("[data-anchored-popover]")) return;
       if (isFilterPanelOpen) {
         setIsFilterPanelOpen(false);
         inputRef.current?.focus();
@@ -44,9 +45,7 @@ export default function usePageDismissEffects({
         setOpenSeries(null);
         inputRef.current?.focus();
       } else if (isSearching) {
-        pushUndoSnapshot(query);
-        setQuery("");
-        inputRef.current?.focus();
+        clearSearch();
       } else {
         onClose();
       }
@@ -57,7 +56,7 @@ export default function usePageDismissEffects({
       window.removeEventListener("keydown", onEscape);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFilterPanelOpen, isSearching, onClose, openEventKey, openSeries, query]);
+  }, [isFilterPanelOpen, isSearching, onClose, openEventKey, openSeries, trimmedQuery]);
 
   // Closes the filter popover when a click lands outside both it and the
   // button that opens it — the standard "click away to dismiss" a floating
@@ -67,19 +66,27 @@ export default function usePageDismissEffects({
     if (!isFilterPanelOpen) return;
 
     const onPointerDown = (e) => {
+      // The press's path as it was when it happened, not the DOM as it is
+      // now: a press that removes its own target (picking a "With"
+      // suggestion unmounts the suggestion list in its own mousedown, before
+      // this document listener runs) would otherwise read as outside the
+      // panel, since the detached node is no longer inside it.
+      const path = e.composedPath();
+      const isInside = (node) => Boolean(node) && path.includes(node);
       if (
-        filterPanelRef.current?.contains(e.target) ||
-        // Covers the filter button, the query input, its chips, and the
-        // clear/close buttons — a click anywhere in the search box itself
+        isInside(filterPanelRef.current) ||
+        // Covers the filter button, the query input, and the clear/back
+        // buttons — a click anywhere in the search box itself
         // (not just the filter toggle) should never count as "outside", so
         // the user can keep editing the query while the panel stays open
         // instead of it closing out from under them.
-        searchBoxRef.current?.contains(e.target) ||
-        // DateRangeCalendar portals its popover straight into `.app` (to
-        // escape this panel's own overflow clipping), which puts it outside
-        // filterPanelRef's subtree — this marker is how it opts back out of
-        // being treated as "outside click" here.
-        e.target.closest?.("[data-filter-panel-popover]")
+        isInside(searchBoxRef.current) ||
+        // The custom range's month calendar (AnchoredPopover, shared with
+        // the create-event sheet) portals into `.app` to escape the sheet's
+        // scroll clipping, which puts it outside filterPanelRef's subtree —
+        // its data-anchored-popover marker opts it back out of counting as
+        // an outside click here.
+        path.some((node) => node.hasAttribute?.("data-anchored-popover"))
       ) {
         return;
       }

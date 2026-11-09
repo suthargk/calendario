@@ -25,6 +25,8 @@ export default function useFilterPanelChips(query) {
   const externalChip = chips.find((chip) => chip.field === "external");
   const descriptionChip = chips.find((chip) => chip.field === "description");
   const filetypeChip = chips.find((chip) => chip.field === "filetype");
+  const cancelledChip = chips.find((chip) => chip.field === "cancelled");
+  const declinedChip = chips.find((chip) => chip.field === "declined");
 
   const attendeeChips = chips.filter(
     (chip) => chip.field === "attendee" || chip.field === "attendees",
@@ -51,6 +53,8 @@ export default function useFilterPanelChips(query) {
     externalChip,
     descriptionChip,
     filetypeChip,
+    cancelledChip,
+    declinedChip,
     attendeeChips,
     fromChips,
     attendeeChip,

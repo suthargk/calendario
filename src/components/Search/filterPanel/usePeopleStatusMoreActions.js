@@ -1,7 +1,8 @@
 import { parseSearchQuery } from "../searchUtils";
 import { setSingleChip } from "./filterPanelConstants";
+import { joinPeople } from "./people";
 
-// People/Status/More-tab chip actions: organizer/attendee text filters,
+// People/Type-tab chip actions: the "With" people, the organizer text filter,
 // size, external attendees, RSVP/event status, description/filetype, and
 // the panel-wide "clear all" action.
 export default function usePeopleStatusMoreActions({
@@ -13,7 +14,6 @@ export default function usePeopleStatusMoreActions({
 }) {
   const {
     organizerChip,
-    attendeeChip,
     attendeeChips,
     fromChip,
     fromChips,
@@ -23,8 +23,10 @@ export default function usePeopleStatusMoreActions({
     statusChip,
     descriptionChip,
     filetypeChip,
+    cancelledChip,
+    declinedChip,
   } = chipState;
-  const { attendeeInput, organizerInput } = localInputs;
+  const { organizerInput } = localInputs;
 
   const applyOrganizer = (id) => {
     onQueryChange(
@@ -37,10 +39,9 @@ export default function usePeopleStatusMoreActions({
     );
   };
 
-  const commitAttendee = () => {
-    const value = attendeeInput.trim();
-    if (value === (attendeeChip?.value || "")) return;
-    onQueryChange(setSingleChip(query, "attendee", value, attendeeChips));
+  // The "With" field's people, all of whom must be on the event.
+  const setWithPeople = (names) => {
+    onQueryChange(setSingleChip(query, "attendee", joinPeople(names), attendeeChips));
   };
 
   const commitOrganizer = () => {
@@ -105,6 +106,19 @@ export default function usePeopleStatusMoreActions({
     );
   };
 
+  // The Calendars tab's switches. Cancelled events are hidden unless the
+  // chip is there; declined ones are shown unless it is.
+  const toggleShowCancelled = () => {
+    onQueryChange(
+      setSingleChip(query, "cancelled", cancelledChip ? "" : "include", cancelledChip ? [cancelledChip] : []),
+    );
+  };
+  const toggleShowDeclined = () => {
+    onQueryChange(
+      setSingleChip(query, "declined", declinedChip ? "" : "hide", declinedChip ? [declinedChip] : []),
+    );
+  };
+
   const handleClearFilters = () => {
     const { text } = parseSearchQuery(query);
     onQueryChange(text);
@@ -113,7 +127,7 @@ export default function usePeopleStatusMoreActions({
 
   return {
     applyOrganizer,
-    commitAttendee,
+    setWithPeople,
     commitOrganizer,
     applySize,
     toggleExternalAttendees,
@@ -121,6 +135,8 @@ export default function usePeopleStatusMoreActions({
     applyEventStatus,
     applyDescription,
     applyFiletype,
+    toggleShowCancelled,
+    toggleShowDeclined,
     handleClearFilters,
   };
 }

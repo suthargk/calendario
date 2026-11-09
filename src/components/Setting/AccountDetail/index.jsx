@@ -38,7 +38,10 @@ const AccountDetail = ({ provider, accountId, onBack, onClose }) => {
 
       {/* tabIndex={-1}: opt out of Chrome's implicit Tab stop for scrollable
           regions — see Setting/index.jsx's identical comment. */}
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pb-2 focus:outline-none" tabIndex={-1}>
+      <div
+        className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pb-2 focus:outline-none [overflow-anchor:none]"
+        tabIndex={-1}
+      >
         <AccountProfileHeader account={account} />
 
         <AccountActionsPanel
