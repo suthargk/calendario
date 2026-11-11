@@ -36,6 +36,7 @@ import {
 import ConflictNotice from "../parts/ConflictNotice";
 import CollapsibleCard from "../parts/CollapsibleCard";
 import DateChipPicker from "../parts/DateChipPicker";
+import { SwitchFields } from "../parts/SheetFrame";
 import AttachmentsSection from "../sections/AttachmentsSection";
 import DescriptionSection from "../sections/DescriptionSection";
 import LocationField from "../parts/LocationField";
@@ -132,6 +133,7 @@ const MainView = () => {
     setSaveScope,
     canSwitchToTask,
     switchToTask,
+    switchEntryRef,
   } = useCreateEvent();
 
   const titleRef = useRef(null);
@@ -225,183 +227,185 @@ const MainView = () => {
           </div>
         )}
 
-        {/* The title is the first thing to fill in, so it takes focus when the
-            sheet opens and the whole box lights up in the accent color while
-            it has it. A label, so a click anywhere in the box lands in it. */}
-        <label
-          onFocus={() => setIsTitleFocused(true)}
-          onBlur={() => setIsTitleFocused(false)}
-          className={`flex cursor-text items-start gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
-            isTitleFocused
-              ? `${accent.tint} ${accent.border}`
-              : "border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800"
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`flex h-[19px] w-4 shrink-0 items-center justify-center transition-colors ${
-              isTitleFocused ? accent.text : "text-gray-500 dark:text-slate-400"
+        <SwitchFields switchEntryRef={switchEntryRef} className="space-y-2">
+          {/* The title is the first thing to fill in, so it takes focus when the
+              sheet opens and the whole box lights up in the accent color while
+              it has it. A label, so a click anywhere in the box lands in it. */}
+          <label
+            onFocus={() => setIsTitleFocused(true)}
+            onBlur={() => setIsTitleFocused(false)}
+            className={`flex cursor-text items-start gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
+              isTitleFocused
+                ? `${accent.tint} ${accent.border}`
+                : "border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800"
             }`}
           >
-            <TitleIcon />
-          </span>
-          <span className="min-w-0 flex-1">
-            {/* A textarea so a long title wraps onto new lines rather than
-                scrolling sideways; it stays a one-line title otherwise —
-                Enter is ignored and pasted line breaks become spaces. */}
-            <textarea
-              ref={titleRef}
-              autoFocus
-              rows={1}
-              value={form.title}
-              onChange={(e) => setField({ title: e.target.value.replace(/\s*\n\s*/g, " ") })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.preventDefault();
-              }}
-              placeholder={t("addTitle")}
-              aria-label={t("addTitle")}
-              className="block w-full resize-none overflow-hidden break-words bg-transparent text-[14px] font-medium leading-snug text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
-            />
-            {/* The hint folds away as you type, so the box eases shorter
-                instead of snapping. */}
-            <AnimatePresence initial={false}>
-              {!form.title && (
-                <motion.span
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                  className="block overflow-hidden"
-                >
-                  <span className="block text-[11px] text-gray-400 dark:text-slate-500">
-                    {t("titleHint")}
-                  </span>
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </span>
-        </label>
+            <span
+              aria-hidden="true"
+              className={`flex h-[19px] w-4 shrink-0 items-center justify-center transition-colors ${
+                isTitleFocused ? accent.text : "text-gray-500 dark:text-slate-400"
+              }`}
+            >
+              <TitleIcon />
+            </span>
+            <span className="min-w-0 flex-1">
+              {/* A textarea so a long title wraps onto new lines rather than
+                  scrolling sideways; it stays a one-line title otherwise —
+                  Enter is ignored and pasted line breaks become spaces. */}
+              <textarea
+                ref={titleRef}
+                autoFocus
+                rows={1}
+                value={form.title}
+                onChange={(e) => setField({ title: e.target.value.replace(/\s*\n\s*/g, " ") })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
+                placeholder={t("addTitle")}
+                aria-label={t("addTitle")}
+                className="block w-full resize-none overflow-hidden break-words bg-transparent text-[14px] font-medium leading-snug text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
+              />
+              {/* The hint folds away as you type, so the box eases shorter
+                  instead of snapping. */}
+              <AnimatePresence initial={false}>
+                {!form.title && (
+                  <motion.span
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    className="block overflow-hidden"
+                  >
+                    <span className="block text-[11px] text-gray-400 dark:text-slate-500">
+                      {t("titleHint")}
+                    </span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </span>
+          </label>
 
-        <Row
-          boxed
-          // Calls out which calendar the confirmation dialog is asking
-          // about, since the dialog itself sits over the rest of the form.
-          highlighted={isConfirmCreateOpen}
-          leading={
-            <span className="flex items-center gap-2">
-              <span className={accent.text}>
-                <CalendarIcon {...ICON} />
+          <Row
+            boxed
+            // Calls out which calendar the confirmation dialog is asking
+            // about, since the dialog itself sits over the rest of the form.
+            highlighted={isConfirmCreateOpen}
+            leading={
+              <span className="flex items-center gap-2">
+                <span className={accent.text}>
+                  <CalendarIcon {...ICON} />
+                </span>
+                {form.provider === "outlook" ? (
+                  <OutlookIcon width={20} height={20} />
+                ) : (
+                  <GoogleIcon width={20} height={20} />
+                )}
               </span>
-              {form.provider === "outlook" ? (
-                <OutlookIcon width={20} height={20} />
-              ) : (
-                <GoogleIcon width={20} height={20} />
-              )}
-            </span>
-          }
-          label={calendarLabel}
-          // With several accounts of one provider the calendar name alone is
-          // ambiguous, so the account's email is always shown then.
-          subtitle={calendar?.primary || hasSeveralAccounts ? accountEmail : null}
-          onClick={() =>
-            go(hasSeveralAccounts ? "calendarAccount" : "calendar", {
-              accountKey: currentAccount?.key,
-            })
-          }
-          // An edited event stays on its calendar (moving it is a different
-          // operation, which Outlook doesn't offer at all).
-          chevron={!isEditing && totalCalendars > 1 ? "right" : false}
-          disabled={isEditing || totalCalendars < 2}
-        />
+            }
+            label={calendarLabel}
+            // With several accounts of one provider the calendar name alone is
+            // ambiguous, so the account's email is always shown then.
+            subtitle={calendar?.primary || hasSeveralAccounts ? accountEmail : null}
+            onClick={() =>
+              go(hasSeveralAccounts ? "calendarAccount" : "calendar", {
+                accountKey: currentAccount?.key,
+              })
+            }
+            // An edited event stays on its calendar (moving it is a different
+            // operation, which Outlook doesn't offer at all).
+            chevron={!isEditing && totalCalendars > 1 ? "right" : false}
+            disabled={isEditing || totalCalendars < 2}
+          />
 
-        <LocationField />
+          <LocationField />
 
-        <CollapsibleCard
-          badge
-          defaultOpen
-          icon={<CalendarIcon width={18} height={18} />}
-          title={t("dateAndTime")}
-          subtitle={t("dateAndTimeHint")}
-          foldedSubtitle={getScheduleSummary(form, language, timeFormat)}
-          spacerRef={spacerRef}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-gray-900 dark:text-slate-50">
-              {t("allDay")}
-            </span>
-            <IosSwitch
-              label={t("allDay")}
-              checked={form.allDay}
-              onChange={(allDay) => setField({ allDay })}
-            />
-          </div>
-
-          <DateTimeBlock label={t("starts")} field="start" />
-          <DateTimeBlock label={t("ends")} field="end" />
-
-          {conflicts.length > 0 && (
-            <ConflictNotice conflicts={conflicts} onFindTime={() => go("schedule")} />
-          )}
-          {!form.allDay && conflicts.length === 0 && (
-            <LinkButton icon={<SparkleIcon width={14} height={14} />} onClick={() => go("schedule")}>
-              {t("findATime")}
-            </LinkButton>
-          )}
-
-          <div className="space-y-2.5 border-t border-gray-200 pt-2.5 dark:border-slate-700">
-            <div>
-              <SectionTitle>{t("repeat")}</SectionTitle>
-              {/* A series' own rule isn't edited here; saving asks whether
-                  the other changes apply to this occurrence or all of them. */}
-              <FieldButton
-                icon={<RepeatIcon {...ICON} />}
-                chevron={isRecurringEdit ? false : "right"}
-                disabled={isRecurringEdit}
-                onClick={() => go(form.provider === "outlook" ? "outlookRepeat" : "repeat")}
-              >
-                {isRecurringEdit
-                  ? t("repeatPartOfSeries")
-                  : getRepeatLabel(form.repeat, form.startDate, t, language)}
-              </FieldButton>
+          <CollapsibleCard
+            badge
+            defaultOpen
+            icon={<CalendarIcon width={18} height={18} />}
+            title={t("dateAndTime")}
+            subtitle={t("dateAndTimeHint")}
+            foldedSubtitle={getScheduleSummary(form, language, timeFormat)}
+            spacerRef={spacerRef}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-gray-900 dark:text-slate-50">
+                {t("allDay")}
+              </span>
+              <IosSwitch
+                label={t("allDay")}
+                checked={form.allDay}
+                onChange={(allDay) => setField({ allDay })}
+              />
             </div>
 
-            {!form.allDay && (
-              <div>
-                <SectionTitle>{t("timeZone")}</SectionTitle>
-                <FieldButton
-                  icon={<GlobeOutlineIcon {...ICON} />}
-                  onClick={() => go("timezone")}
-                >
-                  {formatTimeZone(form.timeZone, language)}
-                </FieldButton>
-                <p className={`mt-2.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-gray-700 dark:text-slate-300 ${accent.tint}`}>
-                  <span className={`shrink-0 ${accent.text}`}>
-                    <InfoIcon />
-                  </span>
-                  {t("timeZoneNote")}
-                </p>
-              </div>
+            <DateTimeBlock label={t("starts")} field="start" />
+            <DateTimeBlock label={t("ends")} field="end" />
+
+            {conflicts.length > 0 && (
+              <ConflictNotice conflicts={conflicts} onFindTime={() => go("schedule")} />
             )}
-          </div>
-        </CollapsibleCard>
+            {!form.allDay && conflicts.length === 0 && (
+              <LinkButton icon={<SparkleIcon width={14} height={14} />} onClick={() => go("schedule")}>
+                {t("findATime")}
+              </LinkButton>
+            )}
 
-        <h3 className="pt-1 text-[14px] font-semibold text-gray-900 dark:text-slate-50">
-          {t("additionalDetails")}
-        </h3>
-        <Stack>
-          {form.provider === "outlook" ? <TeamsSection /> : <MeetSection />}
-          <GuestsSection spacerRef={spacerRef} />
-          {form.provider === "outlook" ? (
-            <OutlookReminderSection spacerRef={spacerRef} />
-          ) : (
-            <NotificationSection spacerRef={spacerRef} />
-          )}
-          <DescriptionSection spacerRef={spacerRef} />
-          <AttachmentsSection spacerRef={spacerRef} />
-        </Stack>
+            <div className="space-y-2.5 border-t border-gray-200 pt-2.5 dark:border-slate-700">
+              <div>
+                <SectionTitle>{t("repeat")}</SectionTitle>
+                {/* A series' own rule isn't edited here; saving asks whether
+                    the other changes apply to this occurrence or all of them. */}
+                <FieldButton
+                  icon={<RepeatIcon {...ICON} />}
+                  chevron={isRecurringEdit ? false : "right"}
+                  disabled={isRecurringEdit}
+                  onClick={() => go(form.provider === "outlook" ? "outlookRepeat" : "repeat")}
+                >
+                  {isRecurringEdit
+                    ? t("repeatPartOfSeries")
+                    : getRepeatLabel(form.repeat, form.startDate, t, language)}
+                </FieldButton>
+              </div>
 
-        {/* Holds the body's height up while a card folds. */}
-        <div ref={spacerRef} aria-hidden="true" style={{ height: 0 }} className="!mt-0" />
+              {!form.allDay && (
+                <div>
+                  <SectionTitle>{t("timeZone")}</SectionTitle>
+                  <FieldButton
+                    icon={<GlobeOutlineIcon {...ICON} />}
+                    onClick={() => go("timezone")}
+                  >
+                    {formatTimeZone(form.timeZone, language)}
+                  </FieldButton>
+                  <p className={`mt-2.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-gray-700 dark:text-slate-300 ${accent.tint}`}>
+                    <span className={`shrink-0 ${accent.text}`}>
+                      <InfoIcon />
+                    </span>
+                    {t("timeZoneNote")}
+                  </p>
+                </div>
+              )}
+            </div>
+          </CollapsibleCard>
+
+          <h3 className="pt-1 text-[14px] font-semibold text-gray-900 dark:text-slate-50">
+            {t("additionalDetails")}
+          </h3>
+          <Stack>
+            {form.provider === "outlook" ? <TeamsSection /> : <MeetSection />}
+            <GuestsSection spacerRef={spacerRef} />
+            {form.provider === "outlook" ? (
+              <OutlookReminderSection spacerRef={spacerRef} />
+            ) : (
+              <NotificationSection spacerRef={spacerRef} />
+            )}
+            <DescriptionSection spacerRef={spacerRef} />
+            <AttachmentsSection spacerRef={spacerRef} />
+          </Stack>
+
+          {/* Holds the body's height up while a card folds. */}
+          <div ref={spacerRef} aria-hidden="true" style={{ height: 0 }} className="!mt-0" />
+        </SwitchFields>
       </SheetBody>
 
       {/* Outside the scrolling body so an error is never off-screen. */}

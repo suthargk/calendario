@@ -74,12 +74,12 @@ const PersonTokenInput = ({ values, onChange, people, placeholder, focusRingClas
     <div className="relative">
       <div
         onClick={(e) => e.currentTarget.querySelector("input")?.focus()}
-        className="flex flex-wrap items-center gap-1 min-h-[32px] px-1 py-[3px] rounded-lg border cursor-text border-gray-200 bg-white focus-within:border-gray-300 dark:border-[#262d3b] dark:bg-[#11151f] dark:focus-within:border-[#3a4256]"
+        className="flex flex-wrap items-center gap-1 min-h-[32px] px-1 py-[3px] rounded-lg border cursor-text border-gray-200 bg-white focus-within:border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:focus-within:border-slate-600"
       >
         {values.map((value) => (
           <span
             key={value}
-            className="flex items-center gap-1 max-w-full h-6 pl-1 pr-1 rounded-md border text-[11px] font-medium border-gray-200 bg-gray-50 text-gray-800 dark:border-[#2c3445] dark:bg-[#1c2230] dark:text-[#edeff4]"
+            className="flex items-center gap-1 max-w-full h-6 pl-1 pr-1 rounded-md border text-[11px] font-medium border-gray-200 bg-gray-50 text-gray-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-50"
           >
             <Avatar value={value} />
             <span className="truncate">{shortName(value)}</span>
@@ -90,7 +90,7 @@ const PersonTokenInput = ({ values, onChange, people, placeholder, focusRingClas
                 remove(value);
               }}
               aria-label={`${t("remove")} ${value}`}
-              className={`shrink-0 p-0.5 rounded text-gray-400 hover:text-gray-700 dark:text-[#8a93a6] dark:hover:text-white ${focusRingClass}`}
+              className={`shrink-0 p-0.5 rounded text-gray-400 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white ${focusRingClass}`}
             >
               <CloseSolidIcon className="w-2.5 h-2.5" />
             </button>
@@ -136,14 +136,14 @@ const PersonTokenInput = ({ values, onChange, people, placeholder, focusRingClas
           placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
-          className="flex-1 min-w-[90px] h-6 px-1.5 border-0 bg-transparent text-[11px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-[#edeff4] dark:placeholder:text-[#8a93a6]"
+          className="flex-1 min-w-[90px] h-6 px-1.5 border-0 bg-transparent text-[11px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-slate-50 dark:placeholder:text-slate-400"
         />
       </div>
 
       {isOpen && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-1 z-10 py-1 rounded-xl border shadow-lg border-gray-200 bg-white dark:border-[#2c3445] dark:bg-[#1c2230]"
+          className="absolute left-0 right-0 top-full mt-1 z-10 py-1 rounded-xl border shadow-lg border-gray-200 bg-white dark:border-slate-600 dark:bg-slate-700"
         >
           {suggestions.map((person, index) => (
             <li key={person.email} role="option" aria-selected={index === activeIndex}>
@@ -160,11 +160,11 @@ const PersonTokenInput = ({ values, onChange, people, placeholder, focusRingClas
               >
                 <Avatar value={person.name || person.email} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-medium text-gray-800 dark:text-[#edeff4]">
+                  <span className="block truncate text-[11px] font-medium text-gray-800 dark:text-slate-50">
                     {person.name || person.email}
                   </span>
                   {person.name && (
-                    <span className="block truncate text-[10px] text-gray-400 dark:text-[#8a93a6]">
+                    <span className="block truncate text-[10px] text-gray-400 dark:text-slate-400">
                       {person.email}
                     </span>
                   )}

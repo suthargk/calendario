@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { motion, useDragControls } from "framer-motion";
 
 // The bottom-sheet frame shared by the create/edit sheet (events and tasks)
@@ -10,6 +12,30 @@ export const PANEL_CLASS =
   "absolute inset-x-[13px] bottom-[13px] top-5 z-30 flex flex-col rounded-[22px] bg-white shadow-[0_-8px_40px_rgba(0,0,0,0.25)] dark:bg-slate-900 dark:shadow-[0_-8px_40px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/10";
 export const PANEL_ENTER = { y: "100%" };
 export const PANEL_TRANSITION = { type: "spring", damping: 34, stiffness: 380 };
+
+// The Event/Task strip swaps one side of the sheet for the other under a
+// panel that's already up. The new side's header, strip and footer hold
+// still (the strip's pill slides across on its shared layoutId) and only
+// the fields below the strip fade in. True for that first paint only, so a
+// view mounted later (back from a picker) fades in as usual.
+export const useSwitchEntry = (isSwitch) => {
+  const ref = useRef(isSwitch);
+  useEffect(() => {
+    ref.current = false;
+  }, []);
+  return ref;
+};
+
+export const SwitchFields = ({ switchEntryRef, className, children }) => (
+  <motion.div
+    initial={switchEntryRef?.current ? { opacity: 0, y: 8 } : false}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.22, ease: "easeOut" }}
+    className={className}
+  >
+    {children}
+  </motion.div>
+);
 
 // One sheet of the overlay stack (Repeat, then Custom over it): a dimming
 // backdrop and the sheet itself. Sheets under the top one stay mounted, so

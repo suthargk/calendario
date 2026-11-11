@@ -45,4 +45,4 @@ export const FILTER_TABS = [
 // SHEET_FIELD_SHAPE alone is for a field that swaps in its own colors (an
 // open date chip takes the accent).
 export const SHEET_FIELD_SHAPE = "h-8 rounded-lg border text-[11px]";
-export const SHEET_FIELD = `${SHEET_FIELD_SHAPE} border-gray-200 bg-white hover:bg-gray-50 dark:border-[#262d3b] dark:bg-[#171c28] dark:hover:bg-[#1c2230]`;
+export const SHEET_FIELD = `${SHEET_FIELD_SHAPE} border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700`;

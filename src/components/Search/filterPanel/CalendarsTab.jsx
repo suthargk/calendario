@@ -16,9 +16,9 @@ const SwitchLine = ({ label, isOn, onToggle, focusRingClass }) => (
     role="switch"
     aria-checked={isOn}
     onClick={onToggle}
-    className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-[#1c2230] ${focusRingClass}`}
+    className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-slate-700 ${focusRingClass}`}
   >
-    <span className="text-xs font-medium text-gray-900 dark:text-[#edeff4]">{label}</span>
+    <span className="text-xs font-medium text-gray-900 dark:text-slate-50">{label}</span>
     <SwitchKnob isOn={isOn} />
   </button>
 );
@@ -46,7 +46,7 @@ const CalendarsTab = ({
     <div className="space-y-4">
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
-          <h4 className="text-xs font-semibold text-gray-900 dark:text-[#edeff4]">
+          <h4 className="text-xs font-semibold text-gray-900 dark:text-slate-50">
             {t("showEventsFrom")}
           </h4>
           {selectedCalendarKeys !== null && (
@@ -60,7 +60,7 @@ const CalendarsTab = ({
           )}
         </div>
 
-        <div className="rounded-xl border border-gray-200 dark:border-[#262d3b] divide-y divide-gray-100 dark:divide-[#232a38] overflow-hidden">
+        <div className="rounded-xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-100 dark:divide-slate-800 overflow-hidden">
           {sources.map((source) => {
             const isChecked = selectedCalendarKeys === null || selectedCalendarKeys.has(source.key);
             const name = source.calendar
@@ -71,7 +71,7 @@ const CalendarsTab = ({
             return (
               <div
                 key={source.key}
-                className="flex items-center bg-white hover:bg-gray-50 dark:bg-[#171c28] dark:hover:bg-[#1c2230]"
+                className="flex items-center bg-white hover:bg-gray-50 dark:bg-slate-800 dark:hover:bg-slate-700"
               >
                 <button
                   type="button"
@@ -84,7 +84,7 @@ const CalendarsTab = ({
                     className={`shrink-0 w-[18px] h-[18px] rounded-md border flex items-center justify-center ${
                       isChecked
                         ? `border-transparent text-white ${accentClass(ACCENT_SOLID, accentColor)}`
-                        : "border-gray-300 dark:border-[#3a4256]"
+                        : "border-gray-300 dark:border-slate-600"
                     }`}
                   >
                     {isChecked && <CheckedIcon width={14} height={14} />}
@@ -94,10 +94,10 @@ const CalendarsTab = ({
                     style={{ backgroundColor: source.calendar?.backgroundColor || "#9CA3AF" }}
                   />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-gray-900 dark:text-[#edeff4]">
+                    <span className="block truncate text-xs font-semibold text-gray-900 dark:text-slate-50">
                       {name}
                     </span>
-                    <span className="block truncate text-[10px] text-gray-500 dark:text-[#8a93a6]">
+                    <span className="block truncate text-[10px] text-gray-500 dark:text-slate-400">
                       {detail}
                     </span>
                   </span>
@@ -107,7 +107,7 @@ const CalendarsTab = ({
                     type="button"
                     onClick={() => onOnlyCalendarKey(source.key)}
                     aria-label={`${t("onlyCalendar")} · ${name}`}
-                    className={`shrink-0 mr-2 px-2 py-1 rounded-md text-[11px] font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-[#a3abbd] dark:hover:text-white dark:hover:bg-white/5 ${focusRingClass}`}
+                    className={`shrink-0 mr-2 px-2 py-1 rounded-md text-[11px] font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/5 ${focusRingClass}`}
                   >
                     {t("onlyCalendar")}
                   </button>
@@ -118,7 +118,7 @@ const CalendarsTab = ({
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-200 dark:border-[#262d3b] divide-y divide-gray-100 dark:divide-[#232a38] overflow-hidden bg-white dark:bg-[#171c28]">
+      <div className="rounded-xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-100 dark:divide-slate-800 overflow-hidden bg-white dark:bg-slate-800">
         <SwitchLine
           label={t("showCancelledEvents")}
           isOn={Boolean(cancelledChip)}
@@ -137,7 +137,7 @@ const CalendarsTab = ({
         <button
           type="button"
           onClick={onConnectCalendar}
-          className={`w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-[#3a4256] dark:text-[#c9ceda] dark:hover:bg-white/5 ${focusRingClass}`}
+          className={`w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-white/5 ${focusRingClass}`}
         >
           <PlusIcon width={14} height={14} />
           {t("connectAnotherCalendar")}

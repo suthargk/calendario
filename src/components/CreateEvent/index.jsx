@@ -21,6 +21,7 @@ import {
   PANEL_CLASS,
   PANEL_ENTER,
   PANEL_TRANSITION,
+  useSwitchEntry,
 } from "./parts/SheetFrame";
 import { PrimaryButton, SecondaryButton, SheetBody, SheetFooter, SheetHeader } from "./parts/ui";
 import CalendarAccountView from "./views/CalendarAccountView";
@@ -190,6 +191,7 @@ const SheetContent = ({
   const { t, language } = useTranslation();
   const timeFormat = useTimeFormat();
   const dragControls = useDragControls();
+  const switchEntryRef = useSwitchEntry(isSwitch);
   const isEditing = Boolean(editing);
   const isRecurringEdit = Boolean(editing?.event.recurringEventId);
 
@@ -346,6 +348,7 @@ const SheetContent = ({
       setSaveScope,
       canSwitchToTask,
       switchToTask: () => onSwitchKind?.("task", form.title),
+      switchEntryRef,
     }),
     // go/back/requestClose only close over stable setters and `isDirty`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -409,7 +412,7 @@ const SheetContent = ({
 
         <motion.div
           key={`${baseView.name}-${baseIndex}`}
-          initial={{ opacity: 0, x: baseIndex > 0 ? 24 : 0 }}
+          initial={switchEntryRef.current ? false : { opacity: 0, x: baseIndex > 0 ? 24 : 0 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           // Nothing behind the stacked sheet should take focus or clicks.

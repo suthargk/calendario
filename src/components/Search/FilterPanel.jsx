@@ -91,23 +91,23 @@ const FilterPanel = ({
       id="search-filter-panel"
       role="dialog"
       aria-label={t("filters")}
-      className="h-full flex flex-col rounded-t-2xl border-t border-gray-200 bg-white shadow-2xl dark:border-[#232a38] dark:bg-[#151a25]"
+      className="h-full flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"
     >
       {/* The drag handle: pull the sheet down to close it (see FilterSheet). */}
       <div
         onPointerDown={onGrabStart}
         className="shrink-0 h-5 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
       >
-        <span className="w-9 h-1 rounded-full bg-gray-300 dark:bg-[#3a4256]" />
+        <span className="w-9 h-1 rounded-full bg-gray-300 dark:bg-slate-600" />
       </div>
 
       <div className="shrink-0 flex items-center justify-between gap-2 px-4">
         <div className="flex items-baseline gap-2 min-w-0">
-          <h3 className="text-[13px] font-semibold text-gray-900 dark:text-[#edeff4]">
+          <h3 className="text-[13px] font-semibold text-gray-900 dark:text-slate-50">
             {t("filters")}
           </h3>
           {totalCount > 0 && (
-            <span className="text-[11px] text-gray-500 dark:text-[#8a93a6]">
+            <span className="text-[11px] text-gray-500 dark:text-slate-400">
               {t("filtersActiveCount").replace("{n}", totalCount)}
             </span>
           )}
@@ -124,7 +124,7 @@ const FilterPanel = ({
 
       <div
         role="tablist"
-        className="shrink-0 flex gap-4 px-4 mt-2 border-b border-gray-200 dark:border-[#232a38]"
+        className="shrink-0 flex gap-4 px-4 mt-2 border-b border-gray-200 dark:border-slate-800"
       >
         {FILTER_TABS.map((tab) => {
           const isActive = tab.id === currentTab.id;
@@ -138,8 +138,8 @@ const FilterPanel = ({
               onClick={() => setActiveTab(tab.id)}
               className={`relative h-9 flex items-center gap-1 text-xs font-semibold whitespace-nowrap transition-colors ${focusRingClass} ${
                 isActive
-                  ? "text-gray-900 dark:text-[#edeff4]"
-                  : "text-gray-500 hover:text-gray-800 dark:text-[#8a93a6] dark:hover:text-[#edeff4]"
+                  ? "text-gray-900 dark:text-slate-50"
+                  : "text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-50"
               }`}
             >
               {t(tab.labelKey)}
@@ -176,12 +176,12 @@ const FilterPanel = ({
         )}
       </div>
 
-      <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t border-gray-200 dark:border-[#232a38]">
+      <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t border-gray-200 dark:border-slate-800">
         <button
           type="button"
           onClick={actions.handleClearFilters}
           disabled={totalCount === 0}
-          className={`shrink-0 px-1 text-xs font-medium rounded text-gray-500 hover:text-gray-800 disabled:opacity-40 dark:text-[#a3abbd] dark:hover:text-white ${focusRingClass}`}
+          className={`shrink-0 px-1 text-xs font-medium rounded text-gray-500 hover:text-gray-800 disabled:opacity-40 dark:text-slate-300 dark:hover:text-white ${focusRingClass}`}
         >
           {t("clearAll")}
         </button>

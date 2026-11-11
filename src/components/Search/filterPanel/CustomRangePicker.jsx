@@ -29,9 +29,9 @@ const DateChip = ({ value, placeholder, minDate, rangeStart, onPick, language, f
           isOpen ? `${SHEET_FIELD_SHAPE} ${accentClass(ACCENT_SELECTED, accentColor)}` : SHEET_FIELD
         }`}
       >
-        <CalendarIcon width={12} height={12} className="shrink-0 text-gray-400 dark:text-[#8a93a6]" />
+        <CalendarIcon width={12} height={12} className="shrink-0 text-gray-400 dark:text-slate-400" />
         <span
-          className={`truncate tabular-nums ${value ? "text-gray-800 dark:text-[#edeff4]" : "text-gray-400 dark:text-[#8a93a6]"}`}
+          className={`truncate tabular-nums ${value ? "text-gray-800 dark:text-slate-50" : "text-gray-400 dark:text-slate-400"}`}
         >
           {value ? formatDate(value, language, { withWeekday: false, withYear: false }) : placeholder}
         </span>

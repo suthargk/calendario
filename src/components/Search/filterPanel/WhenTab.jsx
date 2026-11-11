@@ -104,7 +104,7 @@ const WhenTab = ({
                   applyCustomRange();
                   setIsCustomOpen(false);
                 }}
-                className={`shrink-0 px-3 font-semibold text-gray-700 disabled:opacity-40 disabled:hover:bg-white dark:text-[#edeff4] dark:disabled:hover:bg-[#171c28] ${SHEET_FIELD} ${focusRingClass}`}
+                className={`shrink-0 px-3 font-semibold text-gray-700 disabled:opacity-40 disabled:hover:bg-white dark:text-slate-50 dark:disabled:hover:bg-slate-800 ${SHEET_FIELD} ${focusRingClass}`}
               >
                 {t("applyRange")}
               </button>
@@ -116,7 +116,7 @@ const WhenTab = ({
                     setIsCustomOpen(false);
                   }}
                   aria-label={t("clearCustomRange")}
-                  className={`shrink-0 p-1.5 rounded text-gray-400 hover:text-gray-600 dark:text-[#8a93a6] dark:hover:text-white ${focusRingClass}`}
+                  className={`shrink-0 p-1.5 rounded text-gray-400 hover:text-gray-600 dark:text-slate-400 dark:hover:text-white ${focusRingClass}`}
                 >
                   <CloseSolidIcon className="w-3 h-3" />
                 </button>

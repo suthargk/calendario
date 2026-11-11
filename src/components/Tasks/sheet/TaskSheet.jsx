@@ -16,6 +16,7 @@ import {
   PANEL_CLASS,
   PANEL_ENTER,
   PANEL_TRANSITION,
+  useSwitchEntry,
 } from "../../CreateEvent/parts/SheetFrame";
 import { fillText } from "../taskLabels";
 import useTaskTargets from "../useTaskTargets";
@@ -79,6 +80,7 @@ const TaskSheetContent = ({ task, selectedDate, initialTitle = "", isSwitch = fa
   const { t, language } = useTranslation();
   const timeFormat = useTimeFormat();
   const dragControls = useDragControls();
+  const switchEntryRef = useSwitchEntry(isSwitch);
   const targets = useTaskTargets();
   const today = todayDate();
   const isEditing = Boolean(task);
@@ -190,6 +192,7 @@ const TaskSheetContent = ({ task, selectedDate, initialTitle = "", isSwitch = fa
       isSubmitting,
       submitError,
       switchToEvent: () => onSwitchToEvent?.(form.title),
+      switchEntryRef,
     }),
     // go/back/requestClose/submit only close over stable setters and the values listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,7 +234,7 @@ const TaskSheetContent = ({ task, selectedDate, initialTitle = "", isSwitch = fa
         </div>
         <motion.div
           key={`${baseView.name}-${baseIndex}`}
-          initial={{ opacity: 0, x: baseIndex > 0 ? 24 : 0 }}
+          initial={switchEntryRef.current ? false : { opacity: 0, x: baseIndex > 0 ? 24 : 0 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           inert={overlayEntries.length ? "" : undefined}

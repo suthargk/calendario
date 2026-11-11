@@ -11,7 +11,7 @@ import { PillRow, SheetSection, ToggleRow } from "./sheetParts";
 // (see useFilterPanelLocalInputs).
 const PersonInput = ({ label, value, onChange, onCommit, placeholder, focusRingClass }) => (
   <label className="block min-w-0 space-y-1">
-    <span className="block text-[11px] text-gray-500 dark:text-[#8a93a6]">{label}</span>
+    <span className="block text-[11px] text-gray-500 dark:text-slate-400">{label}</span>
     <input
       type="text"
       value={value}
@@ -26,7 +26,7 @@ const PersonInput = ({ label, value, onChange, onCommit, placeholder, focusRingC
       placeholder={placeholder}
       spellCheck={false}
       autoComplete="off"
-      className={`w-full h-8 px-2.5 rounded-lg border text-[11px] border-gray-200 bg-white text-gray-800 placeholder:text-gray-400 dark:border-[#262d3b] dark:bg-[#171c28] dark:text-[#edeff4] dark:placeholder:text-[#8a93a6] ${focusRingClass}`}
+      className={`w-full h-8 px-2.5 rounded-lg border text-[11px] border-gray-200 bg-white text-gray-800 placeholder:text-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50 dark:placeholder:text-slate-400 ${focusRingClass}`}
     />
   </label>
 );

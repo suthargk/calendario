@@ -72,7 +72,7 @@ const FilterSheet = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute -left-[13px] -right-[13px] top-0 -bottom-[13px] z-30 bg-black/40 dark:bg-black/50"
+            className="absolute -left-[13px] -right-[13px] top-0 -bottom-[13px] z-30 backdrop-blur-[2px]"
           />
           <motion.div
             key="filter-sheet"
@@ -89,7 +89,7 @@ const FilterSheet = ({
             onDragEnd={(_, info) => {
               if (info.offset.y > DISMISS_DRAG_PX) setIsFilterPanelOpen(false);
             }}
-            className="absolute -left-[13px] -right-[13px] top-2.5 -bottom-[13px] z-40"
+            className="absolute inset-x-0 top-2.5 bottom-0 z-40"
           >
             <FilterPanel
               query={filterQuery}

@@ -16,6 +16,7 @@ import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
 import useAccentClasses from "../../common/useAccentClasses";
 import { useCreateEvent } from "../../CreateEvent/CreateEventContext";
 import DatePopover from "../../CreateEvent/parts/DatePopover";
+import { SwitchFields } from "../../CreateEvent/parts/SheetFrame";
 import { PrimaryButton, SectionLabel, SheetBody, SheetFooter, SheetHeader } from "../../CreateEvent/parts/ui";
 import ProviderBadge from "../parts/ProviderBadge";
 import { fillText } from "../taskLabels";
@@ -412,7 +413,7 @@ const NotesCard = () => {
 // The task form: title, where it's saved, when it's due (with reminder and
 // repeat as the service allows), subtasks or steps, notes.
 const TaskMainView = () => {
-  const { t, isEditing, requestClose, switchToEvent, formError, submit, isSubmitting, submitError } = useCreateEvent();
+  const { t, isEditing, requestClose, switchToEvent, switchEntryRef, formError, submit, isSubmitting, submitError } = useCreateEvent();
 
   return (
     <>
@@ -424,12 +425,14 @@ const TaskMainView = () => {
             <Tab id={2} label={t("taskTab")} value="Task" className="px-5" handleTab={() => {}} tabActive="Task" layoutId="create_event_type" />
           </div>
         )}
-        <TitleField />
-        <SaveTo />
-        <ListRow />
-        <DueCard />
-        <SubtasksCard />
-        <NotesCard />
+        <SwitchFields switchEntryRef={switchEntryRef} className="space-y-2.5">
+          <TitleField />
+          <SaveTo />
+          <ListRow />
+          <DueCard />
+          <SubtasksCard />
+          <NotesCard />
+        </SwitchFields>
       </SheetBody>
       {submitError && (
         <p role="alert" className="px-4 text-[12px] text-red-600 dark:text-red-400">

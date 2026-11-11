@@ -36,7 +36,7 @@ const SearchInputActionButtons = ({
             inputRef.current?.focus();
           }}
           aria-label={t("clearSearch")}
-          className={`w-6 h-6 flex items-center justify-center rounded-full transition-colors bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700 dark:bg-[#1c2230] dark:text-[#a3abbd] dark:hover:bg-[#262d3b] dark:hover:text-white ${focusRingClass}`}
+          className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-lg border transition-colors duration-150 border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 ${focusRingClass}`}
         >
           <CloseSolidIcon className="w-3 h-3" />
         </button>
