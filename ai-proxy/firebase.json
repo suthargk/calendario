@@ -1,0 +1,13 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "calendario-ai",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules", "test", ".git", "*.local"]
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
