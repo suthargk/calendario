@@ -36,7 +36,7 @@ const isChromeConsentError = (message) =>
   );
 
 const getChromeTasksToken = (interactive) =>
-  new Promise((resolve, reject) => {
+  usesWebIdentity() ? getWebIdentityToken({ interactive, scopes: [GOOGLE_TASKS_SCOPE] }) : new Promise((resolve, reject) => {
     if (!chrome.identity?.getAuthToken) {
       reject(new Error("Chrome Identity API is not available"));
       return;

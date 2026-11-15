@@ -14,9 +14,16 @@ const TONES = [
 const hashEmail = (email) =>
   [...email].reduce((sum, char) => sum + char.charCodeAt(0), 0);
 
+// "Gaurav Suthar" -> "GS"; an address alone gives its first letter.
+const initialsOf = (name, email) => {
+  const words = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[words.length - 1][0]}`;
+  return (name || email)[0];
+};
+
 // A guest's profile photo, or — with none, or one that fails to load — a
-// colored circle with their initial.
-const GuestAvatar = ({ email, name, photoUrl }) => {
+// colored circle with their initials. `small` is the suggestion list's size.
+const GuestAvatar = ({ email, name, photoUrl, small = false }) => {
   const accent = useAccentClasses();
   const [failedUrl, setFailedUrl] = useState(null);
   const tone = TONES[hashEmail(email) % TONES.length] || `${accent.soft} ${accent.text}`;
@@ -30,7 +37,7 @@ const GuestAvatar = ({ email, name, photoUrl }) => {
         // doesn't recognise.
         referrerPolicy="no-referrer"
         onError={() => setFailedUrl(photoUrl)}
-        className="h-7 w-7 shrink-0 rounded-full object-cover"
+        className={`${small ? "h-5 w-5" : "h-7 w-7"} shrink-0 rounded-full object-cover`}
       />
     );
   }
@@ -38,9 +45,11 @@ const GuestAvatar = ({ email, name, photoUrl }) => {
   return (
     <span
       aria-hidden="true"
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold uppercase ${tone}`}
+      className={`flex shrink-0 items-center justify-center rounded-full font-semibold uppercase ${
+        small ? "h-5 w-5 text-[8.5px]" : "h-7 w-7 text-[12px]"
+      } ${tone}`}
     >
-      {(name || email)[0]}
+      {small ? initialsOf(name, email) : (name || email)[0]}
     </span>
   );
 };

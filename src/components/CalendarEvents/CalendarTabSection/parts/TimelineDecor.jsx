@@ -1,4 +1,5 @@
 import HolidayIcon from "../../../../assets/icons/HolidayIcon";
+import { openHolidays } from "../../../Holidays/HolidaysSheet";
 import useAccentClasses from "../../../common/useAccentClasses";
 import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 import { getCalendarDisplayName } from "../../../../hooks/useCalendarInfo";
@@ -94,17 +95,20 @@ export const AllDayChip = ({ event, now, onOpen, onContextMenu, showIcon = false
 };
 
 // A public holiday in the "All day" row: shaped like an all-day event, in
-// amber, with nothing to open. Its name wraps rather than being cut off, so
-// a long one is readable even in a narrow day column.
+// amber. Its name wraps rather than being cut off, so a long one is readable
+// even in a narrow day column. Tapping it lists the month's holidays.
 export const HolidayChip = ({ holiday }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex w-full min-w-0 items-start gap-1.5 rounded-md border border-l-4 border-amber-200 border-l-amber-400 bg-amber-50 px-1.5 py-1 text-xs font-medium leading-4 text-amber-800 dark:border-amber-500/30 dark:border-l-amber-400 dark:bg-amber-500/10 dark:text-amber-200">
+    <button
+      type="button"
+      onClick={openHolidays}
+      className="flex w-full min-w-0 items-start gap-1.5 rounded-md border border-l-4 border-amber-200 text-left transition hover:brightness-[0.97] dark:hover:brightness-110 border-l-amber-400 bg-amber-50 px-1.5 py-1 text-xs font-medium leading-4 text-amber-800 dark:border-amber-500/30 dark:border-l-amber-400 dark:bg-amber-500/10 dark:text-amber-200">
       <HolidayIcon width={13} height={13} className="mt-px shrink-0" aria-hidden="true" />
       <span className="sr-only">{t("holiday")}: </span>
       <span className="min-w-0 break-words hyphens-auto">{holiday.summary || t("noTitle")}</span>
-    </div>
+    </button>
   );
 };
 

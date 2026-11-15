@@ -1,22 +1,33 @@
-import React from "react";
+import { useId } from "react";
 
+// A palm tree on an island: a day off. Drawn through a mask (white strokes
+// show, the grey fills show half), filled with currentColor. Each copy gets
+// its own mask id, since the icon appears several times on one page.
 const HolidayIcon = ({ ...rest }) => {
+  const maskId = `holiday-mask-${useId().replace(/:/g, "")}`;
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 48 48"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
+      stroke="currentColor"
       {...rest}
     >
-      <path d="M14 11H10V13H14V11Z" fill="currentColor" />
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M7 5V4C7 2.89545 7.89539 2 9 2H15C16.1046 2 17 2.89545 17 4V5H20C21.6569 5 23 6.34314 23 8V18C23 19.6569 21.6569 21 20 21H4C2.34314 21 1 19.6569 1 18V8C1 6.34314 2.34314 5 4 5H7ZM9 4H15V5H9V4ZM4 7C3.44775 7 3 7.44769 3 8V14H21V8C21 7.44769 20.5522 7 20 7H4ZM3 18V16H21V18C21 18.5523 20.5522 19 20 19H4C3.44775 19 3 18.5523 3 18Z"
-        fill="currentColor"
-      />
+      <defs>
+        <mask id={maskId}>
+          <g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4">
+            <path
+              fill="#555"
+              d="m11 14.999l-6 1c1.63-7.514 6.364-9.993 11-10c2.997-.005 5.952 1.026 8 2c2.048-.974 5-2 8-2c4.611 0 9.37 2.486 11 10l-6-1c.559 2.1 1.788 5.792 0 9c-2.98-2.673-9.87-6.709-13-9c-3.13 2.291-10.02 6.327-13 9c-1.788-3.207-.559-6.9 0-9"
+            />
+            <path d="M24 15c-.755 3.889-1.811 13.533 0 21" />
+            <path fill="#555" d="M12 42h24c-4.787-4.585-7-5.995-12-6s-10.108 3.382-12 6" />
+          </g>
+        </mask>
+      </defs>
+      <path fill="currentColor" stroke="none" d="M0 0h48v48H0z" mask={`url(#${maskId})`} />
     </svg>
   );
 };

@@ -1,4 +1,4 @@
-import { getChromeAuthToken, removeCachedChromeToken } from './googleChromeIdentity';
+import { forgetWebIdentity, getChromeAuthToken, removeCachedChromeToken } from './googleChromeIdentity';
 import { resetPeopleAccess } from './googlePeople';
 import { ACCESS_TOKEN_KEY, getStoredToken, removeStoredToken, setStoredToken } from './googleTokenStorage';
 
@@ -82,6 +82,7 @@ export const signOut = async () => {
     const storedToken = await getStoredToken();
 
     await removeCachedChromeToken(storedToken);
+    await forgetWebIdentity();
     // The contacts token is cached separately and dies with the revoke below.
     await resetPeopleAccess();
 

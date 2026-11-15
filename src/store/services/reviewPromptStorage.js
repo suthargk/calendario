@@ -1,4 +1,5 @@
 import { markStatus } from "../../utils/reviewPrompt";
+import { isEdge } from "../../utils/platform";
 
 const REVIEW_PROMPT_KEY = "review_prompt";
 
@@ -38,6 +39,9 @@ export const setReviewPromptStatus = async (status) => {
 };
 
 // The extension ID is pinned by the manifest's `key`, so an unpacked build
-// links to the same listing as the published one.
+// links to the same listing as the published one. Edge installs come from
+// Edge Add-ons, which has its own ID and page.
 export const getReviewUrl = () =>
-  `https://chromewebstore.google.com/detail/${chrome.runtime.id}/reviews`;
+  isEdge()
+    ? `https://microsoftedge.microsoft.com/addons/detail/${chrome.runtime.id}`
+    : `https://chromewebstore.google.com/detail/${chrome.runtime.id}/reviews`;

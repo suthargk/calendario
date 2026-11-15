@@ -8,6 +8,8 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, "..");
 const distDir = path.join(rootDir, "dist");
 const packagePath = path.join(distDir, "calendario.zip");
+// Microsoft Edge Add-ons: the same build, minus the manifest's `key` (see below).
+const edgePackagePath = path.join(distDir, "calendario-edge.zip");
 
 // Read manifest.json
 const manifestPath = path.join(rootDir, "manifest.json");
@@ -139,16 +141,34 @@ fs.rmSync(path.join(distDir, "__MACOSX"), { force: true, recursive: true });
 if (fs.existsSync(packagePath)) {
   fs.unlinkSync(packagePath);
 }
+fs.rmSync(edgePackagePath, { force: true });
 
 execSync(
-  'zip -r -X calendario.zip . -x calendario.zip "*.DS_Store" "__MACOSX/*"',
+  'zip -r -X calendario.zip . -x calendario.zip calendario-edge.zip "*.DS_Store" "__MACOSX/*"',
   {
     cwd: distDir,
     stdio: "inherit",
   },
 );
 
+// Edge Add-ons rejects a manifest with `key` (in Chrome it pins the
+// extension ID, which unpacked builds and OAuth redirect URIs rely on; Edge
+// assigns its own ID). Zip the same files with it left out, then put the
+// Chrome manifest back so dist/ still loads unpacked with the Chrome ID.
+// eslint-disable-next-line no-unused-vars
+const { key, ...edgeManifest } = manifest;
+fs.writeFileSync(distManifestPath, JSON.stringify(edgeManifest, null, 2));
+try {
+  execSync(
+    'zip -r -X calendario-edge.zip . -x calendario.zip calendario-edge.zip "*.DS_Store" "__MACOSX/*"',
+    { cwd: distDir, stdio: "ignore" },
+  );
+} finally {
+  fs.writeFileSync(distManifestPath, JSON.stringify(manifest, null, 2));
+}
+
 console.log("✅ Extension build complete!");
 console.log(
-  '📦 Upload dist/calendario.zip or load the "dist" folder in Chrome as an unpacked extension.',
+  '📦 Upload dist/calendario.zip to the Chrome Web Store (or load the "dist" folder in Chrome as an unpacked extension).',
 );
+console.log("📦 Upload dist/calendario-edge.zip to Microsoft Edge Add-ons.");

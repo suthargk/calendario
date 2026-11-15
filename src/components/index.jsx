@@ -15,6 +15,8 @@ import { SET_CALENDAR_DATE } from '../store/actions';
 
 import AskHost from './AskAI/AskHost';
 import AppFooter from './common/AppFooter';
+import FirstRunGuide from './common/FirstRunGuide';
+import HolidaysSheet from './Holidays/HolidaysSheet';
 import ReviewPromptCard from './common/ReviewPromptCard';
 import CalendarEvents from './CalendarEvents';
 import CalendarHeader from './CalendarHeader';
@@ -239,6 +241,8 @@ const CalendarApp = ({
           setTabActive={setTabActive}
         />
         <ReviewPromptCard ready={!isEventSectionLoading} />
+        <FirstRunGuide ready={hasCalendarAccount && !isEventSectionLoading} />
+        <HolidaysSheet />
         <AppFooter isTasksTab={tabActive === "Tasks"} />
         <CreateEventHost
           setIsEventSectionLoading={setIsEventSectionLoading}

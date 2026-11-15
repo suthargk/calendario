@@ -737,16 +737,30 @@ export const AnswerCard = ({ item, onOpenEvent, onFollowUp }) => {
 
   if (answer.kind === "attendees") {
     const people = (answer.event?.attendees || []).filter((attendee) => !attendee.resource);
+    const guests = people.filter((person) => !person.self);
     const counts = people.reduce((acc, person) => ({ ...acc, [person.responseStatus || "needsAction"]: (acc[person.responseStatus || "needsAction"] || 0) + 1 }), {});
+    // Who set it up, when that's someone else (a colleague, or a service
+    // like a booking site that sends the invite).
+    const organizer = answer.event?.organizer;
+    const organizerName = organizer && !organizer.self ? organizer.displayName || organizer.email : null;
     return (
       <Card>
         <EventLine event={answer.event} />
-        <p className="text-[12.5px] text-gray-600 dark:text-slate-300">
-          {["accepted", "tentative", "declined", "needsAction"]
-            .filter((status) => counts[status])
-            .map((status) => `${counts[status]} ${t(RESPONSE_KEYS[status]).toLowerCase()}`)
-            .join(" · ")}
-        </p>
+        {organizerName && (
+          <p className="text-[12.5px] text-gray-600 dark:text-slate-300">{fill(t("askOrganizedBy"), { name: organizerName })}</p>
+        )}
+        {/* Only you (or nobody) on the list: say so, rather than "1 yes · You". */}
+        {!guests.length ? (
+          <p className="text-[12.5px] text-gray-600 dark:text-slate-300">{people.length ? t("askNoOtherGuests") : t("askNoGuestList")}</p>
+        ) : (
+          <p className="text-[12.5px] text-gray-600 dark:text-slate-300">
+            {["accepted", "tentative", "declined", "needsAction"]
+              .filter((status) => counts[status])
+              .map((status) => `${counts[status]} ${t(RESPONSE_KEYS[status]).toLowerCase()}`)
+              .join(" · ")}
+          </p>
+        )}
+        {guests.length > 0 && (
         <div className="flex flex-col gap-1">
           {people.map((person) => (
             <div key={person.email} className="flex items-center justify-between gap-2 text-[12.5px]">
@@ -758,6 +772,7 @@ export const AnswerCard = ({ item, onOpenEvent, onFollowUp }) => {
             </div>
           ))}
         </div>
+        )}
       </Card>
     );
   }

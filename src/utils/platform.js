@@ -5,3 +5,9 @@ export const IS_MAC = /mac|iphone|ipad/i.test(
 );
 
 export const shortcutLabel = (key) => (IS_MAC ? `⌘${key}` : `Ctrl+${key}`);
+
+// Microsoft Edge (Chromium): its own add-ons store, and no Chrome sign-in.
+export const isEdge = () =>
+  typeof navigator !== "undefined" &&
+  ((navigator.userAgentData?.brands || []).some((entry) => /Edge/i.test(entry.brand)) ||
+    /\bEdg\//.test(navigator.userAgent || ""));

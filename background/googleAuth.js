@@ -17,7 +17,7 @@ const setStoredToken = (token) =>
   });
 
 const removeCachedToken = (token) =>
-  new Promise((resolve) => {
+  usesWebIdentity() ? removeWebIdentityToken(token) : new Promise((resolve) => {
     if (!token || !chrome.identity?.removeCachedAuthToken) {
       resolve();
       return;
@@ -25,8 +25,9 @@ const removeCachedToken = (token) =>
     chrome.identity.removeCachedAuthToken({ token }, () => resolve());
   });
 
+// Edge has no Chrome sign-in to borrow: web sign-in instead (webIdentity.js).
 const getAuthToken = ({ interactive = false } = {}) =>
-  new Promise((resolve, reject) => {
+  usesWebIdentity() ? getWebIdentityToken({ interactive }) : new Promise((resolve, reject) => {
     if (!chrome.identity?.getAuthToken) {
       reject(new Error("Chrome Identity API is not available"));
       return;

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import AttendeeOutlineIcon from "../../../assets/icons/AttendeeOutlineIcon";
 import CloseSolidIcon from "../../../assets/icons/CloseSolidIcon";
@@ -184,7 +185,61 @@ const GuestsSection = ({ spacerRef }) => {
     localContacts: contacts,
     excluded: known,
   });
-  const visibleSuggestions = isFocused ? suggestions : [];
+  const [dismissed, setDismissed] = useState(false);
+  const visibleSuggestions = isFocused && !dismissed ? suggestions : [];
+  const isOpen = visibleSuggestions.length > 0;
+
+  // Which suggestion Enter picks: the first, unless what's typed is already
+  // a whole address (then Enter adds exactly that) — until the arrow keys
+  // choose one. Reset whenever the text changes.
+  const [nav, setNav] = useState({ draft: "", index: 0 });
+  const activeIndex = nav.draft === draft ? nav.index : EMAIL_PATTERN.test(draft.trim()) ? -1 : 0;
+  const setActiveIndex = (index) => setNav({ draft, index });
+
+  // Escape closes just the list. The sheet's own Escape handler (window,
+  // capture phase) stands down while a data-anchored-popover is shown, which
+  // the list is marked as — same as LocationField's.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDismissed(true);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isOpen]);
+
+  // The list floats over the form (the card clips its overflow), so it's
+  // placed against the search field, below it — or above when there's no
+  // room — and follows it as the form scrolls.
+  const fieldRef = useRef(null);
+  const [menuBox, setMenuBox] = useState(null);
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const place = () => {
+      const field = fieldRef.current?.getBoundingClientRect();
+      if (!field) return;
+      const bounds = document.querySelector(".app")?.getBoundingClientRect() || { top: 0, bottom: window.innerHeight };
+      const below = bounds.bottom - field.bottom - 12;
+      const above = field.top - bounds.top - 12;
+      const up = below < 160 && above > below;
+      setMenuBox({
+        left: field.left,
+        width: field.width,
+        ...(up ? { bottom: window.innerHeight - field.top + 6 } : { top: field.bottom + 6 }),
+        maxHeight: Math.min(240, Math.max(up ? above : below, 96)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [isOpen, visibleSuggestions.length]);
 
   return (
     <CollapsibleCard
@@ -196,6 +251,7 @@ const GuestsSection = ({ spacerRef }) => {
     >
       <div>
         <label
+          ref={fieldRef}
           className={`flex h-8 items-center gap-2 rounded-lg border px-2.5 transition-colors ${
             isFocused
               ? `${accent.tint} ${accent.border}`
@@ -210,9 +266,23 @@ const GuestsSection = ({ spacerRef }) => {
             onChange={(e) => {
               setDraft(e.target.value);
               setError(null);
+              setDismissed(false);
             }}
             onFocus={() => setIsFocused(true)}
             onKeyDown={(e) => {
+              if (isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+                const step = e.key === "ArrowDown" ? 1 : -1;
+                const count = visibleSuggestions.length;
+                setActiveIndex(activeIndex < 0 ? (step > 0 ? 0 : count - 1) : (activeIndex + step + count) % count);
+                return;
+              }
+              if (isOpen && e.key === "Enter" && activeIndex >= 0) {
+                e.preventDefault();
+                const picked = visibleSuggestions[activeIndex];
+                commit(picked.email, picked);
+                return;
+              }
               if (["Enter", ",", ";", " "].includes(e.key) && draft.trim()) {
                 e.preventDefault();
                 commit(draft);
@@ -232,6 +302,9 @@ const GuestsSection = ({ spacerRef }) => {
             placeholder={isOptionalMode ? t("guestPlaceholderOptional") : t("guestPlaceholder")}
             aria-label={isOptionalMode ? t("guestPlaceholderOptional") : t("guestPlaceholder")}
             aria-invalid={Boolean(error)}
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-autocomplete="list"
             className="min-w-0 flex-1 bg-transparent text-[13px] text-gray-900 outline-none placeholder:text-gray-400 dark:text-slate-50 dark:placeholder:text-slate-500"
           />
           {isSearching && (
@@ -265,38 +338,45 @@ const GuestsSection = ({ spacerRef }) => {
         </p>
       )}
 
-      {visibleSuggestions.length > 0 && (
-        <ul
-          aria-label={t("suggested")}
-          className="overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700"
-        >
-          {visibleSuggestions.map((suggestion) => (
-            <li
-              key={suggestion.email}
-              className="border-t border-gray-100 first:border-t-0 dark:border-slate-700"
-            >
-              <button
-                type="button"
-                onMouseDown={keepFocus}
-                onClick={() => commit(suggestion.email, suggestion)}
-                className="flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-slate-700/50"
-              >
-                <GuestAvatar {...suggestion} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-medium text-gray-900 dark:text-slate-50">
-                    {suggestion.name || suggestion.email}
-                  </span>
-                  {suggestion.name && (
-                    <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
-                      {suggestion.email}
+      {isOpen &&
+        menuBox &&
+        createPortal(
+          <ul
+            role="listbox"
+            data-anchored-popover=""
+            aria-label={t("suggested")}
+            style={{ position: "fixed", ...menuBox }}
+            className="z-[70] overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl shadow-black/10 dark:border-slate-600 dark:bg-slate-700 dark:shadow-black/40"
+          >
+            {visibleSuggestions.map((suggestion, index) => (
+              <li key={suggestion.email} role="option" aria-selected={index === activeIndex}>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={keepFocus}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => commit(suggestion.email, suggestion)}
+                  className={`flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left ${
+                    index === activeIndex ? "bg-gray-100 dark:bg-white/[0.06]" : ""
+                  }`}
+                >
+                  <GuestAvatar {...suggestion} small />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-medium text-gray-900 dark:text-slate-50">
+                      {suggestion.name || suggestion.email}
                     </span>
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                    {suggestion.name && (
+                      <span className="block truncate text-[11px] text-gray-500 dark:text-slate-400">
+                        {suggestion.email}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>,
+          document.querySelector(".app") || document.body,
+        )}
 
       {form.guests.length > 0 && (
         <div className="flex items-center justify-between gap-3">

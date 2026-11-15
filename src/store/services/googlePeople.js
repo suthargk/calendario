@@ -5,6 +5,7 @@ import {
   getChromeAuthToken,
   hasChromeIdentity,
   removeCachedChromeToken,
+  usesWebIdentity,
 } from './googleChromeIdentity';
 
 // Google's People API is where "who might I invite?" lives: saved contacts
@@ -84,7 +85,7 @@ export const resetPeopleAccess = async () => {
 };
 
 export const isPeopleApiSupported = () =>
-  Boolean(hasChromeIdentity() && chrome.identity.getAuthToken);
+  Boolean(hasChromeIdentity() && (chrome.identity.getAuthToken || usesWebIdentity()));
 
 const fetchToken = async (interactive) => {
   cachedToken = await getChromeAuthToken({ interactive, scopes: PEOPLE_SCOPES });

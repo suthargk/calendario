@@ -34,6 +34,7 @@ importScripts(
   "background/accounts.js",
   "background/pkce.js",
   "background/googleAuth.js",
+  "background/webIdentity.js",
   "background/googleEvents.js",
   "background/outlookDebugLog.js",
   "background/outlookTokenRefresh.js",
@@ -59,7 +60,27 @@ importScripts(
 // Registered at the top level so a woken worker sees the event that woke it.
 setUpQuickAdd();
 
-chrome.runtime.onInstalled.addListener(() => {
+// Removing Calendario opens a short "why did you leave?" page
+// (gauravsuthar.com/calendario/uninstall), told the version and language.
+// Set on every worker start, so an update carries the new version.
+const UNINSTALL_PAGE = "https://www.gauravsuthar.com/calendario/uninstall";
+const setUninstallPage = () => {
+  const params = new URLSearchParams({
+    v: chrome.runtime.getManifest().version,
+    lang: chrome.i18n.getUILanguage(),
+  });
+  try {
+    Promise.resolve(chrome.runtime.setUninstallURL(`${UNINSTALL_PAGE}?${params}`)).catch(() => {});
+  } catch {
+    // Not fatal: removing the extension just won't open the page.
+  }
+};
+setUninstallPage();
+
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  // A brand-new install gets the welcome guide after its first sign-in
+  // (src/components/common/FirstRunGuide.jsx); updates don't.
+  if (reason === "install") chrome.storage.local.set({ first_run_guide: "pending" });
   chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
   refreshBadge();
   applyOpenMode();
@@ -277,6 +298,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...(error instanceof GoogleWebAuthNotConfiguredError && { code: "not_configured" }),
       }),
     );
+  return true;
+});
+
+// Google tokens for pages where the browser has no Google sign-in of its own
+// (Microsoft Edge) — see background/webIdentity.js and
+// src/store/services/googleChromeIdentity.js.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_WEB_IDENTITY") return;
+
+  const run = {
+    get: () => getWebIdentityToken({ interactive: !!message.interactive, scopes: message.scopes }).then((token) => ({ token })),
+    remove: () => removeWebIdentityToken(message.token).then(() => ({ ok: true })),
+    clear: () => clearWebIdentityTokens().then(() => ({ ok: true })),
+    forget: () => forgetWebIdentity().then(() => ({ ok: true })),
+  }[message.action];
+  if (!run) return;
+  run()
+    .then((result) => sendResponse(result))
+    .catch((error) => sendResponse({ error: error.message || String(error) }));
   return true;
 });
 
