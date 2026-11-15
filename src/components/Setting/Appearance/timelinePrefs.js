@@ -1,6 +1,8 @@
 // The day timeline's own display preferences, kept together in one
 // localStorage entry (read synchronously on first render, like the other
 // Appearance settings) and broadcast with a window event on every change.
+import { isValidZone } from "../../../utils/secondTimeZone";
+
 export const TIMELINE_PREFS_STORAGE_KEY = "timeline_prefs";
 export const TIMELINE_PREFS_CHANGE_EVENT = "timeline-prefs-change";
 
@@ -22,6 +24,8 @@ export const DEFAULT_TIMELINE_PREFS = {
   colorBy: "event",
   // How many days side by side, when the list is wide enough for them.
   days: 1,
+  // A second time zone shown under each hour label ("" = off).
+  secondZone: "",
 };
 
 const clampHour = (value, fallback) =>
@@ -45,6 +49,7 @@ const sanitize = (stored) => {
     bufferMinutes: BUFFER_OPTIONS.includes(prefs.bufferMinutes) ? prefs.bufferMinutes : 0,
     colorBy: prefs.colorBy === "calendar" ? "calendar" : "event",
     days: DAY_OPTIONS.includes(prefs.days) ? prefs.days : 1,
+    secondZone: isValidZone(prefs.secondZone) ? prefs.secondZone : "",
   };
 };
 

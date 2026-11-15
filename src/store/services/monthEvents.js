@@ -186,7 +186,11 @@ store.subscribe(() => {
 // back.
 onLocalEventChange(({ updated, removed }) => {
   if (removed?.length) eventCache.patch(removeEventsPatch(removed));
-  if (updated) eventCache.patch(upsertEventPatch(updated));
+  if (!updated) return;
+  // Copies from other accounts are cached under their own accounts; the
+  // list is rebuilt from them each time the month is composed.
+  const { otherCopies = [], ...event } = updated;
+  [event, ...otherCopies].forEach((item) => eventCache.patch(upsertEventPatch(item)));
 });
 
 if (typeof window !== "undefined") {

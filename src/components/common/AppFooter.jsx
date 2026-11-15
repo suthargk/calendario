@@ -6,7 +6,11 @@ import CalendarIcon from "../../assets/icons/CalendarIcon";
 import ExternalLinkIcon from "../../assets/icons/ExternalLinkIcon";
 import GmailIcon from "../../assets/icons/GmailIcon";
 import OutlookIcon from "../../assets/icons/OutlookIcon";
+import useTimelinePrefs from "../../hooks/useTimelinePrefs";
+import useTimelineView from "../../hooks/useTimelineView";
 import { useTranslation } from "../../i18n";
+import { zoneCity } from "../../utils/secondTimeZone";
+import { fill } from "../CreateEvent/repeatLabels";
 import ToolTip from "./ToolTip";
 import TasksFooterStatus from "../Tasks/TasksFooterStatus";
 import { selectIsProviderConnected } from "../../store/selectors";
@@ -53,6 +57,11 @@ const ProviderLink = ({ href, label, Icon, showLabel }) => {
 const AppFooter = ({ isUserSignedIn, isOutlookSignedIn, isTasksTab = false }) => {
   const { t } = useTranslation();
   const [onNoticeMouseOver, setOnNoticeMouseOver] = useState(false);
+  // With a second time zone on the timeline, the footer names it.
+  const { secondZone } = useTimelinePrefs();
+  const isTimelineView = useTimelineView();
+  const notice =
+    secondZone && isTimelineView ? fill(t("allTimesLocalWithZone"), { city: zoneCity(secondZone) }) : t("allTimesLocal");
 
   const providerLinks = [
     isUserSignedIn && {
@@ -92,10 +101,10 @@ const AppFooter = ({ isUserSignedIn, isOutlookSignedIn, isTasksTab = false }) =>
       >
         <CalendarIcon width={14} height={14} className="shrink-0" />
         <p className="text-[11px] whitespace-nowrap overflow-hidden text-ellipsis">
-          {t("allTimesLocal")}
+          {notice}
         </p>
         {onNoticeMouseOver && showLabel && (
-          <ToolTip direction="top" text={t("allTimesLocal")} />
+          <ToolTip direction="top" text={notice} />
         )}
       </div>
       {providerLinks.length > 0 && (

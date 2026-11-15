@@ -10,8 +10,19 @@ import SubHeader from "../parts/SubHeader";
 import { Group, Row, SectionLabel, SheetBody } from "../parts/ui";
 import { getEventPlacement, getSlots, toClock } from "../scheduleSuggestions";
 import { findConflicts, getFormInterval } from "../useDayAgenda";
+import useGuestBusy from "../useGuestBusy";
 
 const SLOT_ROWS = 5;
+
+// "Conflicts with "Standup"" for your own events; a guest's busy time
+// already reads as a sentence ("Priya is busy").
+const describeConflicts = (conflicts, t) => {
+  const own = conflicts.filter((item) => !item.isGuest);
+  const guests = [...new Set(conflicts.filter((item) => item.isGuest).map((item) => item.title))];
+  return [own.length ? fill(t("conflictsWith"), { title: formatConflictTitles(own, t) }) : "", ...guests]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 const Availability = ({ isFree, t }) =>
   isFree ? (
@@ -27,7 +38,13 @@ const Availability = ({ isFree, t }) =>
 // nearest the current start (free ones and clashing ones alike, so
 // availability is visible), then the day laid out on a timeline.
 const ScheduleView = () => {
-  const { form, dispatch, back, agenda, t, language, timeFormat } = useCreateEvent();
+  const { form, dispatch, back, agenda: ownAgenda, t, language, timeFormat, currentAccount } = useCreateEvent();
+  // The guests' busy times count too, where their calendars can be read.
+  const guestBusy = useGuestBusy({ form, currentAccount, t });
+  const agenda = useMemo(
+    () => [...ownAgenda, ...guestBusy.items].sort((a, b) => a.startMs - b.startMs),
+    [ownAgenda, guestBusy.items],
+  );
 
   const model = useMemo(() => {
     const interval = getFormInterval(form);
@@ -66,10 +83,23 @@ const ScheduleView = () => {
               : "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400"
           }`}
         >
-          {conflicts.length
-            ? fill(t("conflictsWith"), { title: formatConflictTitles(conflicts, t) })
-            : t("scheduleFree")}
+          {conflicts.length ? describeConflicts(conflicts, t) : t("scheduleFree")}
         </div>
+
+        {guestBusy.hasGuests && (
+          <p role="status" className="text-[11.5px] leading-snug text-gray-500 dark:text-slate-400">
+            {guestBusy.status === "loading"
+              ? t("guestBusyChecking")
+              : guestBusy.status === "failed"
+                ? t("guestBusyFailed")
+                : [
+                    guestBusy.checked.length ? fill(t("guestBusyIncluded"), { names: guestBusy.checked.join(", ") }) : "",
+                    guestBusy.unavailable.length ? fill(t("guestBusyUnavailable"), { names: guestBusy.unavailable.join(", ") }) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+          </p>
+        )}
 
         {slots.length ? (
           <Group>
@@ -77,13 +107,7 @@ const ScheduleView = () => {
               <Row
                 key={slot.start}
                 label={`${formatMinutesAsTime(slot.start, language, timeFormat)} – ${formatMinutesAsTime(slot.end, language, timeFormat)}`}
-                subtitle={
-                  slot.conflict
-                    ? fill(t("conflictsWith"), {
-                        title: formatConflictTitles([slot.conflict], t),
-                      })
-                    : null
-                }
+                subtitle={slot.conflict ? describeConflicts([slot.conflict], t) : null}
                 trailing={<Availability isFree={!slot.conflict} t={t} />}
                 chevron={false}
                 onClick={() => {

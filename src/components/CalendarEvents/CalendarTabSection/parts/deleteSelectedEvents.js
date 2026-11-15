@@ -13,26 +13,42 @@ import {
 // many of its occurrences were picked — from the earliest of them, so
 // every picked occurrence goes.
 //
-// Every selected item is gone whatever the scope, so each can come out of
-// the store straight away; the background refresh afterwards takes care of
-// the series' other dates and puts back anything the server refused.
+// Only the events the provider confirmed come out of the store; the rest
+// stay listed and are returned as `failed` so the caller can say so. The
+// background refresh afterwards takes care of the series' other dates.
 export const deleteSelectedEvents = async (events, { scope = "this_event", year, month }) => {
-  const seenSeries = new Set();
+  const seriesJobs = new Map();
+  const jobs = [];
   const earliestFirst = [...events].sort(
     (a, b) => getOccurrenceStart(a).valueOf() - getOccurrenceStart(b).valueOf(),
   );
-  const deletions = earliestFirst.flatMap((event) => {
-    if (!event.recurringEventId) {
-      return [deleteEventInScope({ event, scope: "this_event" })];
+  earliestFirst.forEach((event) => {
+    if (!event.recurringEventId || scope === "this_event") {
+      jobs.push({ events: [event], run: deleteEventInScope({ event, scope: "this_event" }) });
+      return;
     }
     const seriesKey = `${event.accountId || ""}:${event.recurringEventId}`;
-    if (scope !== "this_event" && seenSeries.has(seriesKey)) return [];
-    seenSeries.add(seriesKey);
-    return [deleteEventInScope({ event, scope })];
+    const existing = seriesJobs.get(seriesKey);
+    if (existing) {
+      existing.events.push(event);
+      return;
+    }
+    const job = { events: [event], run: deleteEventInScope({ event, scope }) };
+    seriesJobs.set(seriesKey, job);
+    jobs.push(job);
   });
 
-  const results = await Promise.allSettled(deletions);
-  results.forEach((result) => result.status === "rejected" && console.log(result.reason));
-  removeEventsFromStore(events);
+  const results = await Promise.allSettled(jobs.map((job) => job.run));
+  const deleted = [];
+  const failed = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") deleted.push(...jobs[index].events);
+    else {
+      console.log(result.reason);
+      failed.push(...jobs[index].events);
+    }
+  });
+  if (deleted.length) removeEventsFromStore(deleted);
   fetchEventsAPI(year, month);
+  return { deleted, failed };
 };

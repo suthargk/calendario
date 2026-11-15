@@ -44,6 +44,7 @@ const LocationField = () => {
     if (!isOpen) return undefined;
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       setIsDismissed(true);
     };

@@ -2,15 +2,16 @@ import React from 'react';
 
 import { useSelector } from 'react-redux';
 
-import HolidayIcon from '../../../assets/icons/HolidayIcon';
+import ChartIcon from '../../../assets/icons/ChartIcon';
 import MeetingIcon from '../../../assets/icons/MeetingIcon';
 import TaskIcon from '../../../assets/icons/TaskIcon';
 import { useTranslation } from '../../../i18n';
 import { selectOpenTaskCount } from '../../../store/selectors';
 import Tab from './Tab';
 
-// Meetings / Tasks / Holidays. Tasks only appears with a Google or Outlook
-// account connected, its badge counting the open tasks.
+// Meetings / Tasks / Insights. Tasks only appears with a Google or Outlook
+// account connected, its badge counting the open tasks. Holidays show at the
+// top of the Meetings day (see CalendarEventCardsList).
 const CalendarTabSectionTop = ({ tabActive, handleTab, showTasks = false }) => {
   const { t } = useTranslation();
   const openTasks = useSelector(selectOpenTaskCount);
@@ -41,9 +42,9 @@ const CalendarTabSectionTop = ({ tabActive, handleTab, showTasks = false }) => {
           />
         )}
         <Tab
-          icon={<HolidayIcon width={18} height={18} />}
-          label={t("holidays")}
-          value="Holidays"
+          icon={<ChartIcon width={18} height={18} />}
+          label={t("insightsTab")}
+          value="Insights"
           tabActive={tabActive}
           handleTab={handleTab}
         />

@@ -58,7 +58,27 @@ export const createInitialForm = ({
     // null = the calendar's own default reminders; an array (even an empty
     // one) is an explicit override.
     reminders: null,
+    // Google only: "default", "focusTime" or "outOfOffice" (see
+    // EventTypeSection), and whether invitations in that time are declined.
+    eventType: "default",
+    autoDecline: false,
+    declineMessage: "",
   };
+};
+
+// A new event's form with `prefill` laid over it: any form fields (title,
+// location, description, addMeet, reminders, …) plus `durationMinutes`,
+// which moves the end to that long after the start.
+export const applyPrefill = (form, prefill) => {
+  if (!prefill) return form;
+  const { durationMinutes, ...fields } = prefill;
+  const next = { ...form, ...fields };
+  if (Number.isInteger(durationMinutes) && durationMinutes > 0 && !next.allDay) {
+    const end = toDayjs(next.startDate, next.startTime).add(durationMinutes, "minute");
+    next.endDate = end.format(DATE_FORMAT);
+    next.endTime = end.format(TIME_FORMAT);
+  }
+  return next;
 };
 
 const getDurationMinutes = (form) => {

@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google, Outlook ve Zoom toplantıları tek yerde. Sıradaki toplantıyı görün, etkinlik oluşturun, aramalara katılın.",
+    "message": "Tüm Google, Outlook ve Zoom takvimleriniz tek pencerede. Ücretsiz yapay zeka asistanı, görevler, hatırlatıcılar, tek tıkla katılım.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendario'ya ekle",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario'ya sorun, örneğin: yarın saat 1'de Sam ile öğle yemeği",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario'ya sor: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

@@ -75,6 +75,7 @@ const EventDetailOverlay = ({
   useEffect(() => {
     const onEscape = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       setIsEventDetailOverlayOpen(false);
     };

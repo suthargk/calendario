@@ -52,6 +52,9 @@ export const normalizeOutlookEvent = (event, calendarId, selfEmail, calendarColo
     // of the app can detect "is this recurring?" without branching on
     // provider.
     recurringEventId: event.seriesMasterId,
+    // The invite's UID, shared with a Google copy of the same meeting — see
+    // crossAccountDuplicates.js.
+    iCalUID: event.iCalUId,
     summary: event.subject || "",
     description: event.bodyPreview || "",
     location: event.location?.displayName || "",

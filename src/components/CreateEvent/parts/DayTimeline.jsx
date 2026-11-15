@@ -131,7 +131,10 @@ const DayTimeline = ({ agenda, newEvent, nowMin, language, timeFormat }) => {
               className={
                 item.isNew
                   ? `absolute overflow-hidden rounded-lg border px-2 py-0.5 text-[11px] font-medium shadow-sm ${accent.soft} ${accent.text} ${accent.border}`
-                  : "absolute overflow-hidden rounded-lg border-l-[3px] border-red-400 bg-red-100 px-2 py-0.5 text-[11px] text-red-800 dark:bg-red-500/20 dark:text-red-200"
+                  : item.isGuest
+                    ? // A guest's busy time: theirs, not a clash with your own calendar.
+                      "absolute overflow-hidden rounded-lg border-l-[3px] border-gray-400 bg-gray-100 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(148,163,184,0.18)_4px,rgba(148,163,184,0.18)_8px)] px-2 py-0.5 text-[11px] text-gray-700 dark:border-slate-500 dark:bg-slate-700/60 dark:text-slate-200"
+                    : "absolute overflow-hidden rounded-lg border-l-[3px] border-red-400 bg-red-100 px-2 py-0.5 text-[11px] text-red-800 dark:bg-red-500/20 dark:text-red-200"
               }
               style={{
                 left: `calc(${(column * 100) / columnCount}% + ${(column * gap) / (columnCount - 1 || 1)}px)`,

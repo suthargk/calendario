@@ -35,6 +35,7 @@ export default function usePageDismissEffects({
       if (e.key !== "Escape") return;
       // A floating calendar is open: its own Escape closes just it.
       if (document.querySelector("[data-anchored-popover]")) return;
+      e.preventDefault();
       if (isFilterPanelOpen) {
         setIsFilterPanelOpen(false);
         inputRef.current?.focus();

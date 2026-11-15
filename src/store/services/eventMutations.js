@@ -26,18 +26,41 @@ export const deleteEvent = ({
     return Promise.resolve();
   }
 
-  setIsLoading(true);
-  return axios
-    .delete(
+  const request = () =>
+    axios.delete(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
         headers: getAuthHeaders("google", accountId),
       }
-    )
-    .catch((err) => {
-      console.log(err);
+    );
+
+  setIsLoading(true);
+  return withGoogleAuthRetry(request, accountId, "delete-event-refresh-failed")
+    .catch((error) => {
+      // Already deleted (here or elsewhere): the outcome the caller wanted.
+      if (isAlreadyGone(error)) return undefined;
+      throw error;
     })
     .finally(() => setIsLoading(false));
+};
+
+// 404 / 410: the event (or occurrence) no longer exists.
+export const isAlreadyGone = (error) => [404, 410].includes(error?.response?.status);
+
+// One retry after refreshing an expired token; any other failure is the
+// caller's to report (a delete that silently "succeeded" left events behind).
+const withGoogleAuthRetry = async (request, accountId, reason) => {
+  try {
+    return await withRateLimitRetry(request);
+  } catch (error) {
+    if (!isUnauthorizedError(error)) throw error;
+    try {
+      return await refreshAuthAndRetry("google", accountId, request);
+    } catch (refreshError) {
+      await handleRefreshFailure("google", accountId, refreshError, reason);
+      throw refreshError;
+    }
+  }
 };
 
 // Recurring instances fetched via events.list (singleEvents=true) don't carry
@@ -75,9 +98,8 @@ export const deleteFollowingEvents = ({
     });
   }
 
-  setIsLoading(true);
-  return axios
-    .patch(
+  const request = () =>
+    axios.patch(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`,
       {
         recurrence: recurrenceCondition,
@@ -85,11 +107,12 @@ export const deleteFollowingEvents = ({
       {
         headers: getAuthHeaders("google", accountId),
       }
-    )
-    .catch((err) => {
-      console.log(err);
-    })
-    .finally(() => setIsLoading(false));
+    );
+
+  setIsLoading(true);
+  return withGoogleAuthRetry(request, accountId, "delete-following-refresh-failed").finally(() =>
+    setIsLoading(false),
+  );
 };
 
 export const respondToEvent = async ({

@@ -12,9 +12,11 @@ import LinkIcon from "../../../../../../assets/icons/LinkIcon";
 import MoreIcon from "../../../../../../assets/icons/MoreIcon";
 import NextChevron from "../../../../../../assets/icons/NextChevron";
 import PrevChevron from "../../../../../../assets/icons/PrevChevron";
+import SparkleIcon from "../../../../../../assets/icons/SparkleIcon";
 import TrashIcon from "../../../../../../assets/icons/TrashIcon";
 import { getCalendarDisplayName } from "../../../../../../hooks/useCalendarInfo";
 import { useTranslation } from "../../../../../../i18n";
+import { openAsk } from "../../../../../AskAI/askEvents";
 import useAccentClasses from "../../../../../common/useAccentClasses";
 import { fill } from "../../../../../CreateEvent/repeatLabels";
 
@@ -138,6 +140,8 @@ const EventCardMoreMenu = ({
   onRequestDelete,
   moveTargets = [],
   onMoveToCalendar,
+  // Opened by a right-click only (EventContextMenu): no "⋯" button.
+  hideTrigger = false,
 }) => {
   const { t } = useTranslation();
   const [view, setView] = useState("main");
@@ -177,6 +181,13 @@ const EventCardMoreMenu = ({
       hint: t("editEventHint"),
       shortcut: { key: "e", label: "E" },
       run: onRequestEdit,
+    },
+    event.provider !== "zoom" && {
+      id: "ask",
+      icon: <SparkleIcon {...ICON} />,
+      title: t("askAboutEvent"),
+      hint: t("askAboutEventHint"),
+      run: () => openAsk({ pinned: event }),
     },
     htmlLink && {
       id: "open",
@@ -315,24 +326,26 @@ const EventCardMoreMenu = ({
 
   return (
     <>
-      <button
-        ref={moreOptionButtonRef}
-        type="button"
-        aria-label={t("more")}
-        aria-haspopup="menu"
-        aria-expanded={isMoreOptionOpen}
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsMoreOptionOpen(!isMoreOptionOpen);
-        }}
-        className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
-          isMoreOptionOpen
-            ? "bg-gray-200 text-gray-800 dark:bg-slate-500 dark:text-slate-50"
-            : "text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-slate-400 dark:hover:bg-slate-600 dark:hover:text-slate-200"
-        }`}
-      >
-        <MoreIcon width={16} height={16} />
-      </button>
+      {!hideTrigger && (
+        <button
+          ref={moreOptionButtonRef}
+          type="button"
+          aria-label={t("more")}
+          aria-haspopup="menu"
+          aria-expanded={isMoreOptionOpen}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsMoreOptionOpen(!isMoreOptionOpen);
+          }}
+          className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+            isMoreOptionOpen
+              ? "bg-gray-200 text-gray-800 dark:bg-slate-500 dark:text-slate-50"
+              : "text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-slate-400 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          }`}
+        >
+          <MoreIcon width={16} height={16} />
+        </button>
+      )}
 
       {createPortal(
         <AnimatePresence>
@@ -355,8 +368,8 @@ const EventCardMoreMenu = ({
               }}
               className="z-50 w-[296px] max-w-[calc(100vw-16px)] rounded-xl border border-gray-200 bg-white shadow-2xl shadow-black/10 dark:border-slate-600/80 dark:bg-slate-800 dark:shadow-black/50"
             >
-              {/* Caret pointing at the button. */}
-              {position && (
+              {/* Caret pointing at the button (none at a right-click). */}
+              {position && !position.atPoint && (
                 <span
                   aria-hidden="true"
                   style={{ left: position.caretLeft - 6 }}
@@ -409,6 +422,13 @@ const EventCardMoreMenu = ({
         createPortal(
           <div
             onClick={(e) => {
+              e.stopPropagation();
+              close();
+            }}
+            // A right-click elsewhere closes it too, rather than stacking the
+            // browser's own menu on top.
+            onContextMenu={(e) => {
+              e.preventDefault();
               e.stopPropagation();
               close();
             }}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
@@ -17,6 +17,7 @@ import {
   openEditEvent,
 } from "../../../CreateEvent/createEventEvents";
 import { BulkDeleteAlert, SelectionBar, SelectionNotice } from "./TimelineBulkDelete";
+import { OPEN_ASK, openAsk } from "../../../AskAI/askEvents";
 import {
   ClusterOverlay,
   SelectedBadge,
@@ -26,6 +27,7 @@ import {
   AllDayChip,
   AllDayColumns,
   BufferStrips,
+  HolidayChip,
   CalendarLegend,
   DayHeaders,
   FreeGaps,
@@ -55,6 +57,10 @@ import useEventSelection, {
 import useRescheduleEvent from "./useRescheduleEvent";
 import useTimelineKeyboard, { stepSelectedDay } from "./useTimelineKeyboard";
 import useTimelineZoom, { useZoomScale } from "./useTimelineZoom";
+import { formatInZone } from "../../../../utils/secondTimeZone";
+import { holidaysOn } from "../HolidayStrip";
+import { pointMenuHandler } from "../CalendarEventCard/EventCardDetail/parts/eventMenuRequest";
+import EventContextMenu from "../CalendarEventCard/EventCardDetail/parts/EventContextMenu";
 
 // Heights (px) of the range label's lines — the range itself (with the pill's
 // padding), the dates, the "hold to continue" hint — and the room kept
@@ -277,8 +283,8 @@ const NowPin = ({ side, visible, now, gridRef, nowTop, offset = 0 }) => {
 
 // An all-day card in the timeline, which Cmd/Ctrl-click picks for the
 // selection like a timeline cell; a plain click goes on to the card itself.
-const SelectableAllDayItem = ({ isSelected, onToggle, children }) => {
-  const { onClick, onContextMenu } = getSelectableClickHandlers(onToggle);
+const SelectableAllDayItem = ({ isSelected, onToggle, onMenu, children }) => {
+  const { onClick, onContextMenu } = getSelectableClickHandlers(onToggle, undefined, onMenu);
 
   return (
     <div
@@ -351,16 +357,23 @@ export const TimelineDay = ({
   // Which cluster's overlay is open, and (once one is picked) which event.
   // Without a clusterId, the one holding eventId.
   const [overlay, setOverlay] = useState(null);
+  // A right-click's menu: just the event's "More" menu at the pointer, no
+  // popup (its "View details" opens that).
+  const [eventMenu, setEventMenu] = useState(null);
+  const openEventMenu = (event, point) => setEventMenu({ event, point });
+  const closeEventMenu = useCallback(() => setEventMenu(null), []);
 
-  // Editing (or duplicating) an event from its popup: the sheet opens
-  // underneath it, so the popup gets out of the way.
+  // Editing, duplicating or asking about an event from its popup: the
+  // sheet opens underneath it, so the popup gets out of the way.
   useEffect(() => {
     const closeOverlay = () => setOverlay(null);
     window.addEventListener(OPEN_EDIT_EVENT, closeOverlay);
     window.addEventListener(OPEN_DUPLICATE_EVENT, closeOverlay);
+    window.addEventListener(OPEN_ASK, closeOverlay);
     return () => {
       window.removeEventListener(OPEN_EDIT_EVENT, closeOverlay);
       window.removeEventListener(OPEN_DUPLICATE_EVENT, closeOverlay);
+      window.removeEventListener(OPEN_ASK, closeOverlay);
     };
   }, []);
 
@@ -388,6 +401,7 @@ export const TimelineDay = ({
   const isMultiDay = dayCount > 1;
   const confirmedEventList = useSelector((state) => state.events.confirmedEventList);
   const cancelledEventList = useSelector((state) => state.events.cancelledEventList);
+  const publicHolidays = useSelector((state) => state.events.publicHolidays);
   const days = useMemo(
     () =>
       Array.from({ length: dayCount }, (_, index) => {
@@ -472,7 +486,7 @@ export const TimelineDay = ({
 
   // --- What each day's column holds ---------------------------------------
   const nowMinute = now.getHours() * 60 + now.getMinutes();
-  const { workingHours, bufferMinutes } = prefs;
+  const { workingHours, bufferMinutes, secondZone } = prefs;
   const columns = days.map((day) => {
     const timed = day.events.filter((event) => event.start?.dateTime);
     const spans = timed.map((event) => getEventSpan(event, day.date, minMinutes));
@@ -507,6 +521,7 @@ export const TimelineDay = ({
     return {
       ...day,
       allDay: day.events.filter((event) => !event.start?.dateTime),
+      holidays: holidaysOn(publicHolidays, day.key),
       clusters: groupIntoClusters(spans).map((cluster) => ({
         ...cluster,
         // Unique across days: an event running past midnight is in two.
@@ -823,6 +838,16 @@ export const TimelineDay = ({
           >
             {formatEventDateTime(viewedDay.hour(hour).toDate(), timeFormat).time}
           </span>
+          {/* The second time zone hangs just under the line, so the hour
+              itself stays centered on it. */}
+          {secondZone && (
+            <span
+              style={{ width: RAIL_LEFT }}
+              className="absolute left-0 top-full truncate pr-2 text-right text-[9.5px] leading-[11px] text-gray-400 dark:text-slate-500"
+            >
+              {formatInZone(viewedDay.hour(hour).toDate(), secondZone, timeFormat)}
+            </span>
+          )}
           <span className="flex-1 border-t border-dotted border-gray-300 dark:border-slate-700" />
         </div>
       ))}
@@ -874,6 +899,7 @@ export const TimelineDay = ({
                 selection.clear();
                 setOverlay({ clusterId, eventId: null });
               }}
+              onEventMenu={openEventMenu}
               canEdit={canEdit}
               onEditEvent={(event) => {
                 selection.clear();
@@ -900,15 +926,20 @@ export const TimelineDay = ({
       geo={geo}
       now={now}
       onOpenEvent={(eventId) => setOverlay({ clusterId: null, eventId })}
+      onEventMenu={openEventMenu}
     />
   ) : (
-    columns[0].allDay.length > 0 && (
+    (columns[0].allDay.length > 0 || columns[0].holidays.length > 0) && (
       <AllDayRow>
+        {columns[0].holidays.map((holiday) => (
+          <HolidayChip key={holiday.id} holiday={holiday} />
+        ))}
         {columns[0].allDay.map((event) => (
           <SelectableAllDayItem
             key={getSelectionKey(event)}
             isSelected={selection.isSelected(event)}
             onToggle={() => selection.toggle(event)}
+            onMenu={pointMenuHandler((point) => openEventMenu(event, point))}
           >
             <AllDayChip
               event={event}
@@ -950,6 +981,15 @@ export const TimelineDay = ({
         {nowTop !== null && (
           <NowPin side="bottom" visible={nowPin === "below"} now={now} gridRef={gridRef} nowTop={nowTop} />
         )}
+        {eventMenu && (
+          <EventContextMenu
+            key={`${eventMenu.event.id}:${eventMenu.point.x}:${eventMenu.point.y}`}
+            event={eventMenu.event}
+            point={eventMenu.point}
+            onShowDetail={() => setOverlay({ clusterId: null, eventId: eventMenu.event.id })}
+            onClose={closeEventMenu}
+          />
+        )}
         <ClusterOverlay
           events={overlayEvents}
           openEventId={overlay?.eventId}
@@ -971,6 +1011,7 @@ export const TimelineDay = ({
         <SelectionBar
           count={toast ? 0 : selection.count}
           onDelete={() => selection.setIsConfirmOpen(true)}
+          onAsk={() => openAsk({ selection: selection.selectedEvents })}
           onClear={selection.clear}
         />
         <SelectionNotice

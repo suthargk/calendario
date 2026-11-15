@@ -6,6 +6,7 @@ import useTimelineView from "../../../hooks/useTimelineView";
 import useTimeFormat from "../../../hooks/useTimeFormat";
 import { useTranslation } from "../../../i18n";
 import { formatDurationShort, formatEventDateTime } from "../../../utils/timeFormat";
+import { SECOND_ZONE_OPTIONS, zoneCity, zoneOffset } from "../../../utils/secondTimeZone";
 import Select from "../../common/Select";
 import Switch from "../../common/Switch";
 import {
@@ -60,6 +61,15 @@ const TimelineOptions = () => {
             : formatEventDateTime(new Date(2000, 0, 1, hour), timeFormat).time,
       })),
     [t, timeFormat],
+  );
+
+  // Today's offset beside each city, so it's clear which is which.
+  const secondZoneOptions = useMemo(
+    () => [
+      { value: "", label: t("secondTimeZoneOff") },
+      ...SECOND_ZONE_OPTIONS.map((zone) => ({ value: zone, label: `${zoneCity(zone)} (${zoneOffset(zone)})` })),
+    ],
+    [t],
   );
 
   if (!isTimelineView) return null;
@@ -137,6 +147,16 @@ const TimelineOptions = () => {
             label: minutes ? formatDurationShort(minutes) : t("bufferOff"),
           }))}
           onChange={(bufferMinutes) => updateTimelinePrefs({ bufferMinutes })}
+        />
+      </Row>
+
+      <Row title={t("secondTimeZone")} description={t("secondTimeZoneDescription")}>
+        <Select
+          className="w-[168px]"
+          value={prefs.secondZone}
+          label={t("secondTimeZone")}
+          options={secondZoneOptions}
+          onChange={(secondZone) => updateTimelinePrefs({ secondZone })}
         />
       </Row>
 

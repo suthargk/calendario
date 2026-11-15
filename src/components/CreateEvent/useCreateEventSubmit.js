@@ -18,9 +18,51 @@ export const getSubmitError = (error, fallbackKey = "createEventFailed") => {
   const apiMessage = error?.response?.data?.error?.message;
 
   if (error?.submitKey) return { key: error.submitKey };
+  // Personal Google accounts, and calendars other than the primary one,
+  // can't hold Focus time / Out of office. Google's own words go along
+  // (`detail`), so a different problem with the request isn't hidden.
+  if (status === 400 && /focus ?time|out ?of ?office|eventType/i.test(apiMessage || "")) {
+    return { key: "eventTypeNotAvailable", detail: apiMessage };
+  }
   if (status >= 400 && status < 500 && apiMessage) return { message: apiMessage };
   if (!error?.response) return { key: "createEventOffline" };
   return { key: fallbackKey };
+};
+
+// Creates the event a create form describes. Resolves { event,
+// attachmentsFailed }; rejects when the provider refuses. Shared by the
+// create sheet and Ask.
+export const createEventFromForm = async (form, currentAccount) => {
+  let event;
+  let attachmentsFailed = false;
+  const { accountId } = form;
+  const files = supportsAttachments(form) ? form.attachments.map(({ file }) => file) : [];
+  if (form.provider === "outlook") {
+    const calendar = (currentAccount?.allCalendars || []).find((c) => c.id === form.calendarId);
+    const supportsTeamsForBusiness = (calendar?.allowedOnlineMeetingProviders || []).includes(
+      "teamsForBusiness",
+    );
+    event = await createOutlookEvent({
+      ...buildOutlookEventRequest(form, { supportsTeamsForBusiness }),
+      accountId,
+    });
+    // Graph attaches files to an event that already exists. If that
+    // fails the event is still there, so the sheet closes rather than
+    // inviting a retry that would create a duplicate.
+    if (files.length) {
+      try {
+        await addOutlookEventAttachments(event.id, files, accountId);
+      } catch (attachError) {
+        console.log("Unable to attach files to Outlook event:", attachError);
+        attachmentsFailed = true;
+      }
+    }
+  } else {
+    // Uploaded first, so a failed upload leaves no half-made event behind.
+    const attachments = files.length ? await uploadFilesToDrive(files) : [];
+    event = await createGoogleEvent({ ...buildGoogleEventRequest(form, attachments), accountId });
+  }
+  return { event, attachmentsFailed };
 };
 
 export default function useCreateEventSubmit({ form, currentAccount, onCreated }) {
@@ -33,35 +75,7 @@ export default function useCreateEventSubmit({ form, currentAccount, onCreated }
     setSubmitError(null);
 
     try {
-      let event;
-      let attachmentsFailed = false;
-      const { accountId } = form;
-      const files = supportsAttachments(form) ? form.attachments.map(({ file }) => file) : [];
-      if (form.provider === "outlook") {
-        const calendar = (currentAccount?.allCalendars || []).find((c) => c.id === form.calendarId);
-        const supportsTeamsForBusiness = (calendar?.allowedOnlineMeetingProviders || []).includes(
-          "teamsForBusiness",
-        );
-        event = await createOutlookEvent({
-          ...buildOutlookEventRequest(form, { supportsTeamsForBusiness }),
-          accountId,
-        });
-        // Graph attaches files to an event that already exists. If that
-        // fails the event is still there, so the sheet closes rather than
-        // inviting a retry that would create a duplicate.
-        if (files.length) {
-          try {
-            await addOutlookEventAttachments(event.id, files, accountId);
-          } catch (attachError) {
-            console.log("Unable to attach files to Outlook event:", attachError);
-            attachmentsFailed = true;
-          }
-        }
-      } else {
-        // Uploaded first, so a failed upload leaves no half-made event behind.
-        const attachments = files.length ? await uploadFilesToDrive(files) : [];
-        event = await createGoogleEvent({ ...buildGoogleEventRequest(form, attachments), accountId });
-      }
+      const { event, attachmentsFailed } = await createEventFromForm(form, currentAccount);
       onCreated(event, { attachmentsFailed });
     } catch (error) {
       console.log("Unable to create event:", error);

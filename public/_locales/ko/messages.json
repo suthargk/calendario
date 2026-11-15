@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google, Outlook, Zoom 회의를 한곳에서. 다음 회의를 확인하고 일정을 만들고 브라우저 툴바에서 바로 통화에 참여하세요.",
+    "message": "Google, Outlook, Zoom 캘린더를 하나의 팝업에서. 무료 AI 어시스턴트, 할 일, 알림, 원클릭 참여까지.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendario에 추가",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario에 물어보기 (예: 내일 1시에 Sam과 점심)",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario에 묻기: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

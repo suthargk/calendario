@@ -1,6 +1,5 @@
 import useTimelineView from "../../../../hooks/useTimelineView";
 import CalendarEventCard from "../CalendarEventCard";
-import CalendarHolidayCard from "../CalendarHolidayCard";
 import EmptyCalendarListSection from "../EmptyCalendarListSection";
 import { TimelineDay } from "./timeline";
 
@@ -25,7 +24,6 @@ const CalendarEventCardsList = ({
   selectedDateEventList,
   currentFullDate,
   isSortByAsc,
-  publicHolidays,
   eventRefs,
   openEventIds,
   handleEventOpen,
@@ -62,13 +60,7 @@ const CalendarEventCardsList = ({
   );
 
   switch (tabActive) {
-    case "Meetings":
-      // An empty day still shows the timeline: it's where you drag out a new
-      // event. The empty-state prompt is for the plain list.
-      if (!selectedDateEventList.length && !isTimelineView) {
-        return <EmptyCalendarListSection />;
-      }
-
+    case "Meetings": {
       if (isTimelineView) {
         return (
           <TimelineDay
@@ -82,16 +74,12 @@ const CalendarEventCardsList = ({
         );
       }
 
-      return <>{selectedDateEventList.map(renderEvent)}</>;
+      // An empty day still shows the timeline: it's where you drag out a new
+      // event. The empty-state prompt is for the plain list.
+      if (!selectedDateEventList.length) return <EmptyCalendarListSection />;
 
-    case "Holidays":
-      return (
-        <>
-          {publicHolidays.map((holiday) => {
-            return <CalendarHolidayCard key={holiday.id} holiday={holiday} />;
-          })}
-        </>
-      );
+      return <>{selectedDateEventList.map(renderEvent)}</>;
+    }
     default:
       return null;
   }

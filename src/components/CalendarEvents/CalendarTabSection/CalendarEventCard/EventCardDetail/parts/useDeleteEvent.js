@@ -7,10 +7,12 @@ import {
   deleteFollowingEvents,
   fetchGoogleEventById,
 } from "../../../../../../store/services";
+import { useTranslation } from "../../../../../../i18n";
 import { ADD_EVENTS } from "../../../../../../store/actions";
 import store from "../../../../../../store/reducers";
 import { fetchEventsAPI } from "../../../../../../store/services/utils";
 import { getISOReplaceMilliSeconds, getNormalizeRecurrenceStatusListInString } from "../../../../../../utils";
+import { showAppToast } from "../../../../../CreateEvent/createEventEvents";
 
 // Takes deleted items out of the store straight away, so they disappear the
 // moment the delete goes through instead of lingering until the background
@@ -55,9 +57,9 @@ export const getOccurrenceStart = (event) => {
 // Deletes an event in one of the delete scopes: "this_event" (just this
 // occurrence — or a one-off event), "this_and_following_events" (ends the
 // series just before this occurrence), or "all_events" (the whole series).
-// Google and Outlook differ in how a series is cut short. Rejects only when
-// the Google series master can't be read; the API calls themselves log
-// their own failures.
+// Google and Outlook differ in how a series is cut short. Rejects when the
+// provider refuses (or the Google series master can't be read), so callers
+// never report a delete that didn't happen.
 export const deleteEventInScope = ({
   event,
   scope,
@@ -128,6 +130,7 @@ export const deleteEventInScope = ({
 // Outlook shapes. The list is refreshed in the background afterwards (no
 // loading skeleton — fetchEventsAPI's default setter is a no-op).
 export default function useDeleteEvent({ currentYear, currentMonth }) {
+  const { t } = useTranslation();
   const [isAlertOverlayOpen, setIsAlertOverlayOpen] = useState(false);
   const [isButtonLoading, setIsButtonLoading] = useState(false);
   const [radioButtonValue, setRadioButtonValue] = useState("this_event");
@@ -158,6 +161,7 @@ export default function useDeleteEvent({ currentYear, currentMonth }) {
       .catch((err) => {
         console.log(err);
         setIsButtonLoading(false);
+        showAppToast(t("deleteEventFailed"), "error");
       });
   };
 

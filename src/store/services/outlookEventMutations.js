@@ -5,14 +5,23 @@ import { DEFAULT_ACCOUNT_ID } from "../selectors/accounts";
 import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from "./accountAuth";
 import { GRAPH_BASE } from "./outlookHelpers";
 
+// Rejects when Graph refuses, so callers can say the event is still there;
+// one that's already gone (404 / 410) counts as deleted.
 export const deleteOutlookEvent = ({ setIsLoading, eventId, accountId = DEFAULT_ACCOUNT_ID }) => {
-  setIsLoading(true);
-  return axios
-    .delete(`${GRAPH_BASE}/me/events/${eventId}`, {
+  const request = () =>
+    axios.delete(`${GRAPH_BASE}/me/events/${eventId}`, {
       headers: getAuthHeaders("outlook", accountId),
+    });
+
+  setIsLoading(true);
+  return request()
+    .catch((error) => {
+      if (isUnauthorizedError(error)) return refreshAuthAndRetry("outlook", accountId, request);
+      throw error;
     })
-    .catch((err) => {
-      console.log(err);
+    .catch((error) => {
+      if ([404, 410].includes(error?.response?.status)) return undefined;
+      throw error;
     })
     .finally(() => setIsLoading(false));
 };
@@ -117,9 +126,6 @@ export const deleteFollowingOutlookEvents = ({
         if (isUnauthorizedError(error)) return refreshAuthAndRetry("outlook", accountId, request);
         throw error;
       });
-    })
-    .catch((err) => {
-      console.log(err);
     })
     .finally(() => setIsLoading(false));
 };

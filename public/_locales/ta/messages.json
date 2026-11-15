@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google, Outlook மற்றும் Zoom சந்திப்புகள் ஒரே இடத்தில். அடுத்த சந்திப்பைப் பார்த்து, நிகழ்வுகளை உருவாக்கி, அழைப்புகளில் சேருங்கள்.",
+    "message": "உங்கள் Google, Outlook, Zoom காலெண்டர்கள் ஒரே பாப்அப்பில். இலவச AI உதவியாளர், பணிகள், நினைவூட்டல்கள், ஒரே கிளிக்கில் சேர்தல்.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendario-வில் சேர்",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario-விடம் கேளுங்கள், எ.கா: நாளை 1 மணிக்கு சாமுடன் மதிய உணவு",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario-விடம் கேள்: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

@@ -70,3 +70,35 @@ export const canEditEvent = (event, calendarAccounts) => {
   const calendar = account.allCalendars.find(({ id }) => id === event.calendarId);
   return !calendar || isWritableCalendar(calendar);
 };
+
+export const getDefaultCalendarId = (calendars) =>
+  (calendars.find((calendar) => calendar.primary) || calendars[0])?.id ?? null;
+
+// The sheet opens on the last calendar the user picked, when it's still a
+// real, selectable option (its account still connected, the calendar still
+// writable); otherwise on the first connected account's primary calendar,
+// so the form never opens with an unusable calendarId.
+export const getDefaultCalendarState = (calendarAccounts, preferred) => {
+  if (preferred) {
+    const account = findCalendarAccount(
+      calendarAccounts,
+      preferred.provider,
+      preferred.accountId || DEFAULT_ACCOUNT_ID,
+    );
+    if (account?.writableCalendars.some((calendar) => calendar.id === preferred.calendarId)) {
+      return {
+        provider: account.provider,
+        accountId: account.accountId,
+        calendarId: preferred.calendarId,
+      };
+    }
+  }
+
+  const account = calendarAccounts[0];
+  if (!account) return { provider: "google", accountId: DEFAULT_ACCOUNT_ID, calendarId: null };
+  return {
+    provider: account.provider,
+    accountId: account.accountId,
+    calendarId: getDefaultCalendarId(account.writableCalendars),
+  };
+};

@@ -9,9 +9,8 @@ import { useTranslation } from "../../i18n";
 import useTimeFormat from "../../hooks/useTimeFormat";
 import AlertOverlay from "../common/AlertOverlay";
 import { CreateEventContext } from "./CreateEventContext";
-import { DEFAULT_ACCOUNT_ID } from "../../store/selectors";
-import { findCalendarAccount } from "./calendarAccounts";
-import { createInitialForm, formReducer, getFormError } from "./createEventForm";
+import { findCalendarAccount, getDefaultCalendarState } from "./calendarAccounts";
+import { applyPrefill, createInitialForm, formReducer, getFormError } from "./createEventForm";
 import useCreateEventSubmit from "./useCreateEventSubmit";
 import useDayAgenda from "./useDayAgenda";
 import useEditEventSubmit from "./useEditEventSubmit";
@@ -71,41 +70,6 @@ const OVERLAY_LABEL_KEYS = {
   description: "description",
 };
 
-
-const getDefaultCalendarId = (calendars) =>
-  (calendars.find((calendar) => calendar.primary) || calendars[0])?.id ?? null;
-
-// The sheet opens on the last calendar the user picked, when it's still a
-// real, selectable option (its account still connected, the calendar still
-// writable); otherwise on the first connected account's primary calendar,
-// so the form never opens with an unusable calendarId.
-const getDefaultCalendarState = (calendarAccounts, preferred) => {
-  if (preferred) {
-    const account = findCalendarAccount(
-      calendarAccounts,
-      preferred.provider,
-      preferred.accountId || DEFAULT_ACCOUNT_ID,
-    );
-    if (account?.writableCalendars.some((calendar) => calendar.id === preferred.calendarId)) {
-      return {
-        provider: account.provider,
-        accountId: account.accountId,
-        calendarId: preferred.calendarId,
-      };
-    }
-  }
-
-  const account = calendarAccounts[0];
-  if (!account) return { provider: "google", accountId: DEFAULT_ACCOUNT_ID, calendarId: null };
-  return {
-    provider: account.provider,
-    accountId: account.accountId,
-    calendarId: getDefaultCalendarId(account.writableCalendars),
-  };
-};
-
-
-
 // The sheet while an event opened for editing loads, or if it couldn't be.
 // Same panel as the form, which then takes its place without sliding in
 // again.
@@ -115,6 +79,7 @@ const EditLoadingContent = ({ status, title, onRetry, onClose }) => {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       onClose();
     };
@@ -184,6 +149,7 @@ const SheetContent = ({
   // Switching over from the Task side: its title comes along, and the panel
   // is already up.
   initialTitle = "",
+  prefill = null,
   isSwitch = false,
   onSwitchKind,
   canSwitchToTask = false,
@@ -197,17 +163,23 @@ const SheetContent = ({
 
   const [form, dispatch] = useReducer(formReducer, undefined, () =>
     editing
-      ? editing.initialForm
-      : seedForm || {
-          ...createInitialForm({
-            selectedDate,
-            initialRange,
-            ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
-          }),
-          title: initialTitle,
-        },
+      ? editing.seedForm || editing.initialForm
+      : seedForm ||
+          applyPrefill(
+            {
+              ...createInitialForm({
+                selectedDate,
+                initialRange,
+                ...getDefaultCalendarState(calendarAccounts, preferredCalendar),
+              }),
+              title: initialTitle,
+            },
+            prefill,
+          ),
   );
-  const initialSnapshot = useRef(JSON.stringify(form));
+  // Against the event as it is (not Ask's changes laid over it), so those
+  // changes count as unsaved and Save is on.
+  const initialSnapshot = useRef(JSON.stringify(editing ? editing.initialForm : form));
   const [stack, setStack] = useState([{ name: "main" }]);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [isConfirmCreateOpen, setIsConfirmCreateOpen] = useState(false);
@@ -298,6 +270,7 @@ const SheetContent = ({
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         escapeHandlerRef.current();
       }
@@ -489,7 +462,8 @@ const SheetContent = ({
 const CreateEventSheet = ({ isOpen, onClose, editState, onRetryEdit, kind = "event", taskState, eventSwitch, ...contentProps }) => {
   const { t } = useTranslation();
   const isEditLoading = editState && editState.status !== "ready";
-  const isDuplicate = editState?.mode === "duplicate";
+  // A duplicate, or Ask's filled-in form: a new event seeded from a form.
+  const isDuplicate = editState?.mode === "duplicate" || editState?.mode === "seed";
 
   return createPortal(
     <AnimatePresence>

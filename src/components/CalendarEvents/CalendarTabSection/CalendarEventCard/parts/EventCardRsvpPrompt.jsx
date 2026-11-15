@@ -6,6 +6,8 @@ const EventCardRsvpPrompt = ({
   rsvpRowTheme,
   rsvpStatusLabel,
   rsvpStatusDescription,
+  // Which account answers, when more than one connected account was invited.
+  accountLabel,
   onOpen,
 }) => {
   const { t } = useTranslation();
@@ -29,9 +31,10 @@ const EventCardRsvpPrompt = ({
             {hasResponded ? rsvpStatusLabel : t("respondToInvitation")}
           </span>
           <span className={`block truncate text-[10px] opacity-80 ${rsvpRowTheme.text}`}>
-            {hasResponded
-              ? rsvpStatusDescription
-              : t("respondToInvitationDescription")}
+            {accountLabel ||
+              (hasResponded
+                ? rsvpStatusDescription
+                : t("respondToInvitationDescription"))}
           </span>
         </span>
       </div>

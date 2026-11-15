@@ -44,9 +44,44 @@ export const getReminders = (reminders) => {
   return { useDefault: false, overrides };
 };
 
+// Focus time / Out of office: no guests, video call or files, always timed
+// (an all-day choice becomes midnight to midnight), and their own properties.
+const buildSpecialEventRequest = (form) => {
+  const times = form.allDay
+    ? {
+        start: { dateTime: `${form.startDate}T00:00:00`, timeZone: form.timeZone },
+        end: { dateTime: `${dayjs(form.endDate).add(1, "day").format(DATE_FORMAT)}T00:00:00`, timeZone: form.timeZone },
+      }
+    : getEventTimes(form);
+  const declineMessage = form.declineMessage?.trim();
+  const decline = {
+    autoDeclineMode: form.autoDecline ? "declineOnlyNewConflictingInvitations" : "declineNone",
+    ...(form.autoDecline && declineMessage && { declineMessage }),
+  };
+  const recurrence = buildRecurrence(form);
+  const title = form.title.trim();
+  return {
+    calendarId: form.calendarId,
+    body: {
+      ...(title && { summary: title }),
+      ...times,
+      ...(recurrence && { recurrence }),
+      eventType: form.eventType,
+      transparency: "opaque",
+      ...(form.eventType === "focusTime"
+        ? { focusTimeProperties: { ...decline, chatStatus: "doNotDisturb" } }
+        : { outOfOfficeProperties: decline }),
+      reminders: getReminders(form.reminders),
+    },
+    conferenceDataVersion: 0,
+    sendUpdates: "none",
+  };
+};
+
 // The request body for events.insert, plus the query options it needs.
 // `attachments` are the Drive files already uploaded for this event.
 export const buildGoogleEventRequest = (form, attachments = []) => {
+  if (form.eventType === "focusTime" || form.eventType === "outOfOffice") return buildSpecialEventRequest(form);
   const description = sanitizeEventDescription(form.description);
   const recurrence = buildRecurrence(form);
   const title = form.title.trim();

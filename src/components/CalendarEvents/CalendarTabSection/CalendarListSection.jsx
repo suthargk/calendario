@@ -6,6 +6,7 @@ import { connect } from "react-redux";
 import useExpandMultipleEvents from "../../../hooks/useExpandMultipleEvents";
 import useTimelineView from "../../../hooks/useTimelineView";
 import CreateEventButton from "./CreateEventButton";
+import HolidayStrip from "./HolidayStrip";
 import CalendarEventCardsList from "./parts/CalendarEventCardsList";
 import useNextUpcomingEventId from "./parts/useNextUpcomingEventId";
 import useOpenEventState from "./parts/useOpenEventState";
@@ -64,8 +65,7 @@ const CalendarListSection = ({
   });
 
   if (isEventSectionLoading || isHolidaySectionLoading) {
-    // Timeline view loads as the timeline itself (the Holidays tab is a plain
-    // list either way).
+    // Timeline view loads as the timeline itself.
     if (isTimelineView && tabActive === "Meetings") {
       return (
         <TimelineSkeleton
@@ -87,6 +87,9 @@ const CalendarListSection = ({
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
+      {tabActive === "Meetings" && !isTimelineView && (
+        <HolidayStrip publicHolidays={publicHolidays} currentFullDate={currentFullDate} />
+      )}
       <motion.div
         ref={listRef}
         // Keyed on the selected day as well as the tab, so picking another
@@ -109,7 +112,6 @@ const CalendarListSection = ({
           selectedDateEventList={selectedDateEventList}
           currentFullDate={currentFullDate}
           isSortByAsc={isSortByAsc}
-          publicHolidays={publicHolidays}
           eventRefs={eventRefs}
           openEventIds={openEventIds}
           handleEventOpen={handleEventOpen}

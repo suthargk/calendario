@@ -11,6 +11,7 @@ import { formatRelativeTime } from "../Setting/accountUtils";
 import useRelativeTimeTick from "../Setting/hooks/useRelativeTimeTick";
 import { PROVIDER_META } from "../Setting/providers";
 import useCalendarSync from "./useCalendarSync";
+import { SYNC_NOW } from "../AskAI/askEvents";
 
 // How long the button shows its green check after a clean sync.
 const SYNCED_BADGE_MS = 2500;
@@ -96,7 +97,10 @@ const SyncButton = ({ currentFullDate }) => {
       if (!containerRef.current?.contains(event.target)) close();
     };
     const onKeyDown = (event) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -105,6 +109,17 @@ const SyncButton = ({ currentFullDate }) => {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen]);
+
+  // Ask's "sync now" runs the same sync, popover and all.
+  const runSyncRef = useRef(null);
+  useEffect(() => {
+    const onSyncNow = () => {
+      setIsOpen(true);
+      runSyncRef.current?.();
+    };
+    window.addEventListener(SYNC_NOW, onSyncNow);
+    return () => window.removeEventListener(SYNC_NOW, onSyncNow);
+  }, []);
 
   if (!providers.length) return null;
 
@@ -125,6 +140,7 @@ const SyncButton = ({ currentFullDate }) => {
     isCloseWaitingRef.current = true;
     if (!isPointerInsideRef.current) scheduleAutoClose();
   };
+  runSyncRef.current = runSync;
 
   // Resting on the button or popover holds the auto-close; leaving starts it.
   // Crossing the small gap between the two briefly counts as leaving, so

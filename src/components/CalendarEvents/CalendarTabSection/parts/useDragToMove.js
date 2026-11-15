@@ -321,7 +321,10 @@ export default function useDragToMove({ enabled, gridRef, minuteAt, bounds, getI
   // dragging a copy, even while the pointer rests.
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key === "Escape" && drag.current) cancel();
+      if (event.key === "Escape" && drag.current) {
+        event.preventDefault();
+        cancel();
+      }
       if (event.key === "Alt" && drag.current) setCopy(true);
     };
     const onKeyUp = (event) => {

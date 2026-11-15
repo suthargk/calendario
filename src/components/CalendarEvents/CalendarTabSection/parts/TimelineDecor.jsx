@@ -1,9 +1,11 @@
+import HolidayIcon from "../../../../assets/icons/HolidayIcon";
 import useAccentClasses from "../../../common/useAccentClasses";
 import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 import { getCalendarDisplayName } from "../../../../hooks/useCalendarInfo";
 import { useTranslation } from "../../../../i18n";
 import { formatDurationShort } from "../../../../utils/timeFormat";
 import { fill } from "../../../CreateEvent/repeatLabels";
+import { pointMenuHandler } from "../CalendarEventCard/EventCardDetail/parts/eventMenuRequest";
 import { getSelectionKey } from "./useEventSelection";
 import { getCalendarColor, HATCH_CLASS, useEventLook } from "./timelineEventLook";
 import { RAIL_LEFT } from "./timelineLayout";
@@ -66,7 +68,7 @@ export const DayHeaders = ({ columns, geo, now, onSelectDay }) => {
 // An all-day event in the timeline: a slim block drawn like the timed ones
 // (same colors, title styling and RSVP looks), opening its card in the popup.
 // `showIcon` adds the provider icon wide cells carry, when there's room.
-export const AllDayChip = ({ event, now, onOpen, showIcon = false }) => {
+export const AllDayChip = ({ event, now, onOpen, onContextMenu, showIcon = false }) => {
   const { t } = useTranslation();
   const look = useEventLook(event, now);
 
@@ -74,6 +76,7 @@ export const AllDayChip = ({ event, now, onOpen, showIcon = false }) => {
     <button
       type="button"
       onClick={onOpen}
+      onContextMenu={onContextMenu}
       style={look.style}
       className={`relative flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-1.5 py-1 text-left ${look.className}`}
     >
@@ -90,11 +93,26 @@ export const AllDayChip = ({ event, now, onOpen, showIcon = false }) => {
   );
 };
 
+// A public holiday in the "All day" row: shaped like an all-day event, in
+// amber, with nothing to open. Its name wraps rather than being cut off, so
+// a long one is readable even in a narrow day column.
+export const HolidayChip = ({ holiday }) => {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex w-full min-w-0 items-start gap-1.5 rounded-md border border-l-4 border-amber-200 border-l-amber-400 bg-amber-50 px-1.5 py-1 text-xs font-medium leading-4 text-amber-800 dark:border-amber-500/30 dark:border-l-amber-400 dark:bg-amber-500/10 dark:text-amber-200">
+      <HolidayIcon width={13} height={13} className="mt-px shrink-0" aria-hidden="true" />
+      <span className="sr-only">{t("holiday")}: </span>
+      <span className="min-w-0 break-words hyphens-auto">{holiday.summary || t("noTitle")}</span>
+    </div>
+  );
+};
+
 // All-day events when several days are shown: a compact chip per event, in
 // its day's column. Clicking one opens its card in the popup.
-export const AllDayColumns = ({ columns, geo, now, onOpenEvent }) => {
+export const AllDayColumns = ({ columns, geo, now, onOpenEvent, onEventMenu }) => {
   const { t } = useTranslation();
-  if (!columns.some((column) => column.allDay.length)) return null;
+  if (!columns.some((column) => column.allDay.length || column.holidays.length)) return null;
 
   return (
     <div className="flex pb-2 pt-1">
@@ -110,12 +128,16 @@ export const AllDayColumns = ({ columns, geo, now, onOpenEvent }) => {
           style={{ width: geo.columnWidth }}
           className="min-w-0 space-y-1 border-l border-gray-300 px-1 dark:border-slate-700"
         >
+          {column.holidays.map((holiday) => (
+            <HolidayChip key={holiday.id} holiday={holiday} />
+          ))}
           {column.allDay.map((event) => (
             <AllDayChip
               key={getSelectionKey(event)}
               event={event}
               now={now}
               onOpen={() => onOpenEvent(event.id)}
+              onContextMenu={pointMenuHandler((point) => onEventMenu(event, point))}
             />
           ))}
         </div>

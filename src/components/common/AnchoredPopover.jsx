@@ -72,6 +72,7 @@ const AnchoredPopover = ({
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       onClose();
     };

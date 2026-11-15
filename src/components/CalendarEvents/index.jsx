@@ -18,6 +18,7 @@ import {
 import { selectHasCalendarAccount } from '../../store/selectors';
 import TaskSearchBar from '../Tasks/TaskSearchBar';
 import TasksTab from '../Tasks/TasksTab';
+import InsightsTab from '../Insights/InsightsTab';
 import CalendarSearchBar from './CalendarSearchBar';
 import CalendarTabSection from './CalendarTabSection';
 import CalendarListSection from './CalendarTabSection/CalendarListSection';
@@ -103,6 +104,8 @@ const CalendarEvents = ({
       <CalendarTabSection tabActive={tabActive} handleTab={handleTab} showTasks={hasTaskAccounts} />
       {tabActive === "Tasks" ? (
         <TasksTab query={taskQuery} />
+      ) : tabActive === "Insights" ? (
+        <InsightsTab />
       ) : (
         <>
           <MonthSyncStatus />

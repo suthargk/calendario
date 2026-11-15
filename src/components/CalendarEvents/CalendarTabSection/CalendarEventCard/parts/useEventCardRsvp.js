@@ -9,6 +9,8 @@ import { RSVP_ROW_THEME } from "../rsvpConfig";
 // The signed-in user's own RSVP state for this event/series, and the save
 // flow that patches it — optimistic while the request is in flight, reset
 // once the server-confirmed status catches up (or the request fails).
+// `onRespond(updatedEvent)` replaces the default UPDATE_EVENT for a one-off
+// reply — another account's copy isn't in the list on its own.
 export default function useEventCardRsvp({
   event,
   attendees,
@@ -16,6 +18,7 @@ export default function useEventCardRsvp({
   currentMonth,
   setIsEventSectionLoading,
   dispatch,
+  onRespond,
 }) {
   const { t } = useTranslation();
   const [isRsvpLoading, setIsRsvpLoading] = useState(false);
@@ -75,10 +78,9 @@ export default function useEventCardRsvp({
         // up the new response.
         fetchEventsAPI(currentYear, currentMonth, setIsEventSectionLoading);
       } else {
-        dispatch({
-          type: UPDATE_EVENT,
-          payload: { ...res.data, calendarId: event.calendarId, accountId: event.accountId },
-        });
+        const updatedEvent = { ...res.data, calendarId: event.calendarId, accountId: event.accountId };
+        if (onRespond) onRespond(updatedEvent);
+        else dispatch({ type: UPDATE_EVENT, payload: updatedEvent });
       }
 
       setIsRsvpOverlayOpen(false);

@@ -17,6 +17,7 @@ import { fill } from "../../../CreateEvent/repeatLabels";
 import ProviderIcon from "../CalendarEventCard/parts/ProviderIcon";
 import { HATCH_CLASS, isJoinable, useEventLook } from "./timelineEventLook";
 import { COLUMN_GAP } from "./timelineLayout";
+import { pointMenuHandler } from "../CalendarEventCard/EventCardDetail/parts/eventMenuRequest";
 import { getSelectableClickHandlers } from "./useEventSelection";
 
 const PRESS = { scale: 0.97 };
@@ -205,6 +206,7 @@ const ClusterEventCell = ({
   cellRef,
   onClick,
   onToggleSelect,
+  onMenu,
   onPointerMove,
   onPointerLeave,
 }) => {
@@ -237,7 +239,7 @@ const ClusterEventCell = ({
       data-move-id={isMovable ? event.id : undefined}
       data-drops-info={(text.time !== "range" && text.time !== "wrapped") || undefined}
       aria-pressed={isSelected || undefined}
-      {...getSelectableClickHandlers(onToggleSelect, onClick)}
+      {...getSelectableClickHandlers(onToggleSelect, onClick, onMenu)}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       className={`${cellClassName} group flex scroll-mt-12 scroll-mb-12 ${look.className} ${hasJoin ? "pr-12" : ""} transition-opacity duration-300 ${isFinished(event, now) && !isSelected ? FADED : ""} ${isSelected ? `z-[1] ${SELECTED_CLASS}` : ""} ${
@@ -360,6 +362,7 @@ export const TimelineCluster = ({
   onToggleSelect,
   onOpenEvent,
   onOpenList,
+  onEventMenu,
   canEdit,
   onEditEvent,
 }) => {
@@ -491,6 +494,11 @@ export const TimelineCluster = ({
                 leaveCell();
                 onToggleSelect(cell.event);
               }}
+              onMenu={pointMenuHandler((point) => {
+                leaveCell();
+                clearTimeout(openTimer.current);
+                onEventMenu(cell.event, point);
+              })}
               onPointerMove={showPreviewSoon(cell)}
               onPointerLeave={leaveCell}
             />
@@ -771,6 +779,7 @@ export const ClusterOverlay = ({
     if (!isOpen) return undefined;
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       if (selected && isGroup) onShowList();
       else onClose();
     };

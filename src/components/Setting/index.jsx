@@ -75,6 +75,7 @@ const Setting = ({ setIsSettingPageOpen, initialTab = "Appearance", onReturn }) 
   useEffect(() => {
     const onEscape = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       if (route) {
         goBackRef.current();
       } else {

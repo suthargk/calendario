@@ -1,11 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import dayjs from 'dayjs';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 
 import useOpenEventRequest from '../appParts/useOpenEventRequest';
+import usePendingAppRequest, { quickAddPrefill } from '../appParts/usePendingAppRequest';
+import { getAiSettings, isAiConfigured } from '../store/services/ai/aiSettings';
+import { selectHasCalendarAccount } from '../store/selectors';
+import { fill } from './CreateEvent/repeatLabels';
+import { OPEN_CREATE_EVENT } from './CreateEvent/createEventEvents';
+import { openAsk } from './AskAI/askEvents';
+import { useTranslation } from '../i18n';
 import { SET_CALENDAR_DATE } from '../store/actions';
 
+import AskHost from './AskAI/AskHost';
 import AppFooter from './common/AppFooter';
 import ReviewPromptCard from './common/ReviewPromptCard';
 import CalendarEvents from './CalendarEvents';
@@ -64,6 +72,56 @@ const CalendarApp = ({
     setPendingOpenEventId(eventId);
   });
 
+  // Text sent from the right-click menu or the address bar: to Ask when an
+  // AI is set up, otherwise into a new event. Waits for the calendar
+  // accounts, which the create sheet needs, on a popup that just opened.
+  const { t } = useTranslation();
+  const hasCalendarAccount = useSelector(selectHasCalendarAccount);
+  const [quickAdd, setQuickAdd] = useState(null);
+  usePendingAppRequest((request) => {
+    if (request.type === "quick_add" && request.text) setQuickAdd(request);
+  });
+  useEffect(() => {
+    if (!quickAdd || !hasCalendarAccount) return;
+    setQuickAdd(null);
+    setIsSearchPageOpen(false);
+    setIsSettingPageOpen(false);
+    setSearchSnapshot(null);
+    getAiSettings().then((settings) => {
+      if (isAiConfigured(settings)) {
+        openAsk({ text: quickAdd.source === "selection" ? fill(t("quickAddAskPrefix"), { text: quickAdd.text }) : quickAdd.text });
+      } else {
+        window.dispatchEvent(new CustomEvent(OPEN_CREATE_EVENT, { detail: { prefill: quickAddPrefill(quickAdd) } }));
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickAdd, hasCalendarAccount]);
+
+  // Back to the main screen from Search or Settings (Ask's "Edit details"
+  // needs the create sheet, which lives there).
+  const handleShowMain = () => {
+    setIsSearchPageOpen(false);
+    setIsSettingPageOpen(false);
+    setSearchSnapshot(null);
+  };
+
+  // Ask's "open the dentist appointment": the same landing as a reminder's
+  // Open event.
+  const handleOpenEventFromAsk = (event) => {
+    const target = dayjs(event.start?.dateTime || event.start?.date);
+    handleShowMain();
+    dispatch({ type: SET_CALENDAR_DATE, payload: target });
+    setTabActive("Meetings");
+    setPendingOpenEventId(event.id);
+  };
+
+  const handleOpenSettingsFromAsk = (tab) => {
+    setSettingsInitialTab(tab);
+    setSearchSnapshot(null);
+    setIsSearchPageOpen(false);
+    setIsSettingPageOpen(true);
+  };
+
   const handleOpenSearch = (query) => {
     setSearchSnapshot(null);
     setSearchInitialQuery(query || "");
@@ -101,8 +159,23 @@ const CalendarApp = ({
     };
   }, []);
 
+  // Ask lives beside every page (main, Search, Settings) so a conversation
+  // survives the trips its own actions make, and ⌘J works everywhere.
+  const askHost = (
+    <AskHost
+      onOpenSearch={handleOpenSearch}
+      onOpenSettings={handleOpenSettingsFromAsk}
+      onOpenEvent={handleOpenEventFromAsk}
+      onShowMain={handleShowMain}
+      setTabActive={setTabActive}
+    />
+  );
+
+  // Ask is always the second child of the same fragment, so React keeps one
+  // instance (and its conversation) across page switches.
+  let page;
   if (isSearchPageOpen) {
-    return (
+    page = (
       <SearchPage
         onClose={handleCloseSearch}
         onOpenSettings={(tab, snapshot) => {
@@ -111,16 +184,16 @@ const CalendarApp = ({
           setIsSearchPageOpen(false);
           setIsSettingPageOpen(true);
         }}
-        initialQuery={searchSnapshot ? searchSnapshot.query : searchInitialQuery}
+        initialQuery={
+          searchSnapshot ? searchSnapshot.query : searchInitialQuery
+        }
         restoreState={searchSnapshot}
         setIsEventSectionLoading={setIsEventSectionLoading}
         setIsHolidaySectionLoading={setIsHolidaySectionLoading}
       />
     );
-  }
-
-  if (isSettingPageOpen) {
-    return (
+  } else if (isSettingPageOpen) {
+    page = (
       <Setting
         initialTab={settingsInitialTab}
         setIsSettingPageOpen={(isOpen) => {
@@ -141,39 +214,46 @@ const CalendarApp = ({
         }
       />
     );
+  } else {
+    page = (
+      <div className="h-full flex flex-col space-y-3">
+        <CalendarHeader
+          reset={reset}
+          setReset={setReset}
+          setIsEventSectionLoading={setIsEventSectionLoading}
+          setIsHolidaySectionLoading={setIsHolidaySectionLoading}
+          handleSettingPage={() => setIsSettingPageOpen(true)}
+        />
+        <MinimalisticCalendar
+          setIsEventSectionLoading={setIsEventSectionLoading}
+          setIsHolidaySectionLoading={setIsHolidaySectionLoading}
+        />
+        <CalendarEvents
+          setIsEventSectionLoading={setIsEventSectionLoading}
+          isEventSectionLoading={isEventSectionLoading}
+          isHolidaySectionLoading={isHolidaySectionLoading}
+          onOpenSearch={handleOpenSearch}
+          pendingOpenEventId={pendingOpenEventId}
+          onPendingEventOpened={() => setPendingOpenEventId(null)}
+          tabActive={tabActive}
+          setTabActive={setTabActive}
+        />
+        <ReviewPromptCard ready={!isEventSectionLoading} />
+        <AppFooter isTasksTab={tabActive === "Tasks"} />
+        <CreateEventHost
+          setIsEventSectionLoading={setIsEventSectionLoading}
+          setIsHolidaySectionLoading={setIsHolidaySectionLoading}
+        />
+        <TaskDetailHost />
+      </div>
+    );
   }
 
   return (
-    <div className="h-full flex flex-col space-y-3">
-      <CalendarHeader
-        reset={reset}
-        setReset={setReset}
-        setIsEventSectionLoading={setIsEventSectionLoading}
-        setIsHolidaySectionLoading={setIsHolidaySectionLoading}
-        handleSettingPage={() => setIsSettingPageOpen(true)}
-      />
-      <MinimalisticCalendar
-        setIsEventSectionLoading={setIsEventSectionLoading}
-        setIsHolidaySectionLoading={setIsHolidaySectionLoading}
-      />
-      <CalendarEvents
-        setIsEventSectionLoading={setIsEventSectionLoading}
-        isEventSectionLoading={isEventSectionLoading}
-        isHolidaySectionLoading={isHolidaySectionLoading}
-        onOpenSearch={handleOpenSearch}
-        pendingOpenEventId={pendingOpenEventId}
-        onPendingEventOpened={() => setPendingOpenEventId(null)}
-        tabActive={tabActive}
-        setTabActive={setTabActive}
-      />
-      <ReviewPromptCard ready={!isEventSectionLoading} />
-      <AppFooter isTasksTab={tabActive === "Tasks"} />
-      <CreateEventHost
-        setIsEventSectionLoading={setIsEventSectionLoading}
-        setIsHolidaySectionLoading={setIsHolidaySectionLoading}
-      />
-      <TaskDetailHost />
-    </div>
+    <>
+      {page}
+      {askHost}
+    </>
   );
 };
 

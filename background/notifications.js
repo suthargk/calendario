@@ -1,4 +1,4 @@
-/* exported syncReminders, checkDueReminders, openReminderEvent, ensureReminderSyncAlarm, dropRemindersForProvider, closeDueNotifications, handleReminderSettingsChange */
+/* exported syncReminders, checkDueReminders, openReminderEvent, handleReminderButton, snoozeReminder, ensureReminderSyncAlarm, dropRemindersForProvider, closeDueNotifications, handleReminderSettingsChange */
 
 /**
  * Reminder notifications: shows a system notification when an event's
@@ -30,6 +30,7 @@ const REMINDER_LATE_GRACE_MS = 5 * 60 * 1000;
 // How long after the event starts its card stays up if nobody dismisses it.
 const REMINDER_CARD_LINGER_MS = 10 * 60 * 1000;
 const REMINDER_RETAIN_MS = 60 * 60 * 1000;
+const SNOOZE_MS = 5 * 60 * 1000;
 const NOTIFICATION_ICON = "assets/extension_icons/calendario.png";
 
 // Reads and writes of the pending/fired stores must not interleave (a sync
@@ -55,6 +56,23 @@ const getReminderSettings = async () => {
   };
 };
 
+// Same hosts the app recognizes (src/store/services/meetingLinks.js).
+const MEETING_URL_REGEX =
+  /https:\/\/(?:meet\.google\.com\/[\w-]+|teams\.(?:microsoft\.com\/l\/meetup-join|live\.com\/meet)\/[^\s"'<>]+|(?:[\w-]+\.)?zoom\.us\/j\/[^\s"'<>]+)/i;
+
+// The link a "Join" button opens: Meet's own field, a conference entry point,
+// Outlook's online meeting, or a Meet/Teams/Zoom link pasted into the event.
+const meetingLinkOf = (event) => {
+  const video = (event.conferenceData?.entryPoints || []).find(
+    (point) => point.entryPointType === "video",
+  )?.uri;
+  const pasted = [event.location, event.description]
+    .map((text) => (typeof text === "string" ? text.match(MEETING_URL_REGEX)?.[0] : null))
+    .find(Boolean);
+  const link = event.hangoutLink || video || event.joinUrl || pasted || "";
+  return link.startsWith("https://") ? link.replace(/&amp;/g, "&") : "";
+};
+
 const buildReminderEntries = (events, provider, now) =>
   events.flatMap((event) => {
     if (event.status === "cancelled" || event.isAllDay) return [];
@@ -78,6 +96,7 @@ const buildReminderEntries = (events, provider, now) =>
         eventId: event.id,
         title: event.summary || "",
         link: event.htmlLink || "",
+        joinUrl: meetingLinkOf(event),
         startMs,
         minutes,
         fireAt: startMs - minutes * 60000,
@@ -158,6 +177,7 @@ const runReminderSync = async () => {
     ];
     const kept = stored.filter(
       (entry) =>
+        entry.snoozed ||
         (!googleEvents && entry.provider === "google") ||
         (!outlookEvents && entry.provider === "outlook"),
     );
@@ -254,6 +274,7 @@ const buildNotificationContent = async (entry, now) => {
 
   return {
     title: entry.title || "Calendario",
+    labels: reminderLabels(storedLanguage),
     message: `${capitalize(formatLead(entry.minutes, locale), locale)} · ${formatStart(entry.startMs, now, locale, timeFormat)}`,
   };
 };
@@ -271,7 +292,8 @@ const checkDueReminders = () =>
         !fired[entry.key] &&
         entry.fireAt <= now &&
         now - entry.fireAt <= REMINDER_LATE_GRACE_MS &&
-        now < entry.startMs,
+        // A snoozed reminder may come back after the meeting has started.
+        (entry.snoozed || now < entry.startMs),
     );
 
     const { enabled, autoCloseMs } = await getReminderSettings();
@@ -315,12 +337,13 @@ const checkDueReminders = () =>
         console.error("Calendario: failed to publish reminder card", error);
       }
       try {
-        const { title, message } = content;
+        const { title, message, labels } = content;
         await chrome.notifications.create(entry.key, {
           type: "basic",
           iconUrl: NOTIFICATION_ICON,
           title,
           message,
+          buttons: reminderActions(entry).map((action) => ({ title: labels[action] })),
           priority: 2,
           requireInteraction: true,
           // The chime above is the sound; without this some systems would
@@ -412,7 +435,7 @@ const handleReminderSettingsChange = async (changes) => {
 // due reminder is also published to storage, where the page content script
 // (content-script/reminderCards.js) turns it into a card in every open tab
 // and any tab opened before the event starts. Whoever dismisses it removes it.
-const publishReminderCard = async (entry, { title, message }, autoCloseMs) => {
+const publishReminderCard = async (entry, { title, message, labels }, autoCloseMs) => {
   const cards = await getStorageValue(REMINDER_CARDS_KEY, {});
   const now = Date.now();
   Object.keys(cards).forEach((key) => {
@@ -422,6 +445,8 @@ const publishReminderCard = async (entry, { title, message }, autoCloseMs) => {
     title,
     message,
     link: entry.link,
+    joinUrl: entry.joinUrl || "",
+    labels,
     eventId: entry.eventId,
     startMs: entry.startMs,
     // Auto-close (Settings) if set; otherwise the card stays until dismissed
@@ -465,4 +490,65 @@ const openReminderEvent = (notificationId) => {
     .then((opened) => {
       if (!opened) openLinkFallback();
     });
+};
+
+// A notification's buttons, in order: Join when the event has a meeting
+// link, then Snooze. Chrome reports a click by index, so both sides read it
+// from here.
+const reminderActions = (entry) => [entry.joinUrl ? "join" : null, "snooze"].filter(Boolean);
+
+// Brings the reminder back in five minutes, as a reminder of its own (same
+// event, so the key keeps the event id/start tail openEvent.js reads).
+const snoozeReminder = (key) =>
+  runExclusive(async () => {
+    chrome.notifications.clear(key);
+    const [pending, fired, cards] = await Promise.all([
+      getStorageValue(PENDING_REMINDERS_KEY, []),
+      getStorageValue(FIRED_REMINDERS_KEY, {}),
+      getStorageValue(REMINDER_CARDS_KEY, {}),
+    ]);
+    const entry = pending.find((item) => item.key === key);
+    delete cards[key];
+    if (!entry) {
+      await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
+      return;
+    }
+    const now = Date.now();
+    const fireAt = now + SNOOZE_MS;
+    const snoozed = {
+      ...entry,
+      key: `snooze${fireAt}:${entry.key.replace(/^snooze\d+:/, "")}`,
+      snoozed: true,
+      fireAt,
+      minutes: Math.round((entry.startMs - fireAt) / 60000),
+    };
+    const next = [...pending, snoozed];
+    await chrome.storage.local.set({
+      [PENDING_REMINDERS_KEY]: next,
+      [REMINDER_CARDS_KEY]: cards,
+    });
+    scheduleNextReminderAlarm(next, fired, now);
+  });
+
+const joinReminderMeeting = async (key) => {
+  chrome.notifications.clear(key);
+  const [pending, cards] = await Promise.all([
+    getStorageValue(PENDING_REMINDERS_KEY, []),
+    getStorageValue(REMINDER_CARDS_KEY, {}),
+  ]);
+  const entry = pending.find((item) => item.key === key);
+  if (entry?.joinUrl) chrome.tabs.create({ url: entry.joinUrl });
+  if (cards[key]) {
+    delete cards[key];
+    await chrome.storage.local.set({ [REMINDER_CARDS_KEY]: cards });
+  }
+};
+
+const handleReminderButton = async (notificationId, buttonIndex) => {
+  const pending = await getStorageValue(PENDING_REMINDERS_KEY, []);
+  const entry = pending.find((item) => item.key === notificationId);
+  const action = entry ? reminderActions(entry)[buttonIndex] : null;
+  if (action === "join") await joinReminderMeeting(notificationId);
+  else if (action === "snooze") await snoozeReminder(notificationId);
+  else chrome.notifications.clear(notificationId);
 };

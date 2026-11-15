@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google, Outlook మరియు Zoom మీటింగ్‌లు ఒకే చోట. తదుపరి మీటింగ్ చూడండి, ఈవెంట్‌లు సృష్టించండి, కాల్స్‌లో చేరండి.",
+    "message": "మీ Google, Outlook, Zoom క్యాలెండర్‌లన్నీ ఒకే పాప్‌అప్‌లో. ఉచిత AI అసిస్టెంట్, టాస్క్‌లు, రిమైండర్‌లు, ఒక్క క్లిక్‌తో జాయిన్.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendarioకి జోడించు",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendarioని అడగండి, ఉదా: రేపు 1 గంటకు సామ్‌తో లంచ్",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendarioని అడుగు: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

@@ -1,20 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { connect } from "react-redux";
 
 import VideoCameraOutlineIcon from "../../../../../assets/icons/VideoCameraOutlineIcon";
 import { useTranslation } from "../../../../../i18n";
 import EventDetailOverlay from "../../../../common/EventDetailOverlay";
 import { openDuplicateEvent, openEditEvent } from "../../../../CreateEvent/createEventEvents";
-import useCanEditEvent from "../../../../CreateEvent/useCanEditEvent";
 import EventCardDeleteAlert from "./parts/EventCardDeleteAlert";
 import EventCardInfoRows from "./parts/EventCardInfoRows";
+import { EVENT_MENU_REQUEST, takeEventMenuRequest } from "./parts/eventMenuRequest";
 import EventCardMoreMenu from "./parts/EventCardMoreMenu";
-import useDeleteEvent from "./parts/useDeleteEvent";
-import useMoreOptionMenu from "./parts/useMoreOptionMenu";
-import useMoveEvent from "./parts/useMoveEvent";
+import useEventActions from "./parts/useEventActions";
 
 const EventCardDetail = ({
   event,
@@ -31,8 +28,6 @@ const EventCardDetail = ({
   description,
   attachments,
   meetingStatus,
-  currentYear,
-  currentMonth,
   rsvpSection,
   onEventDetailOverlayClose,
 }) => {
@@ -69,20 +64,20 @@ const EventCardDetail = ({
     onEventDetailOverlayClose?.();
   };
 
-  const canEdit = useCanEditEvent(event);
-  const moreMenu = useMoreOptionMenu();
-  const moveEvent = useMoveEvent(event, canEdit);
-  // A copy is a new event in the user's own calendar, so any Google or
-  // Outlook event can be duplicated — Zoom meetings have no calendar to
-  // copy into, and a placeholder still being saved has nothing to copy yet.
-  const canDuplicate =
-    (event.provider === "google" || event.provider === "outlook") &&
-    event.status !== "cancelled" &&
-    !event.isPending;
-  const deleteFlow = useDeleteEvent({
-    currentYear,
-    currentMonth,
-  });
+  const { canEdit, canDuplicate, moreMenu, moveEvent, deleteFlow } = useEventActions(event);
+  // A right-click on the event opens this menu at the pointer: the request
+  // is either waiting when this card mounts (the click opened it) or arrives
+  // while it's open.
+  const { openAt } = moreMenu;
+  useEffect(() => {
+    const answer = () => {
+      const request = takeEventMenuRequest(event);
+      if (request) openAt({ x: request.x, y: request.y });
+    };
+    answer();
+    window.addEventListener(EVENT_MENU_REQUEST, answer);
+    return () => window.removeEventListener(EVENT_MENU_REQUEST, answer);
+  }, [event, openAt]);
 
   return (
     <div className="relative shadow bg-white rounded-xl p-4 -mx-2 font-light dark:bg-slate-700 dark:border dark:border-slate-600">
@@ -190,11 +185,4 @@ const EventCardDetail = ({
   );
 };
 
-const mapStateToProps = (state) => {
-  return {
-    currentYear: state.calendar.year,
-    currentMonth: state.calendar.month,
-  };
-};
-
-export default connect(mapStateToProps, null)(EventCardDetail);
+export default EventCardDetail;

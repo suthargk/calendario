@@ -34,6 +34,7 @@ import {
 import AlertOverlay from "../../common/AlertOverlay";
 import AnchoredPopover from "../../common/AnchoredPopover";
 import useAccentClasses from "../../common/useAccentClasses";
+import Checkbox from "../../common/Checkbox";
 import { openEditTask, showAppToast } from "../../CreateEvent/createEventEvents";
 import { OverlaySheet } from "../../CreateEvent/parts/SheetFrame";
 import { CloseButton, PrimaryButton, SheetFooter } from "../../CreateEvent/parts/ui";
@@ -158,6 +159,7 @@ const TaskDetailSheet = ({ task, onClose }) => {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       escapeRef.current();
     };
@@ -307,12 +309,10 @@ const TaskDetailSheet = ({ task, onClose }) => {
               {task.subtasks.map((item) => (
                 <li key={item.id}>
                   <label className="flex cursor-pointer items-center gap-2.5 py-1 text-[13px]">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={!!item.completed}
                       disabled={item.id.startsWith("local-")}
-                      onChange={(e) => run(() => setSubtaskCompleted(task, item.id, e.target.checked))}
-                      className="h-4 w-4 shrink-0"
+                      onChange={(completed) => run(() => setSubtaskCompleted(task, item.id, completed))}
                     />
                     <span className={item.completed ? "text-gray-400 line-through dark:text-slate-500" : "text-gray-900 dark:text-slate-50"}>
                       {item.title}

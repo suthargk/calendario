@@ -1,4 +1,4 @@
-/* exported openEventInApp, parseReminderKey, PENDING_OPEN_EVENT_KEY */
+/* exported openEventInApp, openAppWithRequest, parseReminderKey, PENDING_OPEN_EVENT_KEY, PENDING_APP_REQUEST_KEY */
 
 /**
  * Opens Calendario (the side panel or the popup, per the user's open-mode
@@ -15,6 +15,10 @@
  */
 
 const PENDING_OPEN_EVENT_KEY = "pending_open_event";
+// Anything else the app should do once it opens — today, text to add from
+// the right-click menu or the address bar (see background/quickAdd.js).
+// Mirrored in src/appParts/usePendingAppRequest.js.
+const PENDING_APP_REQUEST_KEY = "pending_app_request";
 
 // Reminder keys end in `:<eventId>:<startMs>:<minutes>` (see
 // buildReminderEntries in notifications.js), which lets a notification click
@@ -72,6 +76,29 @@ const openEventInApp = ({ eventId, startMs, openMode, tabId, windowId }) => {
     [PENDING_OPEN_EVENT_KEY]: { eventId, startMs, at: Date.now() },
   });
 
+  return openAppSurface({ openMode, tabId, windowId }).then((opened) => {
+    if (!opened) chrome.storage.local.remove(PENDING_OPEN_EVENT_KEY);
+    return opened;
+  });
+};
+
+// Leaves `request` for the app and opens it the way the user chose. When
+// that can't be done (no user gesture left, an unfocused window), Calendario
+// opens in a tab instead, so the request is never lost.
+const openAppWithRequest = (request, { openMode, tabId, windowId }) => {
+  chrome.storage.local.set({
+    [PENDING_APP_REQUEST_KEY]: { ...request, at: Date.now() },
+  });
+  return openAppSurface({ openMode, tabId, windowId }).then((opened) => {
+    if (opened) return true;
+    const popupPath = chrome.runtime.getManifest().action?.default_popup || "index.html";
+    return chrome.tabs
+      .create({ url: chrome.runtime.getURL(`${popupPath}?view=sidepanel`) })
+      .then(() => true, () => false);
+  });
+};
+
+const openAppSurface = ({ openMode, tabId, windowId }) => {
   // Only the surface the user chose. Falling back to the other one would
   // open Calendario somewhere they've set it not to open; if this one can't
   // open, the caller falls back to the event's web page instead.
@@ -98,8 +125,5 @@ const openEventInApp = ({ eventId, startMs, openMode, tabId, windowId }) => {
     );
   };
 
-  return run(0).then((opened) => {
-    if (!opened) chrome.storage.local.remove(PENDING_OPEN_EVENT_KEY);
-    return opened;
-  });
+  return run(0);
 };

@@ -7,6 +7,7 @@ import { useSelector } from "react-redux";
 import AlertCircleIcon from "../../../../assets/icons/AlertCircleIcon";
 import CloseSolidIcon from "../../../../assets/icons/CloseSolidIcon";
 import RepeatIcon from "../../../../assets/icons/RepeatIcon";
+import SparkleIcon from "../../../../assets/icons/SparkleIcon";
 import SpinnerIcon from "../../../../assets/icons/SpinnerIcon";
 import TrashIcon from "../../../../assets/icons/TrashIcon";
 import { getEventLeftBorderColorClass } from "../../../../color";
@@ -15,6 +16,7 @@ import { useTranslation } from "../../../../i18n";
 import { formatEventDateTime } from "../../../../utils/timeFormat";
 import AlertOverlay from "../../../common/AlertOverlay";
 import DeleteScopeAlertBody from "../CalendarEventCard/EventCardDetail/parts/DeleteScopeAlertBody";
+import { showAppToast } from "../../../CreateEvent/createEventEvents";
 import { fill } from "../../../CreateEvent/repeatLabels";
 import { deleteSelectedEvents } from "./deleteSelectedEvents";
 import { getSelectionKey } from "./useEventSelection";
@@ -22,7 +24,7 @@ import { noBreak } from "./TimelineCluster";
 
 // Floating at the bottom of the panel while events are selected: how many,
 // and the mouse route to what Delete/Backspace does.
-export const SelectionBar = ({ count, onDelete, onClear }) => {
+export const SelectionBar = ({ count, onDelete, onAsk, onClear }) => {
   const { t } = useTranslation();
 
   return createPortal(
@@ -40,6 +42,17 @@ export const SelectionBar = ({ count, onDelete, onClear }) => {
               {fill(t("selectedEventsCount"), { n: count })}
             </span>
             <span className="mx-1.5 h-3.5 w-px shrink-0 bg-white/25 dark:bg-slate-900/20" />
+            {onAsk && (
+              <button
+                type="button"
+                onClick={onAsk}
+                title={t("askAboutSelectionHint")}
+                className="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-blue-200 hover:bg-white/20 dark:bg-slate-900/10 dark:text-blue-700 dark:hover:bg-slate-900/20"
+              >
+                <SparkleIcon width={13} height={13} />
+                {t("askShort")}
+              </button>
+            )}
             <button
               type="button"
               onClick={onDelete}
@@ -170,11 +183,15 @@ export const BulkDeleteAlert = ({
   const confirm = () => {
     if (isDeleting) return;
     setIsDeleting(true);
-    deleteSelectedEvents(events, { scope, year, month }).finally(() => {
-      setIsDeleting(false);
-      setIsOpen(false);
-      onDeleted();
-    });
+    deleteSelectedEvents(events, { scope, year, month })
+      .then(({ failed }) => {
+        if (failed.length) showAppToast(fill(t("deleteEventsFailed"), { n: failed.length }), "error");
+      })
+      .finally(() => {
+        setIsDeleting(false);
+        setIsOpen(false);
+        onDeleted();
+      });
   };
 
   return (

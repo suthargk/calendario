@@ -97,6 +97,10 @@
       cursor: pointer;
     }
     .open:hover { background: #453fe0; }
+    .actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions .open { margin-top: 0; }
+    .open.secondary { background: rgba(82, 76, 252, 0.1); color: #453fe0; }
+    .open.secondary:hover { background: rgba(82, 76, 252, 0.18); }
     .close:focus-visible, .open:focus-visible { outline: 2px solid #524cfc; outline-offset: 2px; }
     /* Dark theme: applied via the host's data-theme (see applyTheme) rather
        than a prefers-color-scheme media query, so it can follow the app's own
@@ -113,6 +117,8 @@
     :host([data-theme="dark"]) .message { color: #cbd5e1; }
     :host([data-theme="dark"]) .open { background: #6d68ff; }
     :host([data-theme="dark"]) .open:hover { background: #7f7aff; }
+    :host([data-theme="dark"]) .open.secondary { background: rgba(165, 161, 255, 0.14); color: #c7c4ff; }
+    :host([data-theme="dark"]) .open.secondary:hover { background: rgba(165, 161, 255, 0.22); }
     :host([data-theme="dark"]) .close:focus-visible,
     :host([data-theme="dark"]) .open:focus-visible { outline-color: #a5a1ff; }
   `;
@@ -235,12 +241,33 @@
     message.textContent = card.message;
     el.append(head, title, message);
 
+    // Labels come localized from the worker (background/reminderLabels.js);
+    // cards published before that fall back to English.
+    const labels = card.labels || { join: "Join", snooze: "Snooze 5 min", open: "Open event" };
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    el.appendChild(actions);
+
+    const hasJoin = typeof card.joinUrl === "string" && card.joinUrl.startsWith("https://");
+    if (hasJoin) {
+      const join = document.createElement("button");
+      join.type = "button";
+      join.className = "open";
+      join.textContent = labels.join;
+      join.addEventListener("click", () => {
+        window.open(card.joinUrl, "_blank", "noopener");
+        removeCard(el);
+        dismiss(key);
+      });
+      actions.appendChild(join);
+    }
+
     const hasLink = typeof card.link === "string" && card.link.startsWith("https://");
     if (card.eventId || hasLink) {
       const open = document.createElement("button");
       open.type = "button";
-      open.className = "open";
-      open.textContent = "Open event";
+      open.className = hasJoin ? "open secondary" : "open";
+      open.textContent = labels.open;
       open.addEventListener("click", () => {
         // Opens Calendario on this event; only if that can't be done (or
         // this card predates event ids) does it fall back to the event's
@@ -267,8 +294,22 @@
         removeCard(el);
         dismiss(key);
       });
-      el.appendChild(open);
+      actions.appendChild(open);
     }
+
+    // The worker swaps this card for a new one in five minutes; removing it
+    // from storage there also takes it off every other tab.
+    const snooze = document.createElement("button");
+    snooze.type = "button";
+    snooze.className = "open secondary";
+    snooze.textContent = labels.snooze;
+    snooze.addEventListener("click", () => {
+      removeCard(el);
+      chrome.runtime.sendMessage({ type: "CALENDARIO_SNOOZE_REMINDER", key }, () => {
+        void chrome.runtime.lastError;
+      });
+    });
+    actions.appendChild(snooze);
     return el;
   };
 

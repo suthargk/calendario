@@ -9,9 +9,11 @@ import { truncateText } from "../../../../utils";
 import { bgLinearGradientColor, borderColor, getEventLeftBorderColorClass, outlineColor } from "../../../../color";
 import CalendarInfoSection from "./CalendarInfoSection";
 import EventCardDetail from "./EventCardDetail";
+import { eventMenuHandler } from "./EventCardDetail/parts/eventMenuRequest";
 import EventCardCalendarAttendeesRow from "./parts/EventCardCalendarAttendeesRow";
 import EventCardHeaderRow from "./parts/EventCardHeaderRow";
 import EventCardOngoingBanner from "./parts/EventCardOngoingBanner";
+import EventCardOtherAccountRsvps, { answerableCopies, selfEmail } from "./parts/EventCardOtherAccountRsvps";
 import EventCardRsvpPrompt from "./parts/EventCardRsvpPrompt";
 import { PopupHeader, SelectedEventFrame } from "./parts/PopupParts";
 import useEventCardRsvp from "./parts/useEventCardRsvp";
@@ -72,14 +74,32 @@ const CalendarEventCard = ({
     dispatch,
   });
 
-  const rsvpSection = rsvp.isAttendee && (
+  // Other connected accounts invited to this meeting answer from their own
+  // rows; with more than one row, each says which account it is.
+  const hasOtherRsvps = answerableCopies(event).length > 0;
+  const ownRsvpRow = rsvp.isAttendee && (
     <EventCardRsvpPrompt
       hasResponded={rsvp.hasResponded}
       rsvpRowTheme={rsvp.rsvpRowTheme}
       rsvpStatusLabel={rsvp.rsvpStatusLabel}
       rsvpStatusDescription={rsvp.rsvpStatusDescription}
+      accountLabel={hasOtherRsvps ? selfEmail(attendees) : undefined}
       onOpen={() => rsvp.setIsRsvpOverlayOpen(true)}
     />
+  );
+  const rsvpSection = hasOtherRsvps ? (
+    <div className="space-y-2">
+      {ownRsvpRow}
+      <EventCardOtherAccountRsvps
+        event={event}
+        currentYear={currentYear}
+        currentMonth={currentMonth}
+        setIsEventSectionLoading={setIsEventSectionLoading}
+        dispatch={dispatch}
+      />
+    </div>
+  ) : (
+    ownRsvpRow
   );
 
   const rsvpOverlay = (
@@ -120,7 +140,7 @@ const CalendarEventCard = ({
     );
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" onContextMenu={eventMenuHandler(event)}>
         <PopupHeader
           provider={provider}
           summary={summary}
@@ -145,6 +165,8 @@ const CalendarEventCard = ({
   return (
     <motion.button
       onClick={() => handleEventOpen(event.id)}
+      // Right-click: open the card (if it isn't) and its "More" menu.
+      onContextMenu={eventMenuHandler(event, isOpen ? undefined : () => handleEventOpen(event.id))}
       className={`w-full text-left p-4 block rounded-xl space-y-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outlineColor[accentColor].dark} ${outlineColor[accentColor].darkMode.dark} bg-gradient-to-b ${bgLinearGradientColor[color]} border ${borderColor[color].light} border-l-4 ${leftBorderColorClass} dark:from-slate-800 dark:to-slate-800 dark:border-slate-700 transition-opacity duration-300 ${
         timing.isFinished ? "opacity-50" : ""
       }`}

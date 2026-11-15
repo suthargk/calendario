@@ -119,6 +119,9 @@ const CreateEventHost = ({
   // A time range picked by dragging on the day timeline, or null for the
   // default (see openCreateEventWithRange).
   const [openedRange, setOpenedRange] = useState(null);
+  // Fields to start a new event with (a template, or text sent from the
+  // right-click menu / address bar) — see applyPrefill in createEventForm.js.
+  const [prefill, setPrefill] = useState(null);
   // The last calendar the user picked, read fresh from storage each time the
   // sheet opens (see CalendarView, which writes it back on Done) so the
   // sheet reopens on it — even after the whole popup was closed and reopened.
@@ -153,7 +156,10 @@ const CreateEventHost = ({
       setPreferredCalendar(stored);
       setOpenedOnDate(currentFullDate);
       setOpenedRange(range);
-      setEditState(null);
+      setPrefill(event.detail?.prefill ?? null);
+      // Ask's "Edit details": a new event already filled in.
+      const seedForm = event.detail?.seedForm ?? null;
+      setEditState(seedForm ? { status: "ready", mode: "seed", event: { id: `seed-${Date.now()}` }, initialForm: seedForm } : null);
       setEventSwitch(null);
       const isTask = event.detail?.kind === "task" && hasTaskTargets;
       setKind(isTask ? "task" : "event");
@@ -194,7 +200,7 @@ const CreateEventHost = ({
   // preview of its body), so the sheet opens on a loading state while the
   // full event is fetched, and the form is filled from that. `mode` is
   // "edit", or "duplicate" for a new event seeded from this one.
-  const loadEditEvent = useCallback(async (event, mode = "edit") => {
+  const loadEditEvent = useCallback(async (event, mode = "edit", prepareForm = null) => {
     setEditState({ status: "loading", event, mode });
     try {
       const full = await fetchEventForEdit({
@@ -211,8 +217,12 @@ const CreateEventHost = ({
               findCalendarAccount(calendarAccounts, event.provider, event.accountId),
             )
           : createFormFromEvent(event, full);
+      // Ask's "Edit details" opens the edit sheet with its changes already
+      // laid over the form (initialForm stays the event as it is, so saving
+      // sends exactly those changes).
+      const seedForm = prepareForm && mode === "edit" ? prepareForm(initialForm) : null;
       setEditState((current) =>
-        current?.event === event ? { status: "ready", event, full, initialForm, mode } : current,
+        current?.event === event ? { status: "ready", event, full, initialForm, seedForm, mode } : current,
       );
     } catch (error) {
       console.log("Unable to load event for editing:", error);
@@ -226,7 +236,7 @@ const CreateEventHost = ({
       if (!event || !findCalendarAccount(calendarAccounts, event.provider, event.accountId)) return;
       setKind("event");
       setIsOpen(true);
-      loadEditEvent(event);
+      loadEditEvent(event, "edit", e.detail?.prepareForm || null);
     };
     const handleOpenDuplicate = (e) => {
       const event = e.detail?.event;
@@ -317,6 +327,7 @@ const CreateEventHost = ({
         onSaved={handleSaved}
         selectedDate={openedOnDate}
         initialRange={openedRange}
+        prefill={prefill}
         preferredCalendar={preferredCalendar}
         calendarAccounts={calendarAccounts}
         confirmedEventList={confirmedEventList}

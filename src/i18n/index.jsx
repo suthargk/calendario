@@ -1,5 +1,35 @@
 import { useEffect, useState } from "react";
 
+import aiEn from "./locales/aiEn";
+import extrasEn from "./locales/extrasEn";
+import extrasEs from "./locales/extrasEs";
+import extrasFr from "./locales/extrasFr";
+import extrasDe from "./locales/extrasDe";
+import extrasPt from "./locales/extrasPt";
+import extrasIt from "./locales/extrasIt";
+import extrasTr from "./locales/extrasTr";
+import extrasJa from "./locales/extrasJa";
+import extrasKo from "./locales/extrasKo";
+import extrasZhCN from "./locales/extrasZhCN";
+import extrasHi from "./locales/extrasHi";
+import extrasTa from "./locales/extrasTa";
+import extrasTe from "./locales/extrasTe";
+import extrasBn from "./locales/extrasBn";
+import extrasAr from "./locales/extrasAr";
+import aiHi from "./locales/aiHi";
+import aiEs from "./locales/aiEs";
+import aiFr from "./locales/aiFr";
+import aiDe from "./locales/aiDe";
+import aiPt from "./locales/aiPt";
+import aiIt from "./locales/aiIt";
+import aiTr from "./locales/aiTr";
+import aiTa from "./locales/aiTa";
+import aiTe from "./locales/aiTe";
+import aiBn from "./locales/aiBn";
+import aiJa from "./locales/aiJa";
+import aiKo from "./locales/aiKo";
+import aiZhCN from "./locales/aiZhCN";
+import aiAr from "./locales/aiAr";
 import accountsAr from "./locales/accountsAr";
 import accountsBn from "./locales/accountsBn";
 import accountsDe from "./locales/accountsDe";
@@ -123,29 +153,30 @@ export const languageOptions = [
 // search strings added after the base was written) and createEvent<Lang>.js
 // (the create-event sheet), then accounts<Lang>.js (connecting multiple
 // accounts per provider) and timeline<Lang>.js (the day timeline's options
-// and extras), then tasks<Lang>.js (the Tasks tab). pt/it get their own
+// and extras), then tasks<Lang>.js (the Tasks tab), then ai<Lang>.js (Ask,
+// the AI assistant). pt/it get their own
 // rather than inheriting Spanish.
-const en = { ...enCore, ...enExtra, ...createEventEn, ...accountsEn, ...timelineEn, ...tasksEn };
-const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi, ...accountsHi, ...timelineHi, ...tasksHi };
-const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr, ...accountsFr, ...timelineFr, ...tasksFr };
-const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe, ...accountsDe, ...timelineDe, ...tasksDe };
+const en = { ...enCore, ...enExtra, ...createEventEn, ...accountsEn, ...timelineEn, ...tasksEn, ...aiEn, ...extrasEn };
+const hi = { ...hiCore, ...hiExtra, ...moreHi, ...createEventHi, ...accountsHi, ...timelineHi, ...tasksHi, ...aiHi, ...extrasHi };
+const fr = { ...frCore, ...frExtra, ...moreFr, ...createEventFr, ...accountsFr, ...timelineFr, ...tasksFr, ...aiFr, ...extrasFr };
+const de = { ...deCore, ...deExtra, ...moreDe, ...createEventDe, ...accountsDe, ...timelineDe, ...tasksDe, ...aiDe, ...extrasDe };
 
 const translations = {
   en,
   hi,
-  es: { ...es, ...moreEs, ...createEventEs, ...accountsEs, ...timelineEs, ...tasksEs },
+  es: { ...es, ...moreEs, ...createEventEs, ...accountsEs, ...timelineEs, ...tasksEs, ...aiEs, ...extrasEs },
   fr,
   de,
-  pt: { ...pt, ...morePt, ...createEventPt, ...accountsPt, ...timelinePt, ...tasksPt },
-  it: { ...it, ...moreIt, ...createEventIt, ...accountsIt, ...timelineIt, ...tasksIt },
-  tr: { ...tr, ...moreTr, ...createEventTr, ...accountsTr, ...timelineTr, ...tasksTr },
-  ta: { ...ta, ...moreTa, ...createEventTa, ...accountsTa, ...timelineTa, ...tasksTa },
-  te: { ...te, ...moreTe, ...createEventTe, ...accountsTe, ...timelineTe, ...tasksTe },
-  bn: { ...bn, ...moreBn, ...createEventBn, ...accountsBn, ...timelineBn, ...tasksBn },
-  ja: { ...ja, ...moreJa, ...createEventJa, ...accountsJa, ...timelineJa, ...tasksJa },
-  ko: { ...ko, ...moreKo, ...createEventKo, ...accountsKo, ...timelineKo, ...tasksKo },
-  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN, ...accountsZhCN, ...timelineZhCN, ...tasksZhCN },
-  ar: { ...ar, ...moreAr, ...createEventAr, ...accountsAr, ...timelineAr, ...tasksAr },
+  pt: { ...pt, ...morePt, ...createEventPt, ...accountsPt, ...timelinePt, ...tasksPt, ...aiPt, ...extrasPt },
+  it: { ...it, ...moreIt, ...createEventIt, ...accountsIt, ...timelineIt, ...tasksIt, ...aiIt, ...extrasIt },
+  tr: { ...tr, ...moreTr, ...createEventTr, ...accountsTr, ...timelineTr, ...tasksTr, ...aiTr, ...extrasTr },
+  ta: { ...ta, ...moreTa, ...createEventTa, ...accountsTa, ...timelineTa, ...tasksTa, ...aiTa, ...extrasTa },
+  te: { ...te, ...moreTe, ...createEventTe, ...accountsTe, ...timelineTe, ...tasksTe, ...aiTe, ...extrasTe },
+  bn: { ...bn, ...moreBn, ...createEventBn, ...accountsBn, ...timelineBn, ...tasksBn, ...aiBn, ...extrasBn },
+  ja: { ...ja, ...moreJa, ...createEventJa, ...accountsJa, ...timelineJa, ...tasksJa, ...aiJa, ...extrasJa },
+  ko: { ...ko, ...moreKo, ...createEventKo, ...accountsKo, ...timelineKo, ...tasksKo, ...aiKo, ...extrasKo },
+  "zh-CN": { ...zhCN, ...moreZhCN, ...createEventZhCN, ...accountsZhCN, ...timelineZhCN, ...tasksZhCN, ...aiZhCN, ...extrasZhCN },
+  ar: { ...ar, ...moreAr, ...createEventAr, ...accountsAr, ...timelineAr, ...tasksAr, ...aiAr, ...extrasAr },
 };
 
 export const getCurrentLanguage = () => {

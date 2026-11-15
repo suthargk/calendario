@@ -93,7 +93,9 @@ export default function useRescheduleEvent() {
         calendarId: event.calendarId || "primary",
         provider: event.provider,
         accountId: event.accountId,
-      }).then(() => fetchEventsAPI(day.year(), day.month()));
+      })
+        .catch((error) => console.log("Unable to undo the copy:", error))
+        .finally(() => fetchEventsAPI(day.year(), day.month()));
       return;
     }
     if (toast?.kind !== "saved") return;

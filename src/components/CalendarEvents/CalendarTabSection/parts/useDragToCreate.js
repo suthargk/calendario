@@ -428,6 +428,7 @@ export default function useDragToCreate({
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || !store.get()) return;
+      event.preventDefault();
       clearTimeout(lingerTimer.current);
       // Still settling: it never reached the sheet, so Escape drops it.
       clearTimeout(pendingCommit.current?.timer);

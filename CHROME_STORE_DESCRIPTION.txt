@@ -1,110 +1,103 @@
-Calendario — Google, Outlook & Zoom calendars in one fast popup
+Calendario: Google, Outlook & Zoom calendars, tasks and a free AI assistant in one popup
 
-Stop switching tabs to check your schedule. Calendario merges your Google Calendar, Outlook / Microsoft 365 calendar and Zoom meetings into one fast popup (or side panel) in your browser. See your day on a live timeline, join a call, create events and get reminded on whatever page you're on, without opening any calendar app.
+Stop switching tabs to check your schedule. Calendario brings your Google Calendar, Outlook / Microsoft 365 calendar, Zoom meetings and to-dos into one fast popup or side panel. See your day on a live timeline, join calls in one click, and just type what you want: "lunch with Sam Friday at 1", "move standup to 10", "find 30 minutes tomorrow". Calendario does the rest.
+
+━━━━━━━━━━━━━━━━━━━━
+✨ ASK: YOUR CALENDAR, IN PLAIN WORDS
+━━━━━━━━━━━━━━━━━━━━
+• Type a request and Ask turns it into action. Create, move, shorten or cancel events, invite people, accept or decline invites, add tasks, or change a setting.
+• Ask questions too: "What's next?", "Who's coming?", "When am I free on Monday?"
+• Find a time that works. Ask checks your calendars and, where they're shared with you, your guests' busy times.
+• Bigger changes are shown for you to confirm first, and anything Ask does can be undone.
+• Free to use with Calendario AI, with nothing to set up. Or bring your own Claude, ChatGPT, Gemini or Grok key, or run Gemini Nano privately on your device.
+• Ask never sees your events. Only what you type is sent, and Calendario finds the matching events on your device.
 
 ━━━━━━━━━━━━━━━━━━━━
 🔗 ALL YOUR CALENDARS, TOGETHER
 ━━━━━━━━━━━━━━━━━━━━
-• Connect Google Calendar, Outlook / Microsoft 365 and Zoom. Use one, two or all three at the same time.
-• Every event from every account is merged into one chronologically sorted view, each marked with its provider icon.
-• Turn individual calendars on or off per account (a shared "Family" or "Team" calendar, not just your primary one).
-• "Last synced" status and a one-tap "Sync Now" on every account, plus automatic background refresh so new invites and edits show up on their own.
-• Sign in or out of any provider independently, any time, from Settings.
+• Connect Google Calendar, Outlook / Microsoft 365 and Zoom, including several Google and Outlook accounts at once.
+• Every event from every account appears in one view, each marked with its provider.
+• Invited on two of your own accounts? You see the meeting once, and can reply for each account right on the card.
+• Turn individual calendars on or off per account (a shared "Family" or "Team" calendar, not just your main one).
+• Automatic background sync, plus a one-tap "Sync now".
 
 ━━━━━━━━━━━━━━━━━━━━
 🕐 TIMELINE VIEW: YOUR DAY, HOUR BY HOUR
 ━━━━━━━━━━━━━━━━━━━━
-• See meetings laid out where they actually sit in your day, with a live red "Now" line showing the current time.
-• Overlapping meetings sit side by side instead of hiding behind each other.
-• Scrolled away? A "Jump to now" pill takes you straight back.
-• Colour-coded event cards with provider icons, in light and dark mode.
-• Prefer a simple list? Switch Timeline view off in Settings for a clean agenda with "Starts in 23m" badges, progress on live meetings and a one-tap Join button.
+• Meetings sit where they actually fall in your day, with a live "Now" line.
+• Show 1, 2 or 3 days side by side when there's room.
+• Drag an event to move it, or drag its edge to change its length. Hold Alt/⌥ while dragging to copy it.
+• Drag across empty time to create an event, or click a "30m free" gap to fill it.
+• Right-click any event for a quick menu: edit, duplicate, copy link, move to another calendar, Ask about it, or delete.
+• Cmd/Ctrl-click to select several events and delete them together.
+• Holidays and all-day events sit in an "All day" row at the top.
+• Shade your working hours, show buffer time before meetings, and flag back-to-back events with no break.
+• Colour events by event or by calendar, zoom the hour height, and add a second time zone down the side.
+• Prefer a list? Switch Timeline view off for a clean agenda with "Starts in 23m" badges and a one-tap Join button.
 
 ━━━━━━━━━━━━━━━━━━━━
-📅 JUMP TO ANY DATE
+✅ TASKS NEXT TO YOUR MEETINGS
 ━━━━━━━━━━━━━━━━━━━━
-• A week strip at the top with coloured dots showing which days have events.
-• A month picker with a Today shortcut and previous / next arrows.
-• Switch between Meetings and Holidays, and see national holidays right alongside your events.
+• Connect Google Tasks or Microsoft To Do and see what's due beside your schedule.
+• Overdue, upcoming and no-date groups. Tick tasks off, add new ones, set due dates, and search and sort.
 
 ━━━━━━━━━━━━━━━━━━━━
-🔍 RICH EVENT DETAILS
+📊 INSIGHTS AND SHARING YOUR FREE TIME
 ━━━━━━━━━━━━━━━━━━━━
-Tap any event to expand it in place, without losing your spot in the day:
-• Calendar and account, start and end time, reminder lead time and organizer.
-• Description, date, duration and location, with a map-friendly display.
-• One-tap Join for video calls. Google Meet, Microsoft Teams and Zoom links are detected automatically.
-• The full attendee list with each person's response (accepted / declined / tentative / no reply).
-• File attachments, downloadable directly.
-• "Expand multiple events" (optional) keeps several cards open at once.
+• A weekly view of your time: hours in meetings, free time, focus blocks, your busiest day, and who you meet most.
+• "Share your free times": pick which days to share, see each day's free time at a glance, and copy a ready-to-paste list (with your time zone) for an email or chat.
+• Everything is worked out on your device.
 
 ━━━━━━━━━━━━━━━━━━━━
-✅ RESPOND AND MANAGE WITHOUT LEAVING THE POPUP
+➕ CREATE EVENTS FASTER
 ━━━━━━━━━━━━━━━━━━━━
-• Accept, decline or mark yourself tentative on any invite. It syncs straight back to Google or Outlook.
-• Copy an event's shareable link in one click.
-• Open the event in Google Calendar or Outlook on the web if you need to edit it there.
-• Delete an event, choosing between a single occurrence or a whole recurring series.
-
-━━━━━━━━━━━━━━━━━━━━
-➕ CREATE EVENTS AND TASKS
-━━━━━━━━━━━━━━━━━━━━
-• Tap + for a full event composer, with Event and Task tabs.
-• Drag across the timeline to pick a time range. A dashed selection with handles and live start, end and duration labels shows exactly what you're booking.
-• Choose which calendar and account the event goes into.
-• Location field with place suggestions from Google Places and a map shortcut.
-• All-day toggle, start and end date and time, and any time zone (search by city, zone name or GMT offset).
-• Conflict warning: "Overlaps with other events" lists exactly what clashes, with a "Find a time" shortcut and a day preview so you never double-book.
-• Repeat daily, weekly, monthly, yearly or every weekday, or build a custom recurrence with an end date or occurrence count.
-• Add a Google Meet or Microsoft Teams link with one toggle.
-• Invite guests by name or email and mark guests optional.
-• Add attachments and write a rich description (bold, italic, underline, lists and links).
-• Custom reminders, so you decide how far ahead each one fires.
-
-━━━━━━━━━━━━━━━━━━━━
-⌘K SEARCH AND FILTERS
-━━━━━━━━━━━━━━━━━━━━
-• Press ⌘K (Ctrl+K) and search every connected calendar at once.
-• Quick filters: Today, Tomorrow, This week, Next week, Meetings and Attachments.
-• Suggestions drawn from your own events, with provider icons.
-• Type naturally, like "meetings tomorrow evening", and Calendario turns it into filters.
-• Stack filters as removable chips (date range, time of day, duration, people, status and more), with a badge counting the active filters.
-• A summary shows how many accounts and calendars were searched and how many events matched, with results grouped by day.
-• Keyboard-first: arrow keys to navigate, Enter to select, Esc to close.
+• A full event form: calendar and account, location with place suggestions, all-day, any time zone, repeat rules, Google Meet or Microsoft Teams links, guests (including optional ones), attachments, rich notes and custom reminders.
+• See guests' busy times while you pick a slot, plus a warning before you double-book.
+• Save any event as a template and reuse it in one tap.
+• Google Workspace: create Focus time and Out of office blocks that can decline new invitations automatically.
+• Select text on any web page, right-click and choose "Add to Calendario" to turn it into an event.
+• Type "cal" and a space in the address bar to add an event straight from there.
 
 ━━━━━━━━━━━━━━━━━━━━
 🔔 REMINDERS THAT ACTUALLY REACH YOU
 ━━━━━━━━━━━━━━━━━━━━
-• When a reminder is due, a popup and a chime appear on the page you're on, with a one-click "Open event" button.
-• Turn reminders on or off, and set them to auto-close after a set time or never.
-• The toolbar icon shows the start time of your next event today, or "NOW" the moment a meeting begins. Glance at your browser bar instead of opening anything.
-• The toolbar badge updates through the day and follows your 12-hour or 24-hour setting.
+• When a meeting is about to start, a reminder appears on the page you're on, with Join, Open event and Snooze 5 min buttons.
+• Desktop notifications with the same Join and Snooze buttons.
+• The toolbar icon shows when your next event starts, or "NOW" when one begins.
+
+━━━━━━━━━━━━━━━━━━━━
+🔍 SEARCH EVERYTHING
+━━━━━━━━━━━━━━━━━━━━
+• Press ⌘K (Ctrl+K on Windows) to search every connected calendar at once.
+• Type naturally, like "meetings tomorrow evening", or stack filters for dates, time of day, people, duration and status.
+• Fully keyboard-driven: arrow keys, Enter and Esc.
 
 ━━━━━━━━━━━━━━━━━━━━
 🪟 POPUP, SIDE PANEL OR FLOATING LAUNCHER
 ━━━━━━━━━━━━━━━━━━━━
-• Choose whether the toolbar icon opens a popup or a side panel that stays open next to the page you're working on.
-• An optional floating launcher icon on web pages opens Calendario in one click. You can drag it where you like and exclude any websites.
+• Open Calendario as a popup, or as a side panel that stays open next to your work.
+• An optional floating launcher on web pages, which you can move or hide on chosen sites.
 
 ━━━━━━━━━━━━━━━━━━━━
 🎨 MAKE IT YOURS
 ━━━━━━━━━━━━━━━━━━━━
-• System, Light or Dark theme with 7 accent colours.
-• Timeline view toggle with a live animated preview.
-• 12-hour or 24-hour time, with an optional live clock next to Today.
+• System, Light or Dark theme, with 7 accent colours.
+• 12-hour or 24-hour time, and an optional live clock.
 • Available in 15 languages: English, Hindi, Spanish, French, German, Portuguese, Italian, Turkish, Tamil, Telugu, Bengali, Japanese, Korean, Simplified Chinese and Arabic.
 
 ━━━━━━━━━━━━━━━━━━━━
 🔒 BUILT WITH YOUR PRIVACY IN MIND
 ━━━━━━━━━━━━━━━━━━━━
-• Calendario talks directly to Google's, Microsoft's and Zoom's own APIs. There is no third-party server in between reading your calendar.
-• Sign in or out of any provider independently, any time, from Settings.
+• Your calendars and tasks go straight between your browser and Google, Microsoft or Zoom. No Calendario server reads or stores them.
+• Ask sends only what you type (with today's date and your time zone), never your events, guests or notes. With Calendario AI it goes through Calendario's server to Google Gemini, and Calendario doesn't keep it. With your own key it goes directly to that AI company. With Gemini Nano, nothing leaves your device.
+• Insights and free-time sharing are calculated on your device.
 
 ━━━━━━━━━━━━━━━━━━━━
 ℹ️ WHY CALENDARIO ASKS FOR THESE PERMISSIONS
 ━━━━━━━━━━━━━━━━━━━━
-• Sign-in and calendar access: to read and update your events with Google, Microsoft and Zoom. Only the accounts you connect are used.
-• Access to web pages: only to show the in-page reminder popup and the optional floating launcher. Calendario does not read or collect the content of the pages you visit.
-• Notifications and alarms: to deliver reminders on time and update the toolbar badge.
+• Sign-in and calendar access: to read and update your events and tasks with Google, Microsoft and Zoom. Only the accounts you connect are used.
+• Access to web pages: only to show the in-page reminder and the optional floating launcher. Calendario doesn't read or collect what's on the pages you visit.
+• Right-click menu: adds "Add to Calendario" when you select text. Only the text you select is used, and only when you click it.
+• Notifications and alarms: to deliver reminders on time and keep the toolbar badge up to date.
 
-Whether you're juggling a personal Gmail calendar, a work Outlook calendar, Zoom meetings, or all of them, Calendario keeps you on schedule without the tab-switching.
+Whether you're juggling a personal Gmail calendar, a work Outlook calendar, Zoom meetings and a to-do list, Calendario keeps it all in one place, one click away.

@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Reuniões do Google, Outlook e Zoom em um só lugar. Veja a próxima reunião, crie eventos e entre em chamadas pela barra do navegador.",
+    "message": "Todas as suas agendas Google, Outlook e Zoom em um pop-up. Assistente de IA grátis, tarefas, lembretes e entrar com um clique.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Adicionar ao Calendario",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Pergunte ao Calendario, por exemplo: almoço com Sam amanhã à 1",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Perguntar ao Calendario: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

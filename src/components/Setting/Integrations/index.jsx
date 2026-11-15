@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 
 import ShieldIcon from "../../../assets/icons/ShieldIcon";
 import { useTranslation } from "../../../i18n";
+import AiAssistantCard from "./parts/AiAssistantCard";
 import ProviderRow from "./parts/ProviderRow";
 
 // The Integrations tab, grouped by what a provider brings: calendars (Google,
@@ -58,6 +59,8 @@ const Integrations = ({ tabActive, onOpenProvider }) => {
           </div>
         </section>
       ))}
+
+      <AiAssistantCard />
 
       {/* Calendario has no server of its own: events go straight between
           the browser and each provider's API (see store/services). */}

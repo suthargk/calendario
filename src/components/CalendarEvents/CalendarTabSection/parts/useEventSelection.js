@@ -25,8 +25,8 @@ let lastContextMenuToggle = -Infinity;
 // Cmd-click or Ctrl-click toggles an event in or out of the selection instead
 // of opening it. On macOS Ctrl-click is the right-click gesture, so it usually
 // arrives as `contextmenu` — and a click may or may not follow it, which then
-// mustn't toggle a second time.
-export const getSelectableClickHandlers = (onToggle, onClick) => ({
+// mustn't toggle a second time. Any other right-click goes to `onMenu`.
+export const getSelectableClickHandlers = (onToggle, onClick, onMenu) => ({
   onClick: (e) => {
     if (e.metaKey || e.ctrlKey) {
       e.preventDefault();
@@ -38,7 +38,10 @@ export const getSelectableClickHandlers = (onToggle, onClick) => ({
     onClick?.(e);
   },
   onContextMenu: (e) => {
-    if (!IS_MAC || !e.ctrlKey) return;
+    if (!IS_MAC || !e.ctrlKey) {
+      onMenu?.(e);
+      return;
+    }
     e.preventDefault();
     lastContextMenuToggle = e.timeStamp;
     onToggle();
@@ -118,7 +121,10 @@ export default function useEventSelection({ eventList, dayKey, scopeRef }) {
 
     const onKeyDown = (e) => {
       if (isConfirmOpen) {
-        if (e.key === "Escape") setIsConfirmOpen(false);
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setIsConfirmOpen(false);
+        }
         return;
       }
       const target = e.target;
@@ -131,6 +137,7 @@ export default function useEventSelection({ eventList, dayKey, scopeRef }) {
         e.preventDefault();
         setIsConfirmOpen(true);
       } else if (e.key === "Escape") {
+        e.preventDefault();
         clear();
       }
     };

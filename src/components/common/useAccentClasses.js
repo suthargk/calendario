@@ -30,6 +30,8 @@ export default function useAccentClasses() {
     // Faint wash + border for a highlighted (selected / focused) box.
     tint: `${tint.light} ${tint.darkMode.dark}`,
     border: `${border.light} ${border.darkMode.dark}`,
+    // The accent at full strength as a border: a selected radio's ring.
+    borderStrong: `${border.dark} ${border.darkMode.dark}`,
     text: `${text.dark} ${text.darkMode.dark}`,
     focus: `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${outline.dark} ${outline.darkMode.dark}`,
   };

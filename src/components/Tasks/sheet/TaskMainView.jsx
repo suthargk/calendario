@@ -14,6 +14,7 @@ import TaskIcon from "../../../assets/icons/TaskIcon";
 import { bgColor } from "../../../color";
 import Tab from "../../CalendarEvents/CalendarTabSection/Tab";
 import useAccentClasses from "../../common/useAccentClasses";
+import Checkbox from "../../common/Checkbox";
 import { useCreateEvent } from "../../CreateEvent/CreateEventContext";
 import DatePopover from "../../CreateEvent/parts/DatePopover";
 import { SwitchFields } from "../../CreateEvent/parts/SheetFrame";
@@ -345,12 +346,10 @@ const SubtasksCard = () => {
       <ul className="space-y-0.5">
         {form.subtasks.map((item, index) => (
           <li key={item.id || `new-${index}`} className="group flex items-center gap-2.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!!item.completed}
-              onChange={(e) => dispatch({ type: "updateSubtask", index, patch: { completed: e.target.checked } })}
-              aria-label={fillText(t("markTaskComplete"), { title: item.title })}
-              className="h-4 w-4 shrink-0 rounded border-gray-300 accent-current"
+              onChange={(completed) => dispatch({ type: "updateSubtask", index, patch: { completed } })}
+              label={fillText(t("markTaskComplete"), { title: item.title })}
             />
             <input
               value={item.title}

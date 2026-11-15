@@ -125,6 +125,7 @@ const PersonTokenInput = ({ values, onChange, people, placeholder, focusRingClas
               remove(values[values.length - 1]);
             } else if (e.key === "Escape" && draft) {
               // Clears the box first; a second Escape closes the sheet.
+              e.preventDefault();
               e.stopPropagation();
               setDraft("");
             }

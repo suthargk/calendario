@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "在一处查看 Google、Outlook 和 Zoom 会议。直接从浏览器工具栏查看下一场会议、创建日程并加入通话。",
+    "message": "Google、Outlook 和 Zoom 日历尽在一个弹窗。免费 AI 助手、任务、提醒，一键加入会议。",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "添加到 Calendario",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "问 Calendario，例如：明天 1 点和 Sam 吃午饭",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "问 Calendario：<match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

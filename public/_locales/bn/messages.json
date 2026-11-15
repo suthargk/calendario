@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google, Outlook ও Zoom মিটিং এক জায়গায়। পরবর্তী মিটিং দেখুন, ইভেন্ট তৈরি করুন এবং ব্রাউজার টুলবার থেকে কলে যোগ দিন।",
+    "message": "আপনার সব Google, Outlook ও Zoom ক্যালেন্ডার এক পপআপে। বিনামূল্যে AI সহকারী, টাস্ক, রিমাইন্ডার ও এক ক্লিকে যোগদান।",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendario-তে যোগ করুন",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario-কে জিজ্ঞাসা করুন, যেমন: কাল ১টায় স্যামের সাথে লাঞ্চ",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario-কে জিজ্ঞাসা: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

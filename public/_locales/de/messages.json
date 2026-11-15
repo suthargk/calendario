@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google-, Outlook- und Zoom-Termine an einem Ort. Nächsten Termin sehen, Events erstellen und Anrufen direkt beitreten.",
+    "message": "Alle Google-, Outlook- und Zoom-Kalender in einem Pop-up. Kostenloser KI-Assistent, Aufgaben, Erinnerungen, Beitritt per Klick.",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Zu Calendario hinzufügen",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario fragen, zum Beispiel: Mittagessen mit Sam morgen um 13 Uhr",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario fragen: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

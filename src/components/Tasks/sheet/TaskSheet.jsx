@@ -159,6 +159,7 @@ const TaskSheetContent = ({ task, selectedDate, initialTitle = "", isSwitch = fa
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         escapeRef.current();
       }

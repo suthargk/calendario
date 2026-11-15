@@ -4,7 +4,25 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Google・Outlook・Zoom の会議を一か所で確認。次の予定をチェックし、イベントを作成し、ツールバーからそのまま通話に参加できます。",
+    "message": "Google・Outlook・Zoom のカレンダーをひとつのポップアップに。無料の AI アシスタント、タスク、リマインダー、ワンクリック参加。",
     "description": "Short description shown on the Chrome Web Store (max 132 characters)"
+  },
+  "contextMenuAdd": {
+    "message": "Calendario に追加",
+    "description": "Right-click menu item that sends the selected text to Calendario"
+  },
+  "omniboxDefault": {
+    "message": "Calendario に話しかける（例: 明日13時にサムとランチ）",
+    "description": "Address-bar hint after typing the 'cal' keyword"
+  },
+  "omniboxSuggestion": {
+    "message": "Calendario に聞く: <match>$TEXT$</match>",
+    "description": "Address-bar suggestion showing what will be sent to Calendario",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "lunch with Sam tomorrow at 1"
+      }
+    }
   }
 }

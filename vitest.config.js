@@ -10,5 +10,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.js"],
+    // A local .env.local may point at the Calendario AI proxy; tests run as a
+    // build without it (calendario.test.js stubs its own URL).
+    env: { VITE_CALENDARIO_AI_URL: "" },
   },
 });

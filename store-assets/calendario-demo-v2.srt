@@ -1,0 +1,119 @@
+1
+00:00:00,920 --> 00:00:01,898
+Meet Calendario.
+
+2
+00:00:01,898 --> 00:00:08,010
+Your Google, Outlook and Zoom calendars, your tasks, and an AI assistant, one click away in Chrome.
+
+3
+00:00:09,640 --> 00:00:13,834
+Click the toolbar icon, and your whole day opens on a live timeline.
+
+4
+00:00:13,834 --> 00:00:19,940
+Meetings from every account sit together, with a line for right now, and the free time in between.
+
+5
+00:00:20,630 --> 00:00:24,920
+Click a meeting to see who's coming and where it is, and join the call in one click.
+
+6
+00:00:26,300 --> 00:00:30,160
+Invites you haven't answered can be accepted or declined right here.
+
+7
+00:00:33,370 --> 00:00:39,290
+Right-click any event to edit it, duplicate it, copy its link, move it to another calendar, or delete it.
+
+8
+00:00:39,940 --> 00:00:40,983
+Need to reschedule?
+
+9
+00:00:40,983 --> 00:00:42,520
+Just drag it to a new time.
+
+10
+00:00:47,710 --> 00:00:48,432
+Or just ask.
+
+11
+00:00:48,432 --> 00:00:51,800
+Press Command J, and type what you want in plain words.
+
+12
+00:00:53,320 --> 00:01:00,090
+Calendario turns it into an event, with the time, the guest and a video call, and shows you everything before it's added.
+
+13
+00:01:01,760 --> 00:01:05,429
+It's free with Calendario AI, with no key needed.
+
+14
+00:01:05,429 --> 00:01:11,570
+Or use your own Claude, ChatGPT or Gemini key, or run Gemini Nano on your device.
+
+15
+00:01:13,700 --> 00:01:16,781
+Press Command K to search every calendar at once.
+
+16
+00:01:16,781 --> 00:01:20,490
+Type naturally, or add filters for dates, people and more.
+
+17
+00:01:22,440 --> 00:01:28,940
+The full event form has it all: guests, Meet or Teams links, repeats, reminders, and templates you can reuse.
+
+18
+00:01:28,940 --> 00:01:35,500
+On Google Workspace, you can also block Focus time or Out of office, and decline new invites automatically.
+
+19
+00:01:37,470 --> 00:01:41,643
+Your Google Tasks and Microsoft To Do sit right next to your meetings.
+
+20
+00:01:41,643 --> 00:01:43,550
+Tick them off, or add new ones.
+
+21
+00:01:44,270 --> 00:01:49,000
+Insights shows where your week goes: meeting hours, free time, and focus blocks.
+
+22
+00:01:49,730 --> 00:01:54,740
+And Share free times copies your availability, ready to paste into any email or chat.
+
+23
+00:01:58,270 --> 00:02:03,047
+When a meeting is about to start, a reminder appears on whatever page you're on.
+
+24
+00:02:03,047 --> 00:02:06,750
+Join the call, open the event, or snooze it for five minutes.
+
+25
+00:02:07,970 --> 00:02:09,534
+Found a plan on a web page?
+
+26
+00:02:09,534 --> 00:02:12,430
+Select it, right-click, and add it to Calendario.
+
+27
+00:02:18,730 --> 00:02:24,800
+Make it yours, with light and dark themes, accent colors, a second time zone, and fifteen languages.
+
+28
+00:02:26,670 --> 00:02:27,315
+Calendario.
+
+29
+00:02:27,315 --> 00:02:29,308
+All your calendars, in one popup.
+
+30
+00:02:29,308 --> 00:02:30,890
+Add it to Chrome for free.

@@ -45,6 +45,8 @@ import MeetSection from "../sections/MeetSection";
 import NotificationSection from "../sections/NotificationSection";
 import OutlookReminderSection from "../sections/OutlookReminderSection";
 import TeamsSection from "../sections/TeamsSection";
+import EventTypeSection, { isSpecialEventType } from "../parts/EventTypeSection";
+import TemplatesBar from "../parts/TemplatesBar";
 import TimeField from "../parts/TimeField";
 import useAccentClasses from "../../common/useAccentClasses";
 
@@ -228,6 +230,7 @@ const MainView = () => {
         )}
 
         <SwitchFields switchEntryRef={switchEntryRef} className="space-y-2">
+          {!isEditing && <TemplatesBar />}
           {/* The title is the first thing to fill in, so it takes focus when the
               sheet opens and the whole box lights up in the accent color while
               it has it. A label, so a click anywhere in the box lands in it. */}
@@ -317,7 +320,8 @@ const MainView = () => {
             disabled={isEditing || totalCalendars < 2}
           />
 
-          <LocationField />
+          {!isEditing && <EventTypeSection />}
+          {!isSpecialEventType(form) && <LocationField />}
 
           <CollapsibleCard
             badge
@@ -392,15 +396,15 @@ const MainView = () => {
             {t("additionalDetails")}
           </h3>
           <Stack>
-            {form.provider === "outlook" ? <TeamsSection /> : <MeetSection />}
-            <GuestsSection spacerRef={spacerRef} />
+            {form.provider === "outlook" ? <TeamsSection /> : !isSpecialEventType(form) && <MeetSection />}
+            {!isSpecialEventType(form) && <GuestsSection spacerRef={spacerRef} />}
             {form.provider === "outlook" ? (
               <OutlookReminderSection spacerRef={spacerRef} />
             ) : (
               <NotificationSection spacerRef={spacerRef} />
             )}
-            <DescriptionSection spacerRef={spacerRef} />
-            <AttachmentsSection spacerRef={spacerRef} />
+            {!isSpecialEventType(form) && <DescriptionSection spacerRef={spacerRef} />}
+            {!isSpecialEventType(form) && <AttachmentsSection spacerRef={spacerRef} />}
           </Stack>
 
           {/* Holds the body's height up while a card folds. */}
@@ -415,6 +419,9 @@ const MainView = () => {
           className="mx-3.5 mb-1 rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-600 dark:bg-red-500/10 dark:text-red-400"
         >
           {submitError ? submitError.message || t(submitError.key) : t(formError)}
+          {submitError?.detail && (
+            <span className="mt-0.5 block text-[11px] opacity-80">{submitError.detail}</span>
+          )}
         </p>
       )}
 

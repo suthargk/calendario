@@ -39,6 +39,10 @@ const fetchEventsForOutlookCalendar = async (
     summary: item.subject || "",
     isAllDay: !!item.isAllDay,
     htmlLink: item.webLink,
+    // For the reminder's Join button (meetingLinkOf in notifications.js).
+    joinUrl: item.onlineMeeting?.joinUrl || "",
+    location: item.location?.displayName || "",
+    description: item.bodyPreview || "",
     // Same shape as Google's reminders, so the notification code reads both
     // the same way. Graph has a single reminder per event.
     reminders: {

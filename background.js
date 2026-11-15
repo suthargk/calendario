@@ -47,11 +47,17 @@ importScripts(
   "background/tasksAccess.js",
   "background/badge.js",
   "background/reminderSound.js",
+  "background/reminderLabels.js",
   "background/notifications.js",
   "background/openEvent.js",
   "background/openMode.js",
   "background/sidePanel.js",
+  "background/quickAdd.js",
 );
+
+// Right-click "Add to Calendario" and the "cal" address-bar keyword.
+// Registered at the top level so a woken worker sees the event that woke it.
+setUpQuickAdd();
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
@@ -162,6 +168,14 @@ chrome.runtime.onMessage.addListener((message) => {
 });
 
 chrome.notifications.onClicked.addListener(openReminderEvent);
+chrome.notifications.onButtonClicked.addListener(handleReminderButton);
+
+// "Snooze" on an in-page reminder card (content-script/reminderCards.js).
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "CALENDARIO_SNOOZE_REMINDER" || !message.key) return;
+  snoozeReminder(message.key).then(() => sendResponse({ ok: true }));
+  return true;
+});
 
 // "Open event" on an in-page reminder card (content-script/reminderCards.js).
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
