@@ -11,11 +11,15 @@ import { RequestError, validateAskBody } from "./validate.js";
 //   401 auth · 400 bad_request · 413 too_long · 422 refusal ·
 //   429 quota (this person, `resetsAt`) / busy (everyone) · 502/503 server/busy
 
-// Who may call: the extension (any id — unpacked builds get their own) and
-// the local dev server. The token check is what keeps others out; this only
-// stops other websites from making a signed-in user's browser call it.
+// Who may call: the extension (any id — unpacked builds get their own; Edge
+// calls its extension pages extension://) and the local dev server. The token
+// check is what keeps others out; this only stops other websites from making
+// a signed-in user's browser call it.
 const isAllowedOrigin = (origin) =>
-  !origin || origin.startsWith("chrome-extension://") || /^http:\/\/localhost(:\d+)?$/.test(origin);
+  !origin ||
+  origin.startsWith("chrome-extension://") ||
+  origin.startsWith("extension://") ||
+  /^http:\/\/localhost(:\d+)?$/.test(origin);
 
 const setCors = (req, res) => {
   const origin = req.get("origin");

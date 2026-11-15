@@ -4,6 +4,7 @@ import { defineInt, defineSecret, defineString } from "firebase-functions/params
 import { onRequest } from "firebase-functions/v2/https";
 
 import { createGemini } from "./src/gemini.js";
+import { createFeedbackHandler } from "./src/feedback.js";
 import { createAskHandler } from "./src/handler.js";
 import { createQuota } from "./src/quota.js";
 import { createCallerVerifier } from "./src/verifyCaller.js";
@@ -61,4 +62,15 @@ export const ask = onRequest(
     concurrency: 40,
   },
   (req, res) => getHandler()(req, res),
+);
+
+// The uninstall page's "why did you leave?" answers, saved to Firestore
+// (collection `uninstallFeedback`). See src/feedback.js.
+let feedbackHandler = null;
+export const feedback = onRequest(
+  { region: "us-central1", invoker: "public", memory: "256MiB", timeoutSeconds: 20, maxInstances: 3 },
+  (req, res) => {
+    feedbackHandler ||= createFeedbackHandler({ db: getFirestore(), FieldValue });
+    return feedbackHandler(req, res);
+  },
 );

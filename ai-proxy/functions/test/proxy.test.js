@@ -176,6 +176,11 @@ describe("ask handler", () => {
     const res = await call(setup().handler, { ...good, method: "OPTIONS" });
     assert.equal(res.statusCode, 204);
   });
+  it("lets Edge's extension pages in", async () => {
+    const res = await call(setup().handler, { ...good, headers: { ...good.headers, origin: "extension://abcdef" } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers["Access-Control-Allow-Origin"], "extension://abcdef");
+  });
   it("turns away other websites", async () => {
     const res = await call(setup().handler, { ...good, headers: { ...good.headers, origin: "https://evil.example" } });
     assert.equal(res.statusCode, 403);
@@ -228,5 +233,54 @@ describe("ask handler", () => {
     const res = await call(handler, { ...good, body: { system: "s", messages: [] } });
     assert.equal(res.statusCode, 400);
     assert.equal(taken, 0);
+  });
+});
+
+import { createFeedbackHandler } from "../src/feedback.js";
+
+describe("feedback handler", () => {
+  const fakeStore = () => {
+    const docs = new Map();
+    let auto = 0;
+    const ref = (collection, id) => ({ id: `${collection}/${id ?? `auto${(auto += 1)}`}` });
+    return {
+      docs,
+      collection: (name) => ({ doc: (id) => ref(name, id) }),
+      runTransaction: async (fn) => {
+        const writes = [];
+        await fn({
+          get: async (r) => ({ exists: docs.has(r.id), get: (f) => docs.get(r.id)?.[f] }),
+          set: (r, value) => writes.push([r.id, value]),
+        });
+        writes.forEach(([id, value]) => docs.set(id, { ...docs.get(id), ...value }));
+      },
+    };
+  };
+  const FieldValue = { serverTimestamp: () => "now" };
+  const send = (handler, { origin = "https://www.gauravsuthar.com", body, ip = "1.2.3.4", method = "POST" } = {}) =>
+    call(handler, { method, headers: { origin, "x-forwarded-for": ip }, body });
+
+  it("saves a valid answer, trimmed to its fields", async () => {
+    const db = fakeStore();
+    const res = await send(createFeedbackHandler({ db, FieldValue }), { body: { reason: "buggy", details: "  It crashed  ", version: "1.0.29", lang: "en", extra: "x" } });
+    assert.equal(res.statusCode, 204);
+    const saved = [...db.docs.entries()].find(([id]) => id.startsWith("uninstallFeedback/"))[1];
+    assert.deepEqual(saved, { reason: "buggy", details: "It crashed", version: "1.0.29", lang: "en", createdAt: "now" });
+    assert.equal(res.headers["Access-Control-Allow-Origin"], "https://www.gauravsuthar.com");
+  });
+  it("refuses unknown reasons and other sites", async () => {
+    const handler = createFeedbackHandler({ db: fakeStore(), FieldValue });
+    assert.equal((await send(handler, { body: { reason: "spam" } })).statusCode, 400);
+    assert.equal((await send(handler, { origin: "https://evil.example", body: { reason: "buggy" } })).statusCode, 403);
+  });
+  it("limits each address to a few answers a day", async () => {
+    const handler = createFeedbackHandler({ db: fakeStore(), FieldValue });
+    for (let k = 0; k < 5; k += 1) assert.equal((await send(handler, { body: { reason: "other" } })).statusCode, 204);
+    assert.equal((await send(handler, { body: { reason: "other" } })).statusCode, 429);
+    assert.equal((await send(handler, { body: { reason: "other" }, ip: "5.6.7.8" })).statusCode, 204);
+  });
+  it("answers the preflight", async () => {
+    const res = await send(createFeedbackHandler({ db: fakeStore(), FieldValue }), { method: "OPTIONS" });
+    assert.equal(res.statusCode, 204);
   });
 });
