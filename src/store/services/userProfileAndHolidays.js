@@ -4,6 +4,9 @@ import store from '../reducers';
 import { selectActiveAccounts } from '../selectors/accounts';
 import { getAuthHeaders, handleRefreshFailure, isUnauthorizedError, refreshAuthAndRetry } from './accountAuth';
 
+// The public holiday calendar Calendario shows as holiday chips.
+export const HOLIDAY_CALENDAR_ID = "en.indian#holiday@group.v.calendar.google.com";
+
 // The holiday calendar is public, so any connected Google account can read
 // it — the first one (the default account, when connected) does. Resolves
 // the raw API response without touching the store; `{ items: [] }` when no
@@ -14,7 +17,7 @@ export const fetchHolidayItems = async ({ timeMin, timeMax }) => {
 
   const request = () =>
     axios.get(
-      "https://www.googleapis.com/calendar/v3/calendars/en.indian%23holiday@group.v.calendar.google.com/events/",
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(HOLIDAY_CALENDAR_ID)}/events/`,
       {
         headers: getAuthHeaders("google", account.id),
         params: { timeMin, timeMax },

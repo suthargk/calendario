@@ -6,6 +6,7 @@ import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFa
 import { normalizeOutlookEvent } from "./outlookEventNormalize";
 import { calendarViewUrl } from "./outlookHelpers";
 import { collectPages } from "./pagination";
+import { settleCalendars } from "./calendarResults";
 
 // Runs one request per calendar of an Outlook account (against whatever
 // endpoint `urlFor` picks) and returns the normalized, flattened results,
@@ -77,8 +78,10 @@ export const fetchOutlookCalendars = async ({
   };
 
   try {
-    const results = await Promise.all(ids.map(fetchForCalendar));
-    return results.flat();
+    return await settleCalendars(
+      ids.map(fetchForCalendar),
+      (error) => axios.isCancel(error) || isUnauthorizedError(error) || error?.signedOut,
+    );
   } catch (error) {
     // Still 401 after a refresh, or Microsoft definitively refused the
     // refresh itself. A transient refresh failure keeps the session.

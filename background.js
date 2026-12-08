@@ -64,6 +64,8 @@ setUpQuickAdd();
 // (gauravsuthar.com/calendario/uninstall), told the version and language.
 // Set on every worker start, so an update carries the new version.
 const UNINSTALL_PAGE = "https://www.gauravsuthar.com/calendario/uninstall";
+// Opened once, right after a new install.
+const WELCOME_PAGE_URL = "https://www.gauravsuthar.com/calendario/welcome";
 const setUninstallPage = () => {
   const params = new URLSearchParams({
     v: chrome.runtime.getManifest().version,
@@ -80,7 +82,11 @@ setUninstallPage();
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   // A brand-new install gets the welcome guide after its first sign-in
   // (src/components/common/FirstRunGuide.jsx); updates don't.
-  if (reason === "install") chrome.storage.local.set({ first_run_guide: "pending" });
+  // It also opens the Calendario Guide in a new tab.
+  if (reason === "install") {
+    chrome.storage.local.set({ first_run_guide: "pending" });
+    chrome.tabs.create({ url: WELCOME_PAGE_URL }).catch(() => {});
+  }
   chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
   refreshBadge();
   applyOpenMode();

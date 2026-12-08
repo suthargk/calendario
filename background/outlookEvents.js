@@ -72,13 +72,22 @@ const fetchOutlookEventsInRange = async (accountId, accessToken, range, top) => 
   );
   const calendarIds = storedIds && storedIds.length ? storedIds : [null];
 
-  const results = await Promise.all(
+  // A calendar that fails on its own is skipped; a 401 (or every calendar
+  // failing) fails the account, as before.
+  const results = await Promise.allSettled(
     calendarIds.map((calendarId) =>
       fetchEventsForOutlookCalendar(accessToken, calendarId, range, top),
     ),
   );
+  const failed = results.filter((result) => result.status === "rejected");
+  const unauthorized = failed.find((result) => result.reason?.status === 401);
+  if (unauthorized) throw unauthorized.reason;
+  if (failed.length && failed.length === results.length) throw failed[0].reason;
 
-  return results.flat().map((event) => ({ ...event, accountId }));
+  return results
+    .filter((result) => result.status === "fulfilled")
+    .flatMap((result) => result.value)
+    .map((event) => ({ ...event, accountId }));
 };
 
 const fetchOutlookAccountEventsInRange = async (accountId, range, top) => {

@@ -5,6 +5,7 @@ import { DEFAULT_ACCOUNT_ID, getAccountEnabledCalendarIds, selectAccount } from 
 import { getAuthHeaders, isUnauthorizedError, makeRefreshOnce, markAccountAuthFailed } from './accountAuth';
 import { extractTeamsMeetingLink, extractZoomMeetingLink } from './meetingLinks';
 import { collectPages } from './pagination';
+import { settleCalendars } from './calendarResults';
 
 // Google's Calendar API only ever populates `conferenceData`/`hangoutLink`
 // for its own Meet integration — a Teams invite that lands on a Google
@@ -158,8 +159,10 @@ export const fetchGoogleEventItems = async ({
   };
 
   try {
-    const results = await Promise.all(ids.map(fetchForCalendar));
-    return results.flat();
+    return await settleCalendars(
+      ids.map(fetchForCalendar),
+      (error) => axios.isCancel(error) || isUnauthorizedError(error) || error?.signedOut,
+    );
   } catch (error) {
     // Still 401 after a refresh, or the refresh itself was refused (an added
     // account whose Google session is gone).

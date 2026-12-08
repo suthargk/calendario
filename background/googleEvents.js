@@ -74,13 +74,22 @@ const fetchEventsInRange = async (accountId, accessToken, range, options) => {
   const storedIds = await getStorageValue(scopedKey(ENABLED_CALENDAR_IDS_KEY, accountId), null);
   const calendarIds = storedIds && storedIds.length ? storedIds : ["primary"];
 
-  const results = await Promise.all(
+  // A calendar that fails on its own is skipped; a 401 (or every calendar
+  // failing) fails the account, as before.
+  const results = await Promise.allSettled(
     calendarIds.map((calendarId) =>
       fetchEventsForCalendar(accessToken, calendarId, range, options),
     ),
   );
+  const failed = results.filter((result) => result.status === "rejected");
+  const unauthorized = failed.find((result) => result.reason?.status === 401);
+  if (unauthorized) throw unauthorized.reason;
+  if (failed.length && failed.length === results.length) throw failed[0].reason;
 
-  return results.flat().map((event) => ({ ...event, accountId }));
+  return results
+    .filter((result) => result.status === "fulfilled")
+    .flatMap((result) => result.value)
+    .map((event) => ({ ...event, accountId }));
 };
 
 // Mirrors the retry-on-401 behaviour used by the popup's fetchEvents so the
